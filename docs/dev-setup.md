@@ -8,7 +8,9 @@ Checked against https://developer.atlassian.com/platform/forge/getting-started/ 
 2. `npm install -g @forge/cli` (16.x, not as root), then `forge --version`.
 3. `forge login` with an Atlassian API scoped token.
 4. Your own dev site with Jira, JSM and Confluence: https://go.atlassian.com/cloud-dev, or `forge install --demo-site` for a 90-day demo site. One shared site holds the integrated build.
-5. `just install` at the repo root. It also sets up the pre-commit hook.
+5. On your site, let suppliers email in: **Atlassian Administration > Apps > Sites > your site > Service Collection > Portal-only customers**, turn on **Allow portal-only customers to get support in Jira Service Management**. Without it JSM rejects mail from outside addresses ("Customer doesn't have the required permissions", in the space's email log).
+6. Create the Procurement JSM space in the UI (Create space > Service management). A project made with `POST /rest/api/3/project` has no service desk behind it.
+7. `just install` at the repo root. It also sets up the pre-commit hook.
 
 ## Every day
 
@@ -33,3 +35,8 @@ just logs core
 ```
 
 Same commands with `connect`. After adding scopes or modules: `forge deploy`, then `forge install --upgrade` in the app folder. Secrets: `forge variables set --encrypt NAME value`.
+
+## Email loop gotchas
+
+- Suppliers reply to `support@<site>.atlassian.net`, the Reply-To on JSM notifications. Mail sent to the `jira@` From address is dropped without a log entry.
+- A reply comes back as a comment with `jsdPublic: true` and a customer author; JSM strips the quoted history. `renderedBody` keeps the mail's HTML, so read plain text from the comment body.
