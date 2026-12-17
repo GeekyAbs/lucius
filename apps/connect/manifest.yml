@@ -1,0 +1,22 @@
+modules:
+  webtrigger:
+    - key: provider-callback
+      function: on-callback
+      urlFormat: v2
+      response:
+        type: dynamic
+  function:
+    - key: on-callback
+      handler: index.onCallback
+app:
+  id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  package:
+    bundler: manual@2026
+    path: bundle
+permissions:
+  scopes:
+    - read:jira-work

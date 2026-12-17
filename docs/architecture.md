@@ -4,26 +4,26 @@ Lucius is two Forge apps. Everything that leaves Atlassian lives in the second o
 
 ## Lucius (core)
 
-| Piece | Forge module | Does |
-|---|---|---|
-| Reply reader | `trigger` on comment created, `llm` | Turns a supplier reply into changes with quotes and confidence |
-| Watcher | `scheduledTrigger` | Finds lines to chase; sends the daily buyer digest; refreshes the Confluence scorecard |
-| One-click confirm | static `webtrigger` | Records a supplier's button click from the chase email |
-| PO panel | `jira:issuePanel` | Lines, promised vs predicted dates, quotes, review cards |
-| Build-task panel | `jira:issuePanel` (Custom UI) | "At risk because of", slip chain |
-| Supply board | `jira:projectPage`, `jira:globalPage` | Open lines, at-risk builds, supplier cards |
-| Admin | `jira:adminPage` | Setup checklist, autonomy rules, demo data, supplier simulator |
-| Expediter | `rovo:agent`, `action`, `rovo:skill` | Answers "what's at risk this week, and why?"; chases and confirms on request |
-| MCP tools | `rovo:mcp` | The same actions for Claude Code, Cursor and other MCP clients |
-| Teamwork Graph | connector, curated queries | Pushes POs and suppliers into the graph; finds the teams behind affected work |
+| Piece             | Forge module                          | Does                                                                                   |
+| ----------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
+| Reply reader      | `trigger` on comment created, `llm`   | Turns a supplier reply into changes with quotes and confidence                         |
+| Watcher           | `scheduledTrigger`                    | Finds lines to chase; sends the daily buyer digest; refreshes the Confluence scorecard |
+| One-click confirm | static `webtrigger`                   | Records a supplier's button click from the chase email                                 |
+| PO panel          | `jira:issuePanel`                     | Lines, promised vs predicted dates, quotes, review cards                               |
+| Build-task panel  | `jira:issuePanel` (Custom UI)         | "At risk because of", slip chain                                                       |
+| Supply board      | `jira:projectPage`, `jira:globalPage` | Open lines, at-risk builds, supplier cards                                             |
+| Admin             | `jira:adminPage`                      | Setup checklist, autonomy rules, demo data, supplier simulator                         |
+| Expediter         | `rovo:agent`, `action`, `rovo:skill`  | Answers "what's at risk this week, and why?"; chases and confirms on request           |
+| MCP tools         | `rovo:mcp`                            | The same actions for Claude Code, Cursor and other MCP clients                         |
+| Teamwork Graph    | connector, curated queries            | Pushes POs and suppliers into the graph; finds the teams behind affected work          |
 
 ## Lucius Connect (optional)
 
-| Piece | Does |
-|---|---|
-| Calls | Places a supplier call through a voice provider; posts the transcript and the structured result back to the PO |
-| Tracking | Looks up a tracking number from a reply; flags "supplier says shipped, carrier says label created" |
-| Risk radar | Searches news and port notices near each supplier on a schedule; raises alerts with the affected POs |
+| Piece      | Does                                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| Calls      | Places a supplier call through a voice provider; posts the transcript and the structured result back to the PO |
+| Tracking   | Looks up a tracking number from a reply; flags "supplier says shipped, carrier says label created"             |
+| Risk radar | Searches news and port notices near each supplier on a schedule; raises alerts with the affected POs           |
 
 Connect has no screens of its own except an admin page. It posts every result as a comment on the PO in the format in `connect-protocol.md`; the core panels show it.
 

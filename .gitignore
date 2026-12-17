@@ -1,7 +1,14 @@
 node_modules/
 dist/
+bundle/
+.forge/
+coverage/
+*.log
 .env
 .env.*
 !.env.example
-*.log
 .DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.claude/worktrees/

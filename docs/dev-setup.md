@@ -4,26 +4,32 @@ Checked against https://developer.atlassian.com/platform/forge/getting-started/ 
 
 ## Once
 
-1. Node 22 (22.23.4+) or 24 (24.22.1+) LTS, via nvm.
-2. `npm install -g @forge/cli` (not as root), then `forge --version`.
+1. Node 24 LTS (version in `.node-version`), pnpm 12, [Vite+](https://viteplus.dev/guide/) (`curl -fsSL https://vite.plus | bash`) and [just](https://just.systems).
+2. `npm install -g @forge/cli` (16.x, not as root), then `forge --version`.
 3. `forge login` with an Atlassian API scoped token.
-4. Your own dev site with Jira, JSM and Confluence: https://go.atlassian.com/cloud-dev, or `forge install --demo-site` to provision a 90-day demo site.
+4. Your own dev site with Jira, JSM and Confluence: https://go.atlassian.com/cloud-dev, or `forge install --demo-site` for a 90-day demo site. One shared site holds the integrated build.
+5. `just install` at the repo root. It also sets up the pre-commit hook.
 
-Each person develops on their own site. One shared site holds the integrated build.
-
-## Each app
+## Every day
 
 ```bash
-cd apps/core            # or apps/connect
-npm install
-forge deploy            # deploys to the development environment
-forge install           # once per site; pick Jira
-forge tunnel            # live-reload your local code against your site
-forge logs              # function logs
+just check-ci   # what CI runs: format, lint, type-aware lint, tsc, read only
+just check      # same, fixing what it can
+just test       # unit tests
+just build      # bundle both Forge apps
+just knip       # unused files, exports, dependencies
 ```
 
-Run `forge install --upgrade` after adding scopes or modules. Secrets: `forge variables set --encrypt NAME value`.
+## Forge
 
-## Repo
+Both apps use manual packaging: `vp pack` builds `apps/<app>/bundle/index.cjs` with every dependency inlined, and Forge uploads that folder as-is.
 
-Workspace commands (`test`, `typecheck`, `lint`) land with the scaffold PR and will be listed here.
+```bash
+cd apps/core && forge register   # first time only, writes the app id into manifest.yml
+just deploy core                 # build + forge deploy to development
+just install-app core            # first time per site
+just tunnel core                 # rebuild on save + forge tunnel
+just logs core
+```
+
+Same commands with `connect`. After adding scopes or modules: `forge deploy`, then `forge install --upgrade` in the app folder. Secrets: `forge variables set --encrypt NAME value`.

@@ -12,14 +12,14 @@ Everything here is fictional. The loader builds it on an empty site in one click
 
 ## Suppliers (6, varied on purpose)
 
-| Supplier | Where | Parts | Behaviour |
-|---|---|---|---|
-| a motor controller maker | China | motor controllers | Partial shipments, customs delays |
-| a sensor maker | Germany | lidar, IMU | Reliable, replies in German |
-| a battery pack maker | India | battery packs | Slow replies, often "check back" |
-| a machine shop | US | chassis parts | Goes quiet; the phone-call case |
-| a cable assembler | US | harnesses | Substitutes parts |
-| a distributor | US | fasteners, connectors | Fast, confirms by button |
+| Supplier                 | Where   | Parts                 | Behaviour                         |
+| ------------------------ | ------- | --------------------- | --------------------------------- |
+| a motor controller maker | China   | motor controllers     | Partial shipments, customs delays |
+| a sensor maker           | Germany | lidar, IMU            | Reliable, replies in German       |
+| a battery pack maker     | India   | battery packs         | Slow replies, often "check back"  |
+| a machine shop           | US      | chassis parts         | Goes quiet; the phone-call case   |
+| a cable assembler        | US      | harnesses             | Substitutes parts                 |
+| a distributor            | US      | fasteners, connectors | Fast, confirms by button          |
 
 Names, contacts and emails are made up and use reserved domains (`example.com`) or tester-supplied addresses.
 
