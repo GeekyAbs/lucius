@@ -14,7 +14,8 @@ modules:
           - key: recorded
             statusCode: 200
             contentType: text/html
-            body: "<!doctype html><title>Lucius</title><p>Thanks, your date is recorded.</p>"
+            body: "<!doctype html><title>Lucius</title><p>Thanks, your date is
+              recorded.</p>"
           - key: rejected
             statusCode: 400
             contentType: text/html
@@ -25,7 +26,7 @@ modules:
     - key: on-confirm
       handler: index.onConfirm
 app:
-  id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register
+  id: ari:cloud:ecosystem::app/6243375d-5b24-439a-9f8d-943dd6b9adee
   runtime:
     name: nodejs24.x
     memoryMB: 256

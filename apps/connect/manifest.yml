@@ -9,7 +9,7 @@ modules:
     - key: on-callback
       handler: index.onCallback
 app:
-  id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register
+  id: ari:cloud:ecosystem::app/9e5ee9dd-90be-4faf-8d7d-7a33a861a327
   runtime:
     name: nodejs24.x
     memoryMB: 256
