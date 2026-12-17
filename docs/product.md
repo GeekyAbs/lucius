@@ -1,0 +1,49 @@
+# Product
+
+## In one breath
+
+Hardware teams plan prototype builds (EVT, DVT, PVT) in Jira. The parts come from suppliers who promise dates by email and slip. Lucius chases those suppliers from Jira Service Management, reads their replies, and moves every build task and release that depended on the part, telling each owner why. Codegeist 2026, Apps for Specialized Industries.
+
+## The moment everything serves
+
+A supplier replies: _"Apologies, the motor controllers are held at customs, earliest ship is Friday the 30th, and we can only send 40 of the 60 this week."_ Within seconds the PO line reads "40/60, ship 30 Jun" with that sentence beside it, two build tasks turn red, the EVT milestone slides four days on the timeline, and the build lead gets one comment naming the part, the supplier and the new date.
+
+Judges install the app themselves, so this has to work on a fresh site from real data paths, not a scripted demo.
+
+## The loop
+
+1. **Watch.** A schedule finds PO lines that are past due, unconfirmed, quiet longer than the supplier's usual reply time, or due for a promised follow-up.
+2. **Chase.** A public comment on the PO request; JSM emails it to the supplier (a customer on the request), with one-click confirm buttons. Escalates by playbook, up to a phone call through Connect.
+3. **Read.** The reply lands as a comment; the reader extracts changes with quotes and confidence.
+4. **Decide.** Code checks each change against the PO. Clear ones apply; unclear ones become a review card for the buyer (confirm, correct, chase again).
+5. **Move the plan.** Re-date the line, walk "blocks" links to tasks, milestones and the release, re-date or flag, comment to each owner.
+6. **Reverse.** When a build moves for another reason, offer suppliers a push-out, split or expedite.
+7. **Remember.** Promises and deliveries feed supplier history, which drives predicted dates and chase timing.
+
+## Features in scope
+
+- Playbooks as chase task types (confirm PO, check date holds, find late shipment, expedite, resolve wrong or short delivery, push out or reduce, verify lead times), each with autonomy: agent leads, agent assists, off. Approval rules and a per-contact cap.
+- "Check back Thursday" becomes a scheduled follow-up on Thursday.
+- Mismatch check: confirmed price, quantity, unit or terms differ from the PO.
+- Promised date and predicted date on every line; plan moves on promised, risk flags on predicted; per-supplier "plan on predicted".
+- Chases written in the supplier's language and usual tone; replies read in any language.
+- Daily buyer digest (Rovo chat and email); weekly supplier scorecard page in Confluence.
+- Supplier simulator on the admin page for testers.
+- Connect: phone calls, tracking checks, risk radar, quote calls to alternate suppliers.
+- Rovo agent Expediter and the same actions as MCP tools.
+- Teamwork Graph: POs and suppliers pushed in; teams behind affected work read out.
+- "PO slipped" usable from Jira Automation.
+
+## Words
+
+- **PO:** purchase order, one JSM request.
+- **PO line:** one part on a PO, a child work item.
+- **Promised date:** what the supplier committed to (the line's due date).
+- **Predicted date:** when this supplier usually delivers against such a promise.
+- **Change:** one extracted fact from a reply (ship date, quantity, price, substitution, backorder, confirmation, check-back, tracking number).
+- **Evidence:** the exact sentence a change came from.
+- **Slip:** a change that pushes a promised date later or cuts quantity.
+- **Slip chain:** PO line, the work it blocks, on to the release, with days lost at each hop.
+- **Review card:** an unclear change waiting for a buyer.
+- **Playbook:** a chase task type with its own autonomy.
+- **Expediter:** the Rovo agent.
