@@ -10,6 +10,10 @@ describe("dates", () => {
     expect(addDays(d("2027-01-02"), -3)).toBe("2026-12-30");
   });
 
+  test("addDays refuses part days", () => {
+    expect(() => addDays(d("2026-03-01"), 0.5)).toThrow(RangeError);
+  });
+
   test("daysBetween is signed and inverts addDays", () => {
     expect(daysBetween(d("2026-12-19"), d("2026-12-30"))).toBe(11);
     expect(daysBetween(d("2026-12-30"), d("2026-12-19"))).toBe(-11);

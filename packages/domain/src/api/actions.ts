@@ -22,7 +22,7 @@ export const actions = {
   },
   "chase-supplier": {
     verb: "TRIGGER",
-    input: z.object({ poKey: IssueKey, note: z.string().optional() }),
+    input: z.object({ poKey: IssueKey, note: z.string().max(2000).optional() }),
     output: z.object({ commentId: z.string() }),
   },
 } as const;

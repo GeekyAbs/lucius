@@ -24,5 +24,12 @@ export {
 } from "./primitives/ids.ts";
 export { PROPERTY, storageKey } from "./keys.ts";
 export { AffectedItem, HistoryEvent, ReviewCard, SlipResult } from "./model/plan.ts";
-export { LineProperty, LineSnapshot, LineStatus, PoProperty } from "./model/po.ts";
+export {
+  LineProperty,
+  LineSnapshot,
+  LineStatus,
+  PoProperty,
+  overOrder,
+  withinOrder,
+} from "./model/po.ts";
 export { Autonomy, Contact, Supplier } from "./model/supplier.ts";

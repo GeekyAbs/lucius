@@ -25,6 +25,14 @@ function render(node: Node): string {
     case "mention":
     case "status":
       return str(attrs.text);
+    case "placeholder":
+      return str(attrs.text);
+    case "mediaInline":
+      return str(attrs.alt) || str(attrs.url);
+    case "inlineExtension":
+      return (
+        str(attrs.text) || str((attrs.parameters as Record<string, unknown> | undefined)?.text)
+      );
     case "emoji":
       return str(attrs.text) || str(attrs.shortName);
     case "inlineCard":

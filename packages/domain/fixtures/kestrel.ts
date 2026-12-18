@@ -3,6 +3,8 @@ import {
   HistoryEvent,
   IsoDate,
   LineProperty,
+  overOrder,
+  withinOrder,
   PoProperty,
   ReaderOutput,
   Supplier,
@@ -28,7 +30,8 @@ export const WorldLine = z
     ref: Ref,
     promised: IsoDate.nullable(),
     blocks: z.array(Ref),
-  });
+  })
+  .refine(withinOrder, overOrder);
 
 export const WorldPo = z.object({
   ref: Ref,
