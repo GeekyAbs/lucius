@@ -1,0 +1,58 @@
+import api, { type APIResponse, route } from "@forge/api";
+import { IsoDate, LineSnapshot, PROPERTY, PoProperty, adfToText } from "@lucius/domain";
+
+async function json(res: APIResponse, what: string): Promise<unknown> {
+  if (!res.ok) throw new Error(`${what}: ${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+export async function commentText(issueKey: string, commentId: string): Promise<string> {
+  const res = await api
+    .asApp()
+    .requestJira(route`/rest/api/3/issue/${issueKey}/comment/${commentId}`);
+  const { body } = (await json(res, "comment")) as { body: unknown };
+  return adfToText(body);
+}
+
+/** The PO behind a request, or null when the issue is not a Lucius PO. Properties are user-editable, so they are parsed. */
+export async function loadPo(
+  issueKey: string,
+): Promise<{ po: PoProperty; lines: LineSnapshot[] } | null> {
+  const propRes = await api
+    .asApp()
+    .requestJira(route`/rest/api/3/issue/${issueKey}/properties/${PROPERTY.po}`);
+  if (propRes.status === 404) return null;
+  const po = PoProperty.safeParse(
+    ((await json(propRes, "po property")) as { value: unknown }).value,
+  );
+  if (!po.success) return null;
+
+  const searchRes = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jql: `parent = "${issueKey}"`,
+      fields: ["duedate"],
+      properties: [PROPERTY.line],
+      maxResults: 100,
+    }),
+  });
+  const { issues } = (await json(searchRes, "lines")) as {
+    issues: {
+      key: string;
+      fields: { duedate: string | null };
+      properties?: Record<string, unknown>;
+    }[];
+  };
+
+  const lines = issues.flatMap((issue) => {
+    const due = IsoDate.safeParse(issue.fields.duedate);
+    const line = LineSnapshot.safeParse({
+      ...(issue.properties?.[PROPERTY.line] as object),
+      key: issue.key,
+      promised: due.success ? due.data : null,
+    });
+    return line.success ? [line.data] : [];
+  });
+  return { po: po.data, lines };
+}

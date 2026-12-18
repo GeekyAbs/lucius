@@ -1,4 +1,8 @@
 modules:
+  llm:
+    - key: reader-llm
+      model:
+        - claude
   trigger:
     - key: comment-reader
       function: on-comment
