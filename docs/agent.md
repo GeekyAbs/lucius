@@ -39,7 +39,9 @@ Until core's storage layer lands, the Expediter reads and writes these:
 - Issue property `lucius.predicted-date` (ISO date) overrides the promised date.
 - Issue property `lucius.evidence` holds the exact supplier sentence.
 - Issue property `lucius.review-status` records the last buyer decision,
-  including the deciding account.
+  including the deciding account when Jira provides one.
+- Issue properties `lucius.supplier-history` and `lucius.supplier-location`
+  sit on the PO request and feed `supplier-profile`.
 
 Every comment ends in a fenced `lucius` JSON block: the same fence format as
 `docs/connect-protocol.md`, so core can parse it without an LLM. The payload
@@ -50,9 +52,9 @@ keys are Lucius's own (`marker`, `poKey`, `lineKeys`); Connect's carry
 
 All Jira calls run as the app (`api.asApp()`), because Rovo action functions and
 MCP tools are not UI Kit modules and `api.asUser()` is not available there.
-Caller identity comes from the module context and is written into review-card
-records and comments for the audit trail. Public supplier comments are guarded in
-code: `chase-po` requires `confirmPublicComment: true`, a PO with PO-line
+Supplier comments are therefore authored by the app. Review-card writes record
+the caller's account from the module context when Jira provides one, so that
+decision has an audit trail. Public supplier comments are guarded in code: `chase-po` requires `confirmPublicComment: true`, a PO with PO-line
 children, and lines that carry the `lucius-po-line` label and belong to that PO.
 `confirm-review-card` requires `confirmDecision: true` and a labelled PO line.
 

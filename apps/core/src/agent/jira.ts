@@ -5,9 +5,10 @@ import { commentPayload } from "./protocol.ts";
  * The slice of the Jira Cloud REST API the Expediter needs.
  *
  * Every call runs as the app (`api.asApp()`). Rovo action functions and MCP
- * tools are not UI Kit modules, so `api.asUser()` is not available there. The
- * caller's identity is read from the module context for the audit trail;
- * authorization is the caller being authenticated to the site the app is
+ * tools are not UI Kit modules, so `api.asUser()` is not available there.
+ * Supplier comments are therefore authored by the app; review-card writes
+ * record the caller's account from the module context when Jira provides one.
+ * Authorization is the caller being authenticated to the site the app is
  * installed on, plus the app's declared scopes.
  */
 
