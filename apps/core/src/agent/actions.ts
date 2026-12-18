@@ -179,10 +179,11 @@ async function listAtRiskBuilds(
   const buildKeys = new Set<string>();
   for (const line of lines) for (const key of blockedIssueKeys(line)) buildKeys.add(key);
 
-  const builds =
+  const buildSearch =
     buildKeys.size > 0
-      ? (await deps.searchIssues(issuesByKeysJql([...buildKeys]), MAX_LISTED)).issues
-      : [];
+      ? await deps.searchIssues(issuesByKeysJql([...buildKeys]), MAX_LISTED)
+      : null;
+  const builds = buildSearch?.issues ?? [];
   const buildByKey = new Map(builds.map((build) => [build.key, build]));
 
   // One round of property reads, not one per line.
@@ -233,7 +234,10 @@ async function listAtRiskBuilds(
     });
   }
 
-  return { builds: rankAtRisk(atRisk).slice(0, MAX_LISTED), truncated: search.truncated };
+  return {
+    builds: rankAtRisk(atRisk).slice(0, MAX_LISTED),
+    truncated: search.truncated || (buildSearch?.truncated ?? false),
+  };
 }
 
 async function explainSlip(

@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { createExpediterActions } from "../src/agent/actions.ts";
 import type { ExpediterDeps } from "../src/agent/deps.ts";
 import type { JiraIssue, JiraIssueFields, JiraIssueLink, SearchResult } from "../src/agent/jira.ts";
@@ -12,6 +12,11 @@ import {
 import { parseLuciusBlock } from "../src/agent/protocol.ts";
 
 const NOW = "2026-12-18T09:00:00.000Z";
+
+// A failed assertion must not leave a console spy installed for later tests.
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const issue = (key: string, fields: Partial<JiraIssueFields> = {}): JiraIssue => ({
   id: key,
@@ -51,7 +56,7 @@ function makeWorld(issues: JiraIssue[], properties: Record<string, unknown> = {}
   const propertyFailures = new Map<string, unknown>();
   const comments: Comment[] = [];
   const searches: string[] = [];
-  const state = { failComment: false, truncate: false };
+  const state = { failComment: false, truncate: false, truncateBatch: false };
   let commentId = 0;
 
   const searchIssues = async (jql: string): Promise<SearchResult> => {
@@ -64,8 +69,8 @@ function makeWorld(issues: JiraIssue[], properties: Record<string, unknown> = {}
         issues: keys
           .map((key) => byKey.get(key))
           .filter((entry): entry is JiraIssue => entry !== undefined),
-        isLast: true,
-        truncated: false,
+        isLast: !state.truncateBatch,
+        truncated: state.truncateBatch,
       };
     }
 
@@ -251,6 +256,17 @@ describe("listAtRiskBuilds", () => {
 
     const result = await actions.listAtRiskBuilds({});
 
+    expect(result.ok && result.data.truncated).toBe(true);
+  });
+
+  test("also reports truncation from the build lookup", async () => {
+    const world = makeWorld([line, build]);
+    world.state.truncateBatch = true;
+    const actions = createExpediterActions(world.deps);
+
+    const result = await actions.listAtRiskBuilds({});
+
+    expect(result.ok && result.data.builds).toHaveLength(1);
     expect(result.ok && result.data.truncated).toBe(true);
   });
 
