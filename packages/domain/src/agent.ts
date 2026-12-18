@@ -115,3 +115,8 @@ export function worstHop(chain: readonly SlipHop[]): SlipHop | null {
 export function isJiraKey(value: string): boolean {
   return /^[A-Z][A-Z0-9_]*-\d+$/.test(value);
 }
+
+/** Jira project keys look like K2 or PRC, without an issue number. */
+export function isJiraProjectKey(value: string): boolean {
+  return /^[A-Z][A-Z0-9_]*$/.test(value);
+}

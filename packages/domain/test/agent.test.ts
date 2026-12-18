@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   classifyRisk,
   isJiraKey,
+  isJiraProjectKey,
   rankAtRisk,
   totalDaysLost,
   worstHop,
@@ -100,5 +101,20 @@ describe("isJiraKey", () => {
     expect(isJiraKey("K2-")).toBe(false);
     expect(isJiraKey("K2-12 OR 1=1")).toBe(false);
     expect(isJiraKey("")).toBe(false);
+  });
+});
+
+describe("isJiraProjectKey", () => {
+  test("accepts project keys", () => {
+    expect(isJiraProjectKey("K2")).toBe(true);
+    expect(isJiraProjectKey("PRC")).toBe(true);
+    expect(isJiraProjectKey("MY_PROJ")).toBe(true);
+  });
+
+  test("rejects issue keys and injection attempts", () => {
+    expect(isJiraProjectKey("K2-12")).toBe(false);
+    expect(isJiraProjectKey("k2")).toBe(false);
+    expect(isJiraProjectKey('K2" OR project = "X')).toBe(false);
+    expect(isJiraProjectKey("")).toBe(false);
   });
 });
