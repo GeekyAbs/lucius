@@ -1,6 +1,6 @@
-# Connect protocol (draft)
+# Connect protocol
 
-Lucius Connect and the core app are separate Forge apps and never call each other. They share a Jira site and talk through it. Final field names live in `packages/domain`; this page is the shape.
+Lucius Connect and the core app are separate Forge apps and never call each other. They share a Jira site and talk through it. The schemas live in [`packages/domain/src/connect.ts`](../packages/domain/src/connect.ts) (`ConnectRequest`, `ConnectResult`, `ConnectMarker`, `parseLuciusBlock`); this page is the shape.
 
 ## Core asks: a flag on the PO
 
@@ -30,8 +30,10 @@ Called the motor controller supplier (AI assistant for the Kestrel buyer). They 
 ```
 ````
 
+Post the block as an ADF `codeBlock` with `language: "lucius"`. Core reads the comment with `adfToText` and `parseLuciusBlock`, which takes the last `lucius` block and returns null if it is missing or does not match `ConnectResult`. `transcriptUrl` must be https.
+
 Evidence quotes the transcript or source exactly, as with email replies. Radar alerts use `source: "radar"` and may arrive with no `requestId`.
 
 ## Installed marker
 
-On install, Connect writes an app-level marker (exact storage to be confirmed in the spike) that core reads to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".
+On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".
