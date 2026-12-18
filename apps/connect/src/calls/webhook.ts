@@ -1,0 +1,99 @@
+import { kvs } from "@forge/kvs";
+import { z } from "zod";
+import { ConnectResult, IsoDate, connectComment, storageKey } from "@lucius/domain";
+import { addComment, loadPo } from "../jira.ts";
+import { readCall } from "./extract.ts";
+
+const TTL = { ttl: { unit: "DAYS", value: 30 } } as const;
+const PROCESSING_MS = 2 * 60 * 1000;
+
+const Payload = z.object({
+  event: z.string(),
+  call: z
+    .object({
+      call_id: z.string().min(1),
+      transcript: z.string().nullish(),
+      public_log_url: z.url().nullish(),
+      disconnection_reason: z.string().nullish(),
+      call_analysis: z.object({ call_summary: z.string().nullish() }).passthrough().nullish(),
+    })
+    .passthrough(),
+});
+
+interface CallContext {
+  requestId: string;
+  poKey: string;
+  lineKeys: string[];
+  contactPhone: string;
+}
+
+interface Seen {
+  state?: string;
+  at?: string;
+}
+
+/** Processes one verified Retell webhook. Safe to call twice for the same event. */
+export async function handleRetellEvent(rawBody: string): Promise<void> {
+  const { event, call } = Payload.parse(JSON.parse(rawBody));
+  const dedupe = storageKey.webhook(event, call.call_id);
+  const now = Date.now();
+  const seen = (await kvs.get(dedupe)) as Seen | undefined;
+
+  if (seen?.state === "done") return;
+  if (seen?.state === "processing" && now - Date.parse(seen.at ?? "") < PROCESSING_MS) return;
+  await kvs.set(dedupe, { state: "processing", at: new Date(now).toISOString() }, TTL);
+
+  try {
+    if (event === "call_analyzed") await analyze(call);
+    await kvs.set(dedupe, { state: "done", at: new Date().toISOString() }, TTL);
+  } catch (err) {
+    await kvs.delete(dedupe);
+    throw err;
+  }
+}
+
+async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
+  const context = (await kvs.get(storageKey.call(call.call_id))) as CallContext | undefined;
+  if (!context) {
+    console.warn(JSON.stringify({ call: call.call_id, skipped: "not a call from this install" }));
+    return;
+  }
+
+  const loaded = await loadPo(context.poKey);
+  if (!loaded) {
+    console.warn(JSON.stringify({ call: call.call_id, po: context.poKey, skipped: "no PO" }));
+    return;
+  }
+
+  const transcript = call.transcript ?? "";
+  const transcriptUrl =
+    call.public_log_url?.startsWith("https://") === true ? call.public_log_url : null;
+  const summary = call.call_analysis?.call_summary?.trim() || "The supplier call finished.";
+
+  let comment = summary;
+  let changes: ConnectResult["changes"] = [];
+  if (transcript) {
+    const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
+    const checked = await readCall(transcript, loaded.lines, today);
+    if (checked) {
+      changes = checked.result.changes;
+    } else {
+      comment += " I could not read the transcript, so no changes are listed.";
+    }
+  } else {
+    comment += ` No transcript was available (${call.disconnection_reason ?? "unknown reason"}).`;
+  }
+
+  const result = ConnectResult.parse({
+    requestId: context.requestId,
+    source: "call",
+    changes,
+    transcriptUrl,
+  });
+  await addComment(context.poKey, connectComment(comment, result));
+  await kvs.set(storageKey.connectHandled(context.requestId), {
+    state: "done",
+    callId: call.call_id,
+    at: new Date().toISOString(),
+  });
+}
