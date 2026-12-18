@@ -1,0 +1,47 @@
+import { z } from "zod";
+import { SupplierId } from "./ids.ts";
+
+const isTimeZone = (tz: string) => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const isLanguageTag = (tag: string) => {
+  try {
+    return Intl.getCanonicalLocales(tag).length === 1;
+  } catch {
+    return false;
+  }
+};
+
+export const Contact = z.object({
+  name: z.string().min(1),
+  email: z.email(),
+  phone: z
+    .string()
+    .regex(/^\+[1-9][\d -]{5,18}\d$/)
+    .nullable(),
+  role: z.string(),
+});
+export type Contact = z.infer<typeof Contact>;
+
+export const Autonomy = z.enum(["lead", "assist", "off"]);
+export type Autonomy = z.infer<typeof Autonomy>;
+
+export const Supplier = z.object({
+  id: SupplierId,
+  name: z.string().min(1),
+  country: z.string().regex(/^[A-Z]{2}$/),
+  timezone: z.string().refine(isTimeZone, "not an IANA time zone"),
+  language: z.string().refine(isLanguageTag, "not a BCP 47 language tag"),
+  contacts: z.array(Contact).min(1),
+  toneNotes: z.string(),
+  autonomy: Autonomy,
+  planOn: z.enum(["promised", "predicted"]),
+  typicalReplyHours: z.number().positive(),
+});
+export type Supplier = z.infer<typeof Supplier>;

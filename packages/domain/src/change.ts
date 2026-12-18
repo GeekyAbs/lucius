@@ -1,0 +1,69 @@
+import { z } from "zod";
+import { IsoDate, IssueKey, Money } from "./ids.ts";
+
+function changeUnion<Target extends z.ZodRawShape>(target: Target) {
+  const base = {
+    ...target,
+    evidence: z.string().min(1),
+    confidence: z.number().min(0).max(1),
+  };
+  return z.discriminatedUnion("kind", [
+    z.object({ ...base, kind: z.literal("ship_date"), value: IsoDate }),
+    z.object({ ...base, kind: z.literal("quantity"), value: z.int().nonnegative() }),
+    z.object({ ...base, kind: z.literal("price"), value: Money }),
+    z.object({
+      ...base,
+      kind: z.literal("substitution"),
+      value: z.object({ partNumber: z.string().min(1), description: z.string() }),
+    }),
+    z.object({
+      ...base,
+      kind: z.literal("backorder"),
+      value: z.object({ qty: z.int().nonnegative(), until: IsoDate.nullable() }),
+    }),
+    z.object({ ...base, kind: z.literal("confirmation"), value: z.null() }),
+    z.object({ ...base, kind: z.literal("check_back"), value: IsoDate }),
+    z.object({
+      ...base,
+      kind: z.literal("tracking_number"),
+      value: z.object({ carrier: z.string().nullable(), number: z.string().min(1) }),
+    }),
+  ]);
+}
+
+export const Change = changeUnion({ lineKey: IssueKey });
+export type Change = z.infer<typeof Change>;
+export type ChangeKind = Change["kind"];
+
+export const Unclear = z.object({
+  question: z.string().min(1),
+  evidence: z.string().nullable(),
+});
+export type Unclear = z.infer<typeof Unclear>;
+
+/** What the extraction model returns. `lineRef` is however the supplier named the line; code maps it to a key. */
+export const ReaderOutput = z.object({
+  changes: z.array(changeUnion({ lineRef: z.string().nullable() })),
+  unclear: z.array(Unclear),
+});
+export type ReaderOutput = z.infer<typeof ReaderOutput>;
+
+const unsupportedByClaude = ["minimum", "maximum", "minLength", "maxLength", "pattern"] as const;
+
+/** Claude structured outputs take `anyOf` but not `oneOf` or numeric and length bounds; Zod still checks them on parse. */
+export const readerJsonSchema = z.toJSONSchema(ReaderOutput, {
+  override: ({ jsonSchema }) => {
+    if (jsonSchema.oneOf) {
+      jsonSchema.anyOf = jsonSchema.oneOf;
+      delete jsonSchema.oneOf;
+    }
+    for (const key of unsupportedByClaude) delete jsonSchema[key];
+  },
+});
+
+/** A reply after code has mapped lines and dropped changes whose evidence does not hold. */
+export const ReaderResult = z.object({
+  changes: z.array(Change),
+  unclear: z.array(Unclear),
+});
+export type ReaderResult = z.infer<typeof ReaderResult>;
