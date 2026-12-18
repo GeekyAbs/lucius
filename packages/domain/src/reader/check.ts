@@ -1,0 +1,84 @@
+import { Change, type ReaderOutput, type ReaderResult } from "./change.ts";
+import { evidenceHolds } from "./evidence.ts";
+import { daysBetween, type IsoDate } from "../primitives/ids.ts";
+import type { LineSnapshot } from "../model/po.ts";
+
+type Extracted = ReaderOutput["changes"][number];
+
+export type DropReason =
+  | "evidence_not_in_source"
+  | "unknown_line"
+  | "date_in_past"
+  | "qty_over_order"
+  | "currency_mismatch";
+
+export interface CheckedReply {
+  result: ReaderResult;
+  dropped: { change: Extracted; reason: DropReason }[];
+}
+
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function findLine(ref: string | null, lines: LineSnapshot[]): LineSnapshot | undefined {
+  if (ref === null) return lines.length === 1 ? lines[0] : undefined;
+  const lineNo = /^\s*(?:line|item|pos(?:ition)?)\s*#?\s*(\d+)\s*$/i.exec(ref)?.[1];
+  if (lineNo) return lines.find((line) => line.lineNo === Number(lineNo));
+  const wanted = squash(ref);
+  return lines.find((line) => squash(line.partNumber) === wanted || squash(line.key) === wanted);
+}
+
+function problem(change: Change, line: LineSnapshot, today: IsoDate): DropReason | null {
+  const past = (date: IsoDate | null) => date !== null && daysBetween(today, date) < 0;
+  switch (change.kind) {
+    case "ship_date":
+    case "check_back":
+      return past(change.value) ? "date_in_past" : null;
+    case "backorder":
+      if (change.value.qty > line.qtyOrdered) return "qty_over_order";
+      return past(change.value.until) ? "date_in_past" : null;
+    case "quantity":
+      return change.value > line.qtyOrdered ? "qty_over_order" : null;
+    case "price":
+      return change.value.currency === line.unitPrice.currency ? null : "currency_mismatch";
+    case "substitution":
+    case "confirmation":
+    case "tracking_number":
+      return null;
+  }
+}
+
+/** Code's half of the reader: keep only changes that quote the reply, name a real line and fit the PO. */
+export function checkReaderOutput(input: {
+  output: ReaderOutput;
+  source: string;
+  lines: LineSnapshot[];
+  today: IsoDate;
+}): CheckedReply {
+  const dropped: CheckedReply["dropped"] = [];
+  const kept = new Map<string, Change>();
+
+  for (const extracted of input.output.changes) {
+    const drop = (reason: DropReason) => dropped.push({ change: extracted, reason });
+    if (!evidenceHolds(input.source, extracted.evidence)) {
+      drop("evidence_not_in_source");
+      continue;
+    }
+    const line = findLine(extracted.lineRef, input.lines);
+    if (!line) {
+      drop("unknown_line");
+      continue;
+    }
+    const { lineRef: _, ...rest } = extracted;
+    const change = Change.parse({ ...rest, lineKey: line.key });
+    const reason = problem(change, line, input.today);
+    if (reason) {
+      drop(reason);
+      continue;
+    }
+    const id = `${change.lineKey}|${change.kind}|${JSON.stringify(change.value)}`;
+    const seen = kept.get(id);
+    if (!seen || seen.confidence < change.confidence) kept.set(id, change);
+  }
+
+  return { result: { changes: [...kept.values()], unclear: input.output.unclear }, dropped };
+}

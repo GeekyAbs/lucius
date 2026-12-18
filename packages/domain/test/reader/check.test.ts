@@ -1,0 +1,130 @@
+import { describe, expect, test } from "vite-plus/test";
+import { IsoDate, LineSnapshot, ReaderOutput, checkReaderOutput } from "../../src/index.ts";
+
+const today = IsoDate.parse("2026-12-18");
+const lines = [
+  {
+    key: "PRC-12",
+    poKey: "PRC-10",
+    lineNo: 1,
+    partNumber: "MC-400",
+    description: "Motor controller, 48 V",
+    qtyOrdered: 60,
+    qtyConfirmed: null,
+    uom: "ea",
+    unitPrice: { amountMinor: 18500, currency: "USD" },
+    predicted: null,
+    promised: "2026-12-22",
+    status: "pending",
+  },
+  {
+    key: "PRC-13",
+    poKey: "PRC-10",
+    lineNo: 2,
+    partNumber: "MC-410-HV",
+    description: "Motor controller, 96 V",
+    qtyOrdered: 10,
+    qtyConfirmed: null,
+    uom: "ea",
+    unitPrice: { amountMinor: 26000, currency: "USD" },
+    predicted: null,
+    promised: "2026-12-22",
+    status: "pending",
+  },
+].map((line) => LineSnapshot.parse(line));
+
+const source =
+  "The MC-400 units are held at customs. Earliest ship is 30 December, and we can only send 40 of the 60.\nLine 2 ships on time.";
+
+const read = (changes: unknown[], unclear: unknown[] = []) =>
+  checkReaderOutput({
+    output: ReaderOutput.parse({ changes, unclear }),
+    source,
+    lines,
+    today,
+  });
+
+const shipDate = {
+  lineRef: "MC-400",
+  kind: "ship_date",
+  value: "2026-12-30",
+  evidence: "Earliest ship is 30 December",
+  confidence: 0.9,
+};
+
+describe("checkReaderOutput", () => {
+  test("keeps a quoted change and maps the part number to its line", () => {
+    const { result, dropped } = read([shipDate]);
+    const { lineRef: _, ...rest } = shipDate;
+    expect(result.changes).toEqual([{ ...rest, lineKey: "PRC-12" }]);
+    expect(dropped).toEqual([]);
+  });
+
+  test("maps 'line 2' and part numbers written with other spacing or case", () => {
+    const { result } = read([
+      {
+        ...shipDate,
+        lineRef: "Line 2",
+        evidence: "Line 2 ships on time",
+        kind: "confirmation",
+        value: null,
+      },
+      { ...shipDate, lineRef: "mc 400" },
+    ]);
+    expect(result.changes.map((c) => c.lineKey)).toEqual(["PRC-13", "PRC-12"]);
+  });
+
+  test("does not match MC-400 inside MC-410-HV or the other way round", () => {
+    const { dropped } = read([{ ...shipDate, lineRef: "MC-4" }]);
+    expect(dropped.map((d) => d.reason)).toEqual(["unknown_line"]);
+  });
+
+  test("drops a paraphrased quote", () => {
+    const { result, dropped } = read([{ ...shipDate, evidence: "ships on the 30th" }]);
+    expect(result.changes).toEqual([]);
+    expect(dropped.map((d) => d.reason)).toEqual(["evidence_not_in_source"]);
+  });
+
+  test("drops values the PO cannot hold", () => {
+    const { dropped } = read([
+      { ...shipDate, value: "2026-12-01" },
+      { ...shipDate, kind: "quantity", value: 80, evidence: "we can only send 40 of the 60" },
+      {
+        ...shipDate,
+        kind: "price",
+        value: { amountMinor: 19000, currency: "EUR" },
+        evidence: "we can only send 40 of the 60",
+      },
+    ]);
+    expect(dropped.map((d) => d.reason)).toEqual([
+      "date_in_past",
+      "qty_over_order",
+      "currency_mismatch",
+    ]);
+  });
+
+  test("a null line ref only resolves on a single-line PO", () => {
+    const nullRef = { ...shipDate, lineRef: null };
+    expect(read([nullRef]).dropped.map((d) => d.reason)).toEqual(["unknown_line"]);
+    const single = checkReaderOutput({
+      output: ReaderOutput.parse({ changes: [nullRef], unclear: [] }),
+      source,
+      lines: lines.slice(0, 1),
+      today,
+    });
+    expect(single.result.changes.map((c) => c.lineKey)).toEqual(["PRC-12"]);
+  });
+
+  test("collapses duplicates and keeps the most confident one", () => {
+    const { result } = read([
+      { ...shipDate, confidence: 0.6 },
+      { ...shipDate, confidence: 0.95 },
+    ]);
+    expect(result.changes.map((c) => c.confidence)).toEqual([0.95]);
+  });
+
+  test("passes unclear questions through", () => {
+    const unclear = [{ question: "Which week is next week?", evidence: null }];
+    expect(read([], unclear).result.unclear).toEqual(unclear);
+  });
+});
