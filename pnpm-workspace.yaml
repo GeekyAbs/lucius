@@ -6,6 +6,7 @@ catalogMode: prefer
 
 catalog:
   "@forge/api": ^8.6.1
+  "@forge/llm": ^1.1.2
   "@types/node": ^26.6.12
   knip: ^6.56.2
   typescript: ^7.0.2
