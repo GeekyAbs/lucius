@@ -9,12 +9,12 @@ import type { ReviewCardDecision } from "@lucius/domain";
  * `requestId`, `source` and `changes`. Keep the block valid JSON on one line.
  */
 
-export interface AdfTextNode {
+interface AdfTextNode {
   type: "text";
   text: string;
 }
 
-export interface AdfParagraph {
+interface AdfParagraph {
   type: "paragraph";
   content: AdfTextNode[];
 }

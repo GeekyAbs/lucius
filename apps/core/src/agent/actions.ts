@@ -41,7 +41,7 @@ export type ActionPayload = Record<string, unknown> & { context?: ActionContext 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 /** A bad or missing input, reported back to the agent as a readable message. */
-export class ActionInputError extends Error {
+class ActionInputError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ActionInputError";

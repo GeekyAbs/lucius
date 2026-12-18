@@ -45,7 +45,7 @@ export interface CommentResult {
 }
 
 /** Fields every read asks for, so links and child work items arrive in one call. */
-export const ISSUE_FIELDS = [
+const ISSUE_FIELDS = [
   "summary",
   "duedate",
   "status",
@@ -59,7 +59,7 @@ export const ISSUE_FIELDS = [
   "subtasks",
 ] as const;
 
-export class JiraRequestError extends Error {
+class JiraRequestError extends Error {
   readonly status: number;
   readonly path: string;
 
