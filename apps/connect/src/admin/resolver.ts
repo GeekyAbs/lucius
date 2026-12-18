@@ -1,5 +1,42 @@
 import { makeResolver } from "@forge/resolver";
+import type { Request } from "@forge/resolver";
+import { ConnectMarker, ConnectSettings, capabilitiesFor } from "@lucius/domain";
+import { appAccountId, listProjects, readMarker, writeMarker } from "../jira.ts";
+import { getSettings, saveSettings } from "../settings.ts";
+
+interface AdminState {
+  settings: ConnectSettings;
+  marker: ConnectMarker | null;
+  projects: { key: string; name: string }[];
+}
+
+async function adminState(): Promise<AdminState> {
+  const settings = await getSettings();
+  const [marker, projects] = await Promise.all([
+    settings.procurementProjectKey ? readMarker(settings.procurementProjectKey) : null,
+    listProjects(),
+  ]);
+  return { settings, marker, projects };
+}
 
 export const adminResolver = makeResolver({
-  ping: async () => "pong",
+  getState: async () => adminState(),
+  saveSettings: async ({ payload }: Request<{ settings: unknown }>) => {
+    const settings = ConnectSettings.parse(payload.settings);
+    let marker: ConnectMarker | null = null;
+
+    if (settings.procurementProjectKey) {
+      const existing = await readMarker(settings.procurementProjectKey);
+      marker = ConnectMarker.parse({
+        accountId: await appAccountId(),
+        installedAt: existing?.installedAt ?? new Date().toISOString(),
+        capabilities: capabilitiesFor(settings),
+      });
+      // Write the marker first: if the admin lacks project permission, nothing is saved.
+      await writeMarker(settings.procurementProjectKey, marker);
+    }
+
+    await saveSettings(settings);
+    return { settings, marker };
+  },
 });
