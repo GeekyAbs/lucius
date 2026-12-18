@@ -4,6 +4,10 @@ import { IsoDateTime, IssueKey } from "../primitives/ids.ts";
 
 const ConnectKind = z.enum(["call", "track", "quote"]);
 
+/** What Connect can do: the three request kinds plus the scheduled radar. */
+export const ConnectCapability = z.enum([...ConnectKind.options, "radar"]);
+export type ConnectCapability = z.infer<typeof ConnectCapability>;
+
 /** `lucius.request` on the PO request: core asking Connect to do outside work. */
 const RequestId = z.string().regex(/^req_[A-Za-z0-9]+$/);
 
@@ -19,7 +23,7 @@ export type ConnectRequest = z.infer<typeof ConnectRequest>;
 /** The machine block at the end of a Connect comment. */
 export const ConnectResult = z.object({
   requestId: RequestId.nullable(),
-  source: z.enum([...ConnectKind.options, "radar"]),
+  source: ConnectCapability,
   changes: z.array(Change),
   transcriptUrl: z.url({ protocol: /^https$/ }).nullable(),
 });
@@ -30,7 +34,7 @@ export const ConnectMarker = z.object({
   /** Connect's app user. Core trusts a ```lucius block only from this account. */
   accountId: z.string().min(1),
   installedAt: IsoDateTime,
-  capabilities: z.array(z.enum([...ConnectKind.options, "radar"])),
+  capabilities: z.array(ConnectCapability),
 });
 export type ConnectMarker = z.infer<typeof ConnectMarker>;
 

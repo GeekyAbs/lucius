@@ -6,11 +6,19 @@ export type { ResolverInput, ResolverName, ResolverOutput } from "./api/resolver
 export { Change, ReaderOutput, ReaderResult, Unclear, readerJsonSchema } from "./reader/change.ts";
 export type { ChangeKind } from "./reader/change.ts";
 export {
+  ConnectCapability,
   ConnectMarker,
   ConnectRequest,
   ConnectResult,
   parseLuciusBlock,
 } from "./connect/protocol.ts";
+export {
+  CallWindow,
+  ConnectSettings,
+  DEFAULT_CONNECT_SETTINGS,
+  ProjectKey,
+  capabilitiesFor,
+} from "./connect/settings.ts";
 export { checkReaderOutput } from "./reader/check.ts";
 export type { CheckedReply, DropReason } from "./reader/check.ts";
 export { evidenceHolds } from "./reader/evidence.ts";
