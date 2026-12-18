@@ -50,6 +50,7 @@ export type ReaderOutput = z.infer<typeof ReaderOutput>;
 
 const unsupportedByClaude = ["minimum", "maximum", "minLength", "maxLength", "pattern"] as const;
 
+// FIXME(zod-llm-target): drop the override if z.toJSONSchema gains a Claude/strict structured-output target.
 /** Claude structured outputs take `anyOf` but not `oneOf` or numeric and length bounds; Zod still checks them on parse. */
 export const readerJsonSchema = z.toJSONSchema(ReaderOutput, {
   override: ({ jsonSchema }) => {
