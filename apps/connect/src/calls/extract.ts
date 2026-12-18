@@ -8,8 +8,8 @@ import {
   readerJsonSchema,
 } from "@lucius/domain";
 
-export const FIRST_MODEL = "claude-haiku-5-5";
-export const SECOND_MODEL = "claude-sonnet-5-5";
+const FIRST_MODEL = "claude-haiku-5-5";
+const SECOND_MODEL = "claude-sonnet-5-5";
 const CONFIDENT = 0.75;
 const TOOL = "report_changes";
 

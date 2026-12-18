@@ -16,8 +16,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** An IANA zone we can format in, or UTC when the request's zone is missing or bad. */
+function safeZone(zone: string | null | undefined): string {
+  const wanted = zone ?? "UTC";
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: wanted });
+    return wanted;
+  } catch {
+    return "UTC";
+  }
+}
+
 /** One winner per request id, even when two poll invocations overlap. */
-export async function claimRequest(id: string): Promise<boolean> {
+async function claimRequest(id: string): Promise<boolean> {
   const key = storageKey.connectHandled(id);
   try {
     await kvs.set(
@@ -34,7 +45,7 @@ export async function claimRequest(id: string): Promise<boolean> {
   }
 }
 
-export async function contactCallTimes(phone: string): Promise<string[]> {
+async function contactCallTimes(phone: string): Promise<string[]> {
   const stored = await kvs.get(storageKey.contactCalls(phone));
   return Array.isArray(stored) ? stored.filter((at): at is string => typeof at === "string") : [];
 }
@@ -84,7 +95,7 @@ export async function handleCall(poKey: string, request: ConnectRequest): Promis
     return;
   }
 
-  const timezone = request.supplier?.timezone ?? "UTC";
+  const timezone = safeZone(request.supplier?.timezone);
   if (!withinCallWindow(now, timezone, settings.callWindow)) {
     console.log(
       JSON.stringify({ po: poKey, request: request.id, skipped: "outside call hours", timezone }),

@@ -33,7 +33,7 @@ resources:
     bundler: manual@2026
     path: .admin
 app:
-  id: ari:cloud:ecosystem::app/49e8e313-ce86-48a0-a24f-8c39939061a3
+  id: ari:cloud:ecosystem::app/9e5ee9dd-90be-4faf-8d7d-7a33a861a327
   runtime:
     name: nodejs24.x
     memoryMB: 256

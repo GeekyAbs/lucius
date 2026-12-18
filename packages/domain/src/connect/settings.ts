@@ -26,7 +26,7 @@ export const ConnectSettings = z.object({
   callWindow: CallWindow,
   perContactDailyCap: z.int().positive(),
   /** Overrides the supplier number while testing the call flow. */
-  testPhone: z.string().nullable(),
+  testPhone: z.string().nullable().default(null),
 });
 export type ConnectSettings = z.infer<typeof ConnectSettings>;
 
