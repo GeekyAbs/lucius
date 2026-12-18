@@ -1,0 +1,67 @@
+import { kvs } from "@forge/kvs";
+import { ConnectResult, connectComment, looksRisky, storageKey } from "@lucius/domain";
+import { addComment, listPos, readSupplierDirectory } from "../jira.ts";
+import { searchExa } from "../providers/exa.ts";
+import { getSettings } from "../settings.ts";
+
+const TTL = { ttl: { unit: "DAYS", value: 2 } } as const;
+
+/**
+ * Hourly: searches near each supplier's country and comments on the POs it
+ * affects when the news looks like a supply-chain risk.
+ *
+ * Supplier records live in core's app storage, which Connect cannot read, so
+ * core mirrors them into the `lucius.suppliers` project property
+ * (docs/connect-protocol.md). Without it the radar does nothing.
+ */
+export async function runRadar(): Promise<void> {
+  const settings = await getSettings();
+  const project = settings.procurementProjectKey;
+  if (!settings.features.radar || !project) return;
+
+  const suppliers = await readSupplierDirectory(project);
+  if (suppliers.length === 0) {
+    console.log(JSON.stringify({ radar: "no supplier directory", project }));
+    return;
+  }
+
+  const pos = await listPos(project);
+  const bySupplier = new Map<string, string[]>();
+  for (const { key, po } of pos) {
+    bySupplier.set(po.supplierId, [...(bySupplier.get(po.supplierId) ?? []), key]);
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  for (const supplier of suppliers) {
+    const poKeys = bySupplier.get(supplier.id) ?? [];
+    if (poKeys.length === 0) continue;
+
+    const seenKey = storageKey.radar(supplier.id, today);
+    if ((await kvs.get(seenKey)) !== undefined) continue;
+
+    const query = `news today: port congestion, customs delays, strikes or factory shutdowns affecting suppliers in ${supplier.country}`;
+    const results = await searchExa(query, supplier.country).catch((err: unknown) => {
+      console.error(JSON.stringify({ radar: supplier.id, error: String(err) }));
+      return [];
+    });
+    await kvs.set(seenKey, { at: new Date().toISOString(), urls: results.map((r) => r.url) }, TTL);
+    if (results.length === 0) continue;
+
+    const texts = results.flatMap((r) => [r.title ?? "", ...(r.highlights ?? []), r.text ?? ""]);
+    if (!looksRisky(texts)) continue;
+
+    const summary = `Risk radar near ${supplier.name} (${supplier.country}): ${results
+      .slice(0, 3)
+      .map((r) => r.title ?? r.url)
+      .join("; ")}`;
+    const result = ConnectResult.parse({
+      requestId: null,
+      source: "radar",
+      changes: [],
+      transcriptUrl: null,
+    });
+    for (const poKey of poKeys) {
+      await addComment(poKey, connectComment(summary, result));
+    }
+  }
+}

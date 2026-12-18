@@ -6,6 +6,8 @@ export const PROPERTY = {
   line: "lucius.line",
   request: "lucius.request",
   connect: "lucius.connect",
+  /** Supplier directory core mirrors for Connect (radar needs locations). */
+  suppliers: "lucius.suppliers",
 } as const;
 
 /** Forge storage keys. */
@@ -17,4 +19,5 @@ export const storageKey = {
   call: (callId: string) => `call:${callId}`,
   contactCalls: (phone: string) => `contact-calls:${phone}`,
   webhook: (event: string, callId: string) => `webhook:${event}:${callId}`,
+  radar: (supplierId: string, day: string) => `radar:${supplierId}:${day}`,
 } as const;

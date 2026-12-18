@@ -14,6 +14,9 @@ modules:
     - key: request-poller
       function: poll-requests
       interval: fiveMinute
+    - key: risk-radar
+      function: run-radar
+      interval: hour
   webtrigger:
     - key: provider-callback
       function: on-callback
@@ -28,6 +31,9 @@ modules:
     - key: poll-requests
       handler: index.pollRequests
       timeoutSeconds: 60
+    - key: run-radar
+      handler: index.runRadar
+      timeoutSeconds: 300
 resources:
   - key: admin-page
     bundler: manual@2026
@@ -51,3 +57,4 @@ permissions:
       backend:
         - "https://api.retellai.com"
         - "https://api.shipmenttrackingapi.com"
+        - "https://api.exa.ai"

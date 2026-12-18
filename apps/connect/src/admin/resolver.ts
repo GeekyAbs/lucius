@@ -18,6 +18,7 @@ interface AdminState {
   projects: { key: string; name: string }[];
   retell: ReturnType<typeof retellConfig>;
   trackingKey: boolean;
+  exaKey: boolean;
 }
 
 async function adminState(): Promise<AdminState> {
@@ -32,6 +33,7 @@ async function adminState(): Promise<AdminState> {
     projects,
     retell: retellConfig(),
     trackingKey: Boolean(process.env.SHIPMENT_TRACKING_API_KEY),
+    exaKey: Boolean(process.env.EXA_API_KEY),
   };
 }
 

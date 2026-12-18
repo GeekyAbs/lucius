@@ -22,6 +22,7 @@ interface AdminState {
   projects: { key: string; name: string }[];
   retell: { apiKey: boolean; agentId: boolean; fromNumber: boolean };
   trackingKey: boolean;
+  exaKey: boolean;
 }
 
 type Features = ConnectSettings["features"];
@@ -61,6 +62,7 @@ const AdminPage = () => {
     fromNumber: false,
   });
   const [trackingKey, setTrackingKey] = useState(false);
+  const [exaKey, setExaKey] = useState(false);
   const [projects, setProjects] = useState<{ key: string; name: string }[]>([]);
   const [marker, setMarker] = useState<ConnectMarker | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -79,6 +81,7 @@ const AdminPage = () => {
     setMarker(state.marker);
     setRetell(state.retell);
     setTrackingKey(state.trackingKey);
+    setExaKey(state.exaKey);
   };
 
   useEffect(() => {
@@ -306,6 +309,16 @@ const AdminPage = () => {
       ) : (
         <SectionMessage appearance="warning" title="Tracking is not configured">
           <Text>Set SHIPMENT_TRACKING_API_KEY with forge variables set --encrypt.</Text>
+        </SectionMessage>
+      )}
+
+      {exaKey ? (
+        <SectionMessage appearance="information" title="Risk radar configured">
+          <Text>EXA_API_KEY is set.</Text>
+        </SectionMessage>
+      ) : (
+        <SectionMessage appearance="warning" title="Risk radar is not configured">
+          <Text>Set EXA_API_KEY with forge variables set --encrypt.</Text>
         </SectionMessage>
       )}
 

@@ -1,5 +1,12 @@
 import api, { type APIResponse, route, webTrigger } from "@forge/api";
-import { ConnectMarker, IsoDate, LineSnapshot, PROPERTY, PoProperty } from "@lucius/domain";
+import {
+  ConnectMarker,
+  IsoDate,
+  LineSnapshot,
+  PROPERTY,
+  PoProperty,
+  Supplier,
+} from "@lucius/domain";
 
 async function json(res: APIResponse, what: string): Promise<unknown> {
   if (!res.ok) throw new Error(`${what}: ${res.status} ${await res.text()}`);
@@ -140,4 +147,44 @@ export function textAdf(text: string): object {
 /** The deployed URL of one of this app's web triggers. */
 export async function webTriggerUrl(key: string): Promise<string> {
   return webTrigger.getUrl(key);
+}
+
+/** Supplier records core mirrors into the Procurement project for Connect. Empty until core writes them. */
+export async function readSupplierDirectory(projectKey: string): Promise<Supplier[]> {
+  const res = await api
+    .asApp()
+    .requestJira(route`/rest/api/3/project/${projectKey}/properties/${PROPERTY.suppliers}`);
+  if (res.status === 404) return [];
+  const { value } = (await json(res, "supplier directory")) as { value: unknown };
+  const parsed = Supplier.array().safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
+/** Open POs in a project with their parsed `lucius.po` property. */
+export async function listPos(projectKey: string): Promise<{ key: string; po: PoProperty }[]> {
+  const found: { key: string; po: PoProperty }[] = [];
+  let nextPageToken: string | undefined;
+  do {
+    const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jql: `project = "${projectKey}" AND statusCategory != Done`,
+        fields: [],
+        properties: [PROPERTY.po],
+        maxResults: 100,
+        nextPageToken,
+      }),
+    });
+    const page = (await json(res, "pos")) as {
+      issues: { key: string; properties?: Record<string, unknown> }[];
+      nextPageToken?: string;
+    };
+    for (const issue of page.issues) {
+      const po = PoProperty.safeParse(issue.properties?.[PROPERTY.po]);
+      if (po.success) found.push({ key: issue.key, po: po.data });
+    }
+    nextPageToken = page.nextPageToken;
+  } while (nextPageToken);
+  return found;
 }
