@@ -69,8 +69,9 @@ modules:
       function: chase-po
       actionVerb: TRIGGER
       description: |
-        Send a chase comment to the supplier on a purchase order, asking for a
-        committed ship date and quantity. Optionally chase only named lines.
+        Send a PUBLIC chase comment to the supplier on a purchase order, asking
+        for a committed ship date and quantity. The supplier sees it. Set
+        confirmPublicComment only after the user confirmed the PO and lines.
       inputs:
         poKey:
           title: Purchase order key
@@ -81,12 +82,17 @@ modules:
           title: PO line keys
           type: string
           required: false
-          description: Comma-separated line keys to chase. Defaults to every line on the PO.
+          description: Comma-separated line keys to chase. Defaults to every open line on the PO.
         reason:
           title: Reason
           type: string
           required: false
           description: What the supplier is told we are waiting for, for example "no reply after 3 chases".
+        confirmPublicComment:
+          title: Confirm public comment
+          type: boolean
+          required: true
+          description: Must be true. Set it only after the user confirmed the PO and lines, because the supplier sees the comment.
     - key: confirm-review-card
       name: Confirm review card
       function: confirm-review-card
@@ -94,7 +100,8 @@ modules:
       description: |
         Record a buyer's decision on an unclear supplier change: confirm it,
         correct it, or ask Lucius to chase again. Writes an internal comment and
-        the review status on the PO line.
+        the review status on the PO line, with the invoking account in the
+        record. Set confirmDecision only after the buyer stated the decision.
       inputs:
         lineKey:
           title: PO line key
@@ -111,6 +118,11 @@ modules:
           type: string
           required: false
           description: Optional buyer note, for example the corrected ship date.
+        confirmDecision:
+          title: Confirm decision
+          type: boolean
+          required: true
+          description: Must be true. Set it only after the buyer explicitly chose confirm, correct or chase-again.
     - key: supplier-profile
       name: Supplier profile
       function: supplier-profile

@@ -25,8 +25,9 @@ Call `explain-slip` with the PO, PO line or build task key.
 Before `chase-po`, state the PO key and the line keys in one sentence and ask the
 buyer to confirm, unless they already named both.
 
-Then call `chase-po` with `poKey`, and `lineKeys` as a comma-separated string
-(`"PRC-12, PRC-13"`). Omit `lineKeys` to chase every line on the PO. Put the
+Then call `chase-po` with `poKey`, `confirmPublicComment: true` (only after the
+buyer confirmed), and `lineKeys` as a comma-separated string
+(`"PRC-12, PRC-13"`). Omit `lineKeys` to chase every open line on the PO. Put the
 buyer's reason in `reason` (for example "no reply after 3 chases"); it is shown
 to the supplier.
 
@@ -35,20 +36,26 @@ put internal notes, prices or other suppliers in `reason`.
 
 ## 3. Record the outcome
 
-When the buyer decides on a review card, call `confirm-review-card`:
+When the buyer decides on a review card, call `confirm-review-card` with
+`confirmDecision: true`:
 
 - `decision: "confirm"` when the extracted change is right.
 - `decision: "correct"` with a `note` giving the corrected date or quantity.
 - `decision: "chase-again"` when the reply is still unclear.
 
-`lineKey` must be the PO line, not the PO.
+`lineKey` must be the PO line, not the PO. The invoking account is recorded with
+the decision.
 
 ## Errors
 
 - `"poKey" is not a Jira issue key` or similar: ask for the real key, do not retry
   with a guess.
 - `is a PO line. Pass the purchase order it belongs to.`: retry with the parent.
+- `has no PO lines` or `Every line ... is done`: nothing to chase; tell the buyer.
 - `These lines are not on PRC-1: ...`: the lines moved or were mistyped. List them
   back to the buyer.
-- `Lucius could not complete that request.`: Jira failed. Say so and stop; do not
-  claim the chase went out.
+- `"confirmPublicComment" must be true` or `"confirmDecision" must be true`: ask
+  the buyer to confirm first, then retry once.
+- `Lucius could not complete that request.`: the request failed, possibly because
+  the key does not exist or Jira was unavailable. Ask for the correct key or try
+  again later; do not claim the chase or decision went out.
