@@ -1,5 +1,12 @@
 import api, { type APIResponse, route } from "@forge/api";
-import { IsoDate, LineSnapshot, PROPERTY, PoProperty, adfToText } from "@lucius/domain";
+import {
+  ConnectMarker,
+  IsoDate,
+  LineSnapshot,
+  PROPERTY,
+  PoProperty,
+  adfToText,
+} from "@lucius/domain";
 
 async function json(res: APIResponse, what: string): Promise<unknown> {
   if (!res.ok) throw new Error(`${what}: ${res.status} ${await res.text()}`);
@@ -55,4 +62,16 @@ export async function loadPo(
     return line.success ? [line.data] : [];
   });
   return { po: po.data, lines };
+}
+
+/** Connect's app user from the `lucius.connect` project marker, or null when Connect is not installed. */
+export async function connectAccountId(projectKey: string): Promise<string | null> {
+  const res = await api
+    .asApp()
+    .requestJira(route`/rest/api/3/project/${projectKey}/properties/${PROPERTY.connect}`);
+  if (res.status === 404) return null;
+  const marker = ConnectMarker.safeParse(
+    ((await json(res, "connect marker")) as { value: unknown }).value,
+  );
+  return marker.success ? marker.data.accountId : null;
 }

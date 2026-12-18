@@ -1,10 +1,10 @@
 import { IsoDate, parseLuciusBlock } from "@lucius/domain";
 import { isQuotaError, readReply } from "../reader/extract.ts";
-import { commentText, loadPo } from "../reader/jira.ts";
+import { commentText, connectAccountId, loadPo } from "../reader/jira.ts";
 
 interface CommentEvent {
   issue: { key: string };
-  comment: { id: string; author?: { accountType?: string } };
+  comment: { id: string; author?: { accountId?: string; accountType?: string } };
   selfGenerated?: boolean;
 }
 
@@ -19,6 +19,8 @@ export async function onComment(event: CommentEvent): Promise<void> {
   const text = await commentText(key, event.comment.id);
 
   if (authorType === "app") {
+    const projectKey = key.split("-")[0] ?? "";
+    if (event.comment.author?.accountId !== (await connectAccountId(projectKey))) return;
     const block = parseLuciusBlock(text);
     if (block) console.log(JSON.stringify({ issue: key, connect: block }));
     return;
