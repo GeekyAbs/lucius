@@ -1,5 +1,12 @@
 import type { CommentResult, JiraIssue, SearchResult } from "./jira.ts";
-import { addComment, getIssue, getIssueProperty, searchIssues, setIssueProperty } from "./jira.ts";
+import {
+  addComment,
+  deleteIssueProperty,
+  getIssue,
+  getIssueProperty,
+  searchIssues,
+  setIssueProperty,
+} from "./jira.ts";
 
 /**
  * Everything the agent actions are allowed to do to the outside world.
@@ -13,6 +20,7 @@ export interface ExpediterDeps {
   addComment(key: string, body: string, isPublic?: boolean): Promise<CommentResult>;
   getIssueProperty(key: string, propertyKey: string): Promise<unknown>;
   setIssueProperty(key: string, propertyKey: string, value: unknown): Promise<void>;
+  deleteIssueProperty(key: string, propertyKey: string): Promise<void>;
   now(): Date;
 }
 
@@ -23,6 +31,7 @@ export function createForgeDeps(): ExpediterDeps {
     addComment: (key, body, isPublic) => addComment(key, body, isPublic),
     getIssueProperty: (key, propertyKey) => getIssueProperty(key, propertyKey),
     setIssueProperty: (key, propertyKey, value) => setIssueProperty(key, propertyKey, value),
+    deleteIssueProperty: (key, propertyKey) => deleteIssueProperty(key, propertyKey),
     now: () => new Date(),
   };
 }

@@ -1,7 +1,15 @@
 import api, { assumeTrustedRoute } from "@forge/api";
-import { textToAdf } from "./protocol.ts";
+import { commentPayload } from "./protocol.ts";
 
-/** The slice of the Jira Cloud REST API the Expediter needs. */
+/**
+ * The slice of the Jira Cloud REST API the Expediter needs.
+ *
+ * Every call runs as the app (`api.asApp()`). Rovo action functions and MCP
+ * tools are not UI Kit modules, so `api.asUser()` is not available there. The
+ * caller's identity is read from the module context for the audit trail;
+ * authorization is the caller being authenticated to the site the app is
+ * installed on, plus the app's declared scopes.
+ */
 
 export interface JiraIssueLink {
   id: string;
@@ -65,7 +73,6 @@ export class JiraRequestError extends Error {
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
-  asUser?: boolean;
 }
 
 interface ForgeRequestInit {
@@ -81,9 +88,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   };
   if (options.body !== undefined) init.body = JSON.stringify(options.body);
 
-  const requester = options.asUser ? api.asUser() : api.asApp();
   // Every dynamic segment above goes through encodeURIComponent, so the path is safe.
-  const response = await requester.requestJira(assumeTrustedRoute(path), init);
+  const response = await api.asApp().requestJira(assumeTrustedRoute(path), init);
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -97,20 +103,53 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 export interface SearchResult {
   issues: JiraIssue[];
   isLast: boolean;
+  nextPageToken?: string;
+  /** True when the caller's cap was reached before Jira ran out of results. */
+  truncated: boolean;
 }
 
-/** One page of JQL results using the current search endpoint. */
+/**
+ * JQL results up to `maxResults`, following continuation tokens.
+ *
+ * The search endpoint pages with `nextPageToken`; dropping it silently loses
+ * every result after the first page, so this loops until the cap or the last
+ * page and reports whether it stopped early.
+ */
 export async function searchIssues(
   jql: string,
   fields: readonly string[] = ISSUE_FIELDS,
   maxResults = 50,
 ): Promise<SearchResult> {
-  const page = await request<{ issues?: JiraIssue[]; isLast?: boolean }>("/rest/api/3/search/jql", {
-    method: "POST",
-    body: { jql, fields: [...fields], maxResults },
-  });
+  const issues: JiraIssue[] = [];
+  let nextPageToken: string | undefined;
+  let isLast = false;
 
-  return { issues: page.issues ?? [], isLast: page.isLast ?? true };
+  for (let page = 0; page < 10 && !isLast && issues.length < maxResults; page += 1) {
+    const response = await request<{
+      issues?: JiraIssue[];
+      isLast?: boolean;
+      nextPageToken?: string;
+    }>("/rest/api/3/search/jql", {
+      method: "POST",
+      body: {
+        jql,
+        fields: [...fields],
+        maxResults: Math.min(100, maxResults - issues.length),
+        ...(nextPageToken ? { nextPageToken } : {}),
+      },
+    });
+
+    issues.push(...(response.issues ?? []));
+    nextPageToken = response.nextPageToken;
+    isLast = response.isLast ?? !nextPageToken;
+  }
+
+  return {
+    issues: issues.slice(0, maxResults),
+    isLast,
+    ...(nextPageToken ? { nextPageToken } : {}),
+    truncated: !isLast,
+  };
 }
 
 export async function getIssue(
@@ -129,16 +168,7 @@ export async function addComment(
 ): Promise<CommentResult> {
   const result = await request<CommentResult>(
     `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
-    {
-      method: "POST",
-      asUser: isPublic,
-      body: {
-        body: textToAdf(body),
-        ...(isPublic
-          ? { properties: [{ key: "sd.public.comment", value: { internal: false } }] }
-          : {}),
-      },
-    },
+    { method: "POST", body: commentPayload(body, isPublic) },
   );
 
   return { id: result.id };
@@ -158,5 +188,12 @@ export async function setIssueProperty(
   await request<void>(
     `/rest/api/3/issue/${encodeURIComponent(key)}/properties/${encodeURIComponent(propertyKey)}`,
     { method: "PUT", body: value },
+  );
+}
+
+export async function deleteIssueProperty(key: string, propertyKey: string): Promise<void> {
+  await request<void>(
+    `/rest/api/3/issue/${encodeURIComponent(key)}/properties/${encodeURIComponent(propertyKey)}`,
+    { method: "DELETE" },
   );
 }
