@@ -30,7 +30,11 @@ export const expediterStore: ExpediterStore = {
   async getHistory(id) {
     const key = storageKey.history(id);
     const raw = await kvs.get(key);
-    if (!Array.isArray(raw)) return [];
+    if (raw === undefined) return [];
+    if (!Array.isArray(raw)) {
+      console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
+      return [];
+    }
     // One bad event must not hide the rest.
     const events = raw.flatMap((event) => HistoryEvent.safeParse(event).data ?? []);
     if (events.length < raw.length) {

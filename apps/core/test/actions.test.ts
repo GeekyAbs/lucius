@@ -361,7 +361,7 @@ describe("chasePo", () => {
   const world = (overrides: WorldOptions = {}) =>
     makeWorld({
       pos: { "PRC-1": { po, lines: [openLine, receivedLine] } },
-      issues: [poIssue],
+      issues: [poIssue, issue("PRC-12"), issue("PRC-13")],
       ...overrides,
     });
 
@@ -373,7 +373,6 @@ describe("chasePo", () => {
       poKey: "PRC-1",
       reason: "no reply",
       confirmPublicComment: true,
-      context: { accountId: "acc-1" },
     });
 
     expect(result).toEqual({
@@ -388,6 +387,20 @@ describe("chasePo", () => {
     expect(fake.comments[0]?.isPublic).toBe(true);
     expect(fake.comments[0]?.body).toContain("Reason: no reply");
     expect(fake.comments[0]?.body).not.toContain("```");
+  });
+
+  test("never names a line the user cannot see", async () => {
+    const hidden = world({ issues: [poIssue] });
+    const actions = createExpediterActions(hidden.deps);
+
+    expect(await actions.chasePo({ poKey: "PRC-1", confirmPublicComment: true })).toEqual({
+      ok: false,
+      error: "No open line on PRC-1 left to chase.",
+    });
+    expect(
+      await actions.chasePo({ poKey: "PRC-1", lineKeys: "PRC-12", confirmPublicComment: true }),
+    ).toEqual({ ok: false, error: "These lines are not on PRC-1: PRC-12" });
+    expect(hidden.comments).toEqual([]);
   });
 
   test("refuses without explicit confirmation", async () => {
@@ -464,7 +477,7 @@ describe("confirmReviewCard", () => {
 
     const result = await actions.confirmReviewCard(
       { cardId: "card_1", decision: "confirmed", confirmDecision: true, note: "looks right" },
-      { accountId: "acc-1" },
+      { principal: { accountId: "acc-1" } },
     );
 
     expect(result.ok && result.data).toMatchObject({ id: "card_1", status: "confirmed" });
@@ -472,6 +485,23 @@ describe("confirmReviewCard", () => {
     expect(fake.comments[0]?.isPublic).toBe(false);
     expect(fake.comments[0]?.body).toContain(`card_1 confirmed by account acc-1 at ${NOW}`);
     expect(fake.comments[0]?.body).toContain("Note: looks right");
+  });
+
+  test("takes the actor from the invocation, never the payload", async () => {
+    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
+    const actions = createExpediterActions(fake.deps);
+
+    // A crafted payload, not something Rovo's types allow.
+    const forged: object = { accountId: "acc-forged" };
+    await actions.confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      confirmDecision: true,
+      context: forged,
+    });
+
+    expect(fake.comments[0]?.body).toContain("by an unknown account");
+    expect(fake.comments[0]?.body).not.toContain("acc-forged");
   });
 
   test("refuses a card that is already decided", async () => {

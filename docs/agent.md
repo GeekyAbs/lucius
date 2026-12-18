@@ -6,12 +6,12 @@ Expediter is the Rovo agent in Lucius core. It answers "what's late and why", ch
 
 Both the `rovo:agent` and the `rovo:mcp` module list the same five `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
 
-| Manifest module | Key                    | What it holds                                         |
-| --------------- | ---------------------- | ----------------------------------------------------- |
-| `rovo:agent`    | `expediter`            | Prompt, conversation starters, the actions, the skill |
-| `rovo:skill`    | `chase-and-confirm`    | The chase workflow in `skills/chase-and-confirm`      |
-| `rovo:mcp`      | `lucius-expediter-mcp` | The same actions as MCP tools                         |
-| `action`        | five keys              | Handlers in `apps/core/src/agent/actions.ts`          |
+| Manifest module | Key                    | What it holds                                              |
+| --------------- | ---------------------- | ---------------------------------------------------------- |
+| `rovo:agent`    | `expediter`            | Prompt, conversation starters, the actions, the skill      |
+| `rovo:skill`    | `chase-and-confirm`    | The chase workflow in `skills/chase-and-confirm`           |
+| `rovo:mcp`      | `lucius-expediter-mcp` | The same actions as MCP tools                              |
+| `action`        | five keys              | Entry points in `agent/handlers.ts`, logic in `actions.ts` |
 
 `app.rovo` (`tag`, `description`, `keywords`) is set because Forge requires it for `rovo:mcp` apps from 5 January 2027.
 
@@ -25,7 +25,7 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 - **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card, then adds an internal note saying who decided and when
 - **`supplier-profile`**: the supplier record and delivery history behind a PO
 
-Slip dates come from `lineSlip` in `packages/domain`: every item a late line blocks moves by the number of days the line slipped. A corrected value on a review card goes through the reader's own `changeProblem` check before it's saved.
+Slip dates come from `lineSlip` in `packages/domain`: every dated item a late line blocks moves by the number of days the line slipped, and undated work is left out. A corrected value on a review card goes through the reader's own `changeProblem` check before it's saved.
 
 ## Where the data comes from
 
@@ -41,9 +41,9 @@ Suppliers come from supplier setup or the demo loader. History and review cards 
 
 ## Who the agent acts as
 
-Reads run as you (`api.asUser()`), so the agent only sees issues you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO.
+Reads run as you (`api.asUser()`), so the agent only sees issues you can see, and a chase names only lines you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO.
 
-Comments post as the app, so they show as Lucius. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision. Both write actions also refuse to run unless their confirmation input (`confirmPublicComment` or `confirmDecision`) is `true`.
+Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision. Both write actions also refuse to run unless their confirmation input (`confirmPublicComment` or `confirmDecision`) is `true`.
 
 ## Connect an MCP client
 

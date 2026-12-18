@@ -6,7 +6,7 @@ allowed-tools: explain-slip chase-po confirm-review-card
 
 # Chase and confirm
 
-Work in three steps: find out what's late, confirm with the buyer and chase, then record their decision on any review card. Every tool returns `{ "ok": true, "data": ... }` or `{ "ok": false, "error": "..." }`.
+To chase, find out what's late (step 1), then confirm with the buyer and chase (step 2). To decide a review card, go straight to step 3: it needs only the card id and the decision. Every tool returns `{ "ok": true, "data": ... }` or `{ "ok": false, "error": "..." }`.
 
 ## 1. Find out what's late
 
@@ -40,10 +40,10 @@ Each error tells you what to ask the buyer next:
 
 - **`"poKey" is not a Jira issue key`** or similar: ask for the real key and don't retry with a guess
 - **`is not a Lucius purchase order`**: the key may be a line or a build task, so ask for the PO
-- **`Every line … is received`**: nothing is left to chase, so tell the buyer
+- **`No open line on PRC-1 left to chase`**: every line is received or not visible to the buyer, so tell them
 - **`These lines are not on PRC-1: …`**: the lines moved or were mistyped, so list them back
 - **`You do not have permission …`**: say so and don't retry
-- **`No review card …`** or **`… is already confirmed`**: the id is wrong or the card was decided, so ask for the current one
+- **`No review card …`** or **`… is already confirmed`**, **`corrected`** or **`dismissed`**: the id is wrong or the card was decided, so ask for the current one
 - **`"value" does not fit …`** or **`The corrected value is rejected …`**: ask for a value that fits the line
 - **`"confirmPublicComment" must be true`** or **`"confirmDecision" must be true`**: ask the buyer to confirm, then retry once
 - **`Lucius could not complete that request`**: the key may not exist or Jira was down; ask for the right key or try later, and never claim the chase or decision went out

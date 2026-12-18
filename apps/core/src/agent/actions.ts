@@ -13,14 +13,18 @@ import type { ExpediterDeps } from "./deps.ts";
 import { affectedKind, blockingIssueKeys, issuesByKeysJql, openLinesJql } from "./links.ts";
 import { chasePublicText, reviewComment } from "./protocol.ts";
 
-/** What Rovo or an MCP client passes in. Inputs are LLM-extracted, so never trusted. */
-export interface ActionContext {
-  accountId?: string;
-  cloudId?: string;
+/** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
+interface PayloadContext {
   jira?: { issueKey?: string; projectKey?: string };
 }
 
-export type ActionPayload = Record<string, unknown> & { context?: ActionContext };
+/** What Rovo or an MCP client passes in. Inputs are LLM-extracted, so never trusted. */
+export type ActionPayload = Record<string, unknown> & { context?: PayloadContext };
+
+/** Forge's second handler argument; the invoking user comes only from here. */
+export interface InvocationContext {
+  principal?: { accountId?: string };
+}
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -229,9 +233,23 @@ async function chasePo(
   const openKeys = loaded.lines
     .filter((line) => line.status !== "received")
     .map((line) => line.key);
-  const lineKeys = requested.length > 0 ? requested : openKeys;
+  // loadPo lists lines as the app; keep only the ones the user can see before they go public.
+  const wanted = requested.length > 0 ? requested : openKeys;
+  const visible =
+    wanted.length > 0
+      ? new Set(
+          (await deps.searchIssues(issuesByKeysJql(wanted), wanted.length)).issues.map(
+            (issue) => issue.key,
+          ),
+        )
+      : new Set<string>();
+  const hidden = requested.filter((key) => !visible.has(key));
+  if (hidden.length > 0) {
+    throw new ActionInputError(`These lines are not on ${poKey}: ${hidden.join(", ")}`);
+  }
+  const lineKeys = wanted.filter((key) => visible.has(key));
   if (lineKeys.length === 0) {
-    throw new ActionInputError(`Every line on ${poKey} is received. Nothing left to chase.`);
+    throw new ActionInputError(`No open line on ${poKey} left to chase.`);
   }
 
   const poIssue = await deps.getIssue(poKey);
@@ -259,7 +277,11 @@ function parseValue(raw: string): unknown {
 
 // TODO(#1): the agent cannot list card ids yet; the decide step that writes cards sets the id
 // format and a by-PO lookup, then explain-slip returns the open cards.
-async function confirmReviewCard(deps: ExpediterDeps, payload: ActionPayload): Promise<ReviewCard> {
+async function confirmReviewCard(
+  deps: ExpediterDeps,
+  payload: ActionPayload,
+  actor: string | undefined,
+): Promise<ReviewCard> {
   readConfirmation(payload, "confirmDecision");
   const cardId = readRequiredString(payload, "cardId", 100);
   const decision = readDecision(payload);
@@ -304,7 +326,7 @@ async function confirmReviewCard(deps: ExpediterDeps, payload: ActionPayload): P
         cardId,
         decision,
         note,
-        actor: payload.context?.accountId,
+        actor,
         decidedAt: deps.now().toISOString(),
       }),
       false,
@@ -341,14 +363,11 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
 }
 
 function action<T>(
-  run: (payload: ActionPayload) => Promise<T>,
-): (payload?: ActionPayload, context?: ActionContext) => Promise<ActionResult<T>> {
+  run: (payload: ActionPayload, actor: string | undefined) => Promise<T>,
+): (payload?: ActionPayload, context?: InvocationContext) => Promise<ActionResult<T>> {
   return async (payload = {}, context = {}) => {
-    // Forge passes context either as a second argument or nested in the payload.
-    const merged: ActionPayload = { ...payload, context: { ...payload.context, ...context } };
-
     try {
-      return { ok: true, data: await run(merged) };
+      return { ok: true, data: await run(payload, context.principal?.accountId) };
     } catch (error) {
       if (error instanceof ActionInputError) return { ok: false, error: error.message };
       const message = error instanceof Error ? error.message : "unknown error";
@@ -367,7 +386,7 @@ export function createExpediterActions(deps: ExpediterDeps) {
     listAtRiskBuilds: action((payload) => listAtRiskBuilds(deps, payload)),
     explainSlip: action((payload) => explainSlip(deps, payload)),
     chasePo: action((payload) => chasePo(deps, payload)),
-    confirmReviewCard: action((payload) => confirmReviewCard(deps, payload)),
+    confirmReviewCard: action((payload, actor) => confirmReviewCard(deps, payload, actor)),
     supplierProfile: action((payload) => supplierProfile(deps, payload)),
   };
 }

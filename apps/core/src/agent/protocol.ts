@@ -82,7 +82,7 @@ export interface ReviewCommentInput {
 /** The internal note that mirrors a review-card decision. */
 export function reviewComment(input: ReviewCommentInput): string {
   return [
-    `Review card ${input.cardId} ${input.decision} by ${input.actor ? `account ${input.actor}` : "the buyer"} at ${input.decidedAt}.`,
+    `Review card ${input.cardId} ${input.decision} by ${input.actor ? `account ${oneLine(input.actor)}` : "an unknown account"} at ${input.decidedAt}.`,
     input.note ? `Note: ${oneLine(input.note)}` : "",
   ]
     .filter((part) => part.length > 0)

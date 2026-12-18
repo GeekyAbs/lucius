@@ -58,7 +58,7 @@ describe("chasePublicText", () => {
 describe("reviewComment", () => {
   test.each(["confirmed", "corrected", "dismissed"] as const)("records %s", (decision) => {
     expect(reviewComment({ cardId: "card_1", decision, decidedAt: "2026-12-18T10:00:00Z" })).toBe(
-      `Review card card_1 ${decision} by the buyer at 2026-12-18T10:00:00Z.`,
+      `Review card card_1 ${decision} by an unknown account at 2026-12-18T10:00:00Z.`,
     );
   });
 
