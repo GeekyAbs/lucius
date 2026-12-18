@@ -1,4 +1,13 @@
 export { adfToText } from "./adf.ts";
+export { PoView, actions, resolvers } from "./api.ts";
+export type {
+  ActionInput,
+  ActionKey,
+  ActionOutput,
+  ResolverInput,
+  ResolverName,
+  ResolverOutput,
+} from "./api.ts";
 export { Change, ReaderOutput, ReaderResult, Unclear, readerJsonSchema } from "./change.ts";
 export type { ChangeKind } from "./change.ts";
 export { ConnectMarker, ConnectRequest, ConnectResult, parseLuciusBlock } from "./connect.ts";
