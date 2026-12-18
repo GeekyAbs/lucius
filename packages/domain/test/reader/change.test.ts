@@ -66,6 +66,15 @@ describe("ReaderOutput", () => {
     expect(parsed.success).toBe(true);
   });
 
+  test("reads a missing line ref as null", () => {
+    const { lineRef: _, ...noRef } = change;
+    const parsed = ReaderOutput.parse({
+      changes: [{ ...noRef, kind: "confirmation", value: null }],
+      unclear: [],
+    });
+    expect(parsed.changes[0]?.lineRef).toBeNull();
+  });
+
   test("rejects a value that belongs to another kind", () => {
     const parsed = ReaderOutput.safeParse({
       changes: [{ ...change, kind: "ship_date", value: 40 }],

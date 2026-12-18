@@ -66,6 +66,15 @@ async function extract(
   });
   const args: unknown = response.choices[0]?.message.tool_calls?.[0]?.function.arguments;
   const parsed = ReaderOutput.safeParse(typeof args === "string" ? safeJson(args) : args);
+  if (!parsed.success) {
+    console.warn(
+      JSON.stringify({
+        model,
+        unparsed: JSON.stringify(response.choices[0]?.message ?? null).slice(0, 1500),
+        issues: parsed.error.issues.slice(0, 5),
+      }),
+    );
+  }
   return parsed.success ? parsed.data : null;
 }
 
