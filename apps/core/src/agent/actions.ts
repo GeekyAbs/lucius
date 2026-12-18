@@ -257,6 +257,8 @@ function parseValue(raw: string): unknown {
   }
 }
 
+// TODO(#1): the agent cannot list card ids yet; the decide step that writes cards sets the id
+// format and a by-PO lookup, then explain-slip returns the open cards.
 async function confirmReviewCard(deps: ExpediterDeps, payload: ActionPayload): Promise<ReviewCard> {
   readConfirmation(payload, "confirmDecision");
   const cardId = readRequiredString(payload, "cardId", 100);
