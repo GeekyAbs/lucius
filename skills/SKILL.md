@@ -19,22 +19,6 @@ A site admin must enable the app's tools under **Apps > Sites > Connected apps**
 in Atlassian Administration before a client can connect. The first connection
 opens an OAuth consent screen where the user picks the site.
 
-## Tools
-
-| Tool                  | Inputs                                                      | Use it for                                                  |
-| --------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| `list-at-risk-builds` | `projectKey?`                                               | What is late this week and which PO lines hold it up        |
-| `explain-slip`        | `issueKey?`                                                 | Why one PO, line or build task is late, hop by hop          |
-| `chase-po`            | `poKey?`, `lineKeys?`, `reason?`, `confirmPublicComment`    | Nudge the supplier on a PO (posts a **public** comment)     |
-| `confirm-review-card` | `cardId`, `decision`, `change?`, `note?`, `confirmDecision` | Record a buyer's confirmed / corrected / dismissed decision |
-| `supplier-profile`    | `poKey?`                                                    | Contact, location, parts, open lines and delivery history   |
-
-`issueKey` and `poKey` default to the issue in context when the client passes
-one. `cardId` is always required. Keys are validated before any Jira call.
-
-Every tool returns either `{ "ok": true, "data": ... }` or
-`{ "ok": false, "error": "..." }`.
-
 ## Rules
 
 - `explain-slip` returns `slips[]` with `lineKey`, `from`, `to` and `affected[]`.
