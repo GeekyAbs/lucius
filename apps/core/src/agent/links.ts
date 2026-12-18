@@ -69,11 +69,16 @@ export function isoDate(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
-/** Child work items of a PO request, falling back to the request itself. */
+/** Open child work items of a PO request, falling back to the issue itself. */
 export function lineKeysOf(issue: JiraIssue): string[] {
-  const subtasks = (issue.fields.subtasks ?? []).map((subtask) => subtask.key).filter(isJiraKey);
-  if (subtasks.length > 0) return subtasks;
+  const openSubtasks = (issue.fields.subtasks ?? [])
+    .filter((subtask) => {
+      const category = subtask.fields?.status?.statusCategory?.key;
+      return category?.toLowerCase() !== "done";
+    })
+    .map((subtask) => subtask.key)
+    .filter(isJiraKey);
 
-  const parentKey = issue.fields.parent?.key;
-  return parentKey && isJiraKey(parentKey) ? [parentKey] : [issue.key];
+  if (openSubtasks.length > 0) return openSubtasks;
+  return [issue.key];
 }

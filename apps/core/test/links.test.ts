@@ -104,7 +104,30 @@ describe("lineKeysOf", () => {
   });
 
   test("parent when called on a line", () => {
-    expect(lineKeysOf(issue("PRC-12", { parent: { key: "PRC-1" } }))).toEqual(["PRC-1"]);
+    expect(lineKeysOf(issue("PRC-12", { parent: { key: "PRC-1" } }))).toEqual(["PRC-12"]);
+  });
+
+  test("only open child work items", () => {
+    expect(
+      lineKeysOf(
+        issue("PRC-1", {
+          subtasks: [
+            { key: "PRC-12", fields: { status: { statusCategory: { key: "new" } } } },
+            { key: "PRC-13", fields: { status: { statusCategory: { key: "done" } } } },
+          ],
+        }),
+      ),
+    ).toEqual(["PRC-12"]);
+  });
+
+  test("falls back to itself when every child is done", () => {
+    expect(
+      lineKeysOf(
+        issue("PRC-1", {
+          subtasks: [{ key: "PRC-12", fields: { status: { statusCategory: { key: "done" } } } }],
+        }),
+      ),
+    ).toEqual(["PRC-1"]);
   });
 
   test("itself when there is nothing above or below", () => {
