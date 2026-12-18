@@ -1,37 +1,47 @@
-import type { CommentResult, JiraIssue, SearchResult } from "./jira.ts";
+import { loadPo } from "../reader/jira.ts";
 import {
   addComment,
-  deleteIssueProperty,
+  blockedBuildKeys,
+  blockingLineKeys,
+  canAddComments,
+  canEditIssue,
   getIssue,
-  getIssueProperty,
   searchIssues,
-  setIssueProperty,
+  type CommentResult,
+  type JiraIssue,
+  type SearchResult,
 } from "./jira.ts";
+import { expediterStore, type ExpediterStore } from "./storage.ts";
 
 /**
- * Everything the agent actions are allowed to do to the outside world.
+ * The outside world for the Expediter actions.
  *
- * Actions take this as an argument instead of importing Forge directly, so the
- * whole action surface can be tested against a fake Jira with no Forge runtime.
+ * Actions take this as an argument, so the whole surface is tested against an
+ * in-memory Jira and store with no Forge runtime.
  */
 export interface ExpediterDeps {
-  searchIssues(jql: string, maxResults?: number): Promise<SearchResult>;
+  loadPo(issueKey: string): ReturnType<typeof loadPo>;
   getIssue(key: string): Promise<JiraIssue>;
+  searchIssues(jql: string, maxResults?: number): Promise<SearchResult>;
   addComment(key: string, body: string, isPublic?: boolean): Promise<CommentResult>;
-  getIssueProperty(key: string, propertyKey: string): Promise<unknown>;
-  setIssueProperty(key: string, propertyKey: string, value: unknown): Promise<void>;
-  deleteIssueProperty(key: string, propertyKey: string): Promise<void>;
+  blockedBuildKeys(lineKey: string): Promise<string[]>;
+  blockingLineKeys(issueKey: string): Promise<string[]>;
+  canAddComments(issueId: string): Promise<boolean>;
+  canEditIssue(issueId: string): Promise<boolean>;
+  store: ExpediterStore;
   now(): Date;
 }
 
-export function createForgeDeps(): ExpediterDeps {
-  return {
-    searchIssues: (jql, maxResults) => searchIssues(jql, undefined, maxResults),
-    getIssue: (key) => getIssue(key),
-    addComment: (key, body, isPublic) => addComment(key, body, isPublic),
-    getIssueProperty: (key, propertyKey) => getIssueProperty(key, propertyKey),
-    setIssueProperty: (key, propertyKey, value) => setIssueProperty(key, propertyKey, value),
-    deleteIssueProperty: (key, propertyKey) => deleteIssueProperty(key, propertyKey),
-    now: () => new Date(),
-  };
-}
+/** The production wiring: core's reader, Jira REST, Forge storage and the clock. */
+export const forgeDeps: ExpediterDeps = {
+  loadPo,
+  getIssue,
+  searchIssues,
+  addComment,
+  blockedBuildKeys,
+  blockingLineKeys,
+  canAddComments,
+  canEditIssue,
+  store: expediterStore,
+  now: () => new Date(),
+};

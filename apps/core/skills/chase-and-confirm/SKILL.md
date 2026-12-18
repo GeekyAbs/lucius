@@ -14,11 +14,13 @@ reply resolved. Every tool returns `{ "ok": true, "data": ... }` or
 
 Call `explain-slip` with the PO, PO line or build task key.
 
-- Read `lines[]`: each entry has `promisedDate`, `predictedDate`, `daysLost`, the
-  `chain` from line to release, and `evidence` when the supplier said something.
-- Tell the buyer the line, the days lost and the exact evidence quote. Never
-  summarise the quote, and never make one up.
-- If `lines` is empty, the issue has no dated lines: say that instead of chasing.
+- Read `slips[]`: each entry has `lineKey`, `from` (promised), `to` (predicted)
+  and `affected[]` - the build tasks, test slots, milestones and release the line
+  holds up, with their old and new due dates.
+- Tell the buyer the line, the days between `from` and `to`, and the affected
+  items. Never invent a date.
+- If `slips` is empty, the line is not late or has no dates: say that instead of
+  chasing.
 
 ## 2. Confirm what to chase
 
@@ -31,29 +33,30 @@ buyer confirmed), and `lineKeys` as a comma-separated string
 buyer's reason in `reason` (for example "no reply after 3 chases"); it is shown
 to the supplier.
 
-The comment is public. Never chase a PO the buyer has not confirmed, and never
-put internal notes, prices or other suppliers in `reason`.
+The supplier-visible comment is plain text. The machine-readable record is a
+separate internal comment. Never chase a PO the buyer has not confirmed.
 
 ## 3. Record the outcome
 
 When the buyer decides on a review card, call `confirm-review-card` with
-`confirmDecision: true`:
+`confirmDecision: true` and the `cardId` from the review queue:
 
-- `decision: "confirm"` when the extracted change is right.
-- `decision: "correct"` with a `note` giving the corrected date or quantity.
-- `decision: "chase-again"` when the reply is still unclear.
+- `decision: "confirmed"` when the extracted change is right.
+- `decision: "corrected"` with `change` as JSON of the corrected change.
+- `decision: "dismissed"` when the change should not be applied.
 
-`lineKey` must be the PO line, not the PO. The invoking account is recorded with
-the decision.
+The invoking account is recorded in the internal note.
 
 ## Errors
 
 - `"poKey" is not a Jira issue key` or similar: ask for the real key, do not retry
   with a guess.
-- `is a PO line. Pass the purchase order it belongs to.`: retry with the parent.
-- `has no PO lines` or `Every line ... is done`: nothing to chase; tell the buyer.
+- `is not a Lucius purchase order.`: it may be a line or a build task. Ask for the PO.
+- `Every line ... is received.`: nothing to chase; tell the buyer.
 - `These lines are not on PRC-1: ...`: the lines moved or were mistyped. List them
   back to the buyer.
+- `You do not have permission ...`: say so; do not retry.
+- `No review card ...`: the card was decided or the id is wrong. Ask for the current one.
 - `"confirmPublicComment" must be true` or `"confirmDecision" must be true`: ask
   the buyer to confirm first, then retry once.
 - `Lucius could not complete that request.`: the request failed, possibly because

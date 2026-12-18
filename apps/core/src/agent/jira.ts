@@ -1,15 +1,14 @@
-import api, { assumeTrustedRoute } from "@forge/api";
+import api, { assumeTrustedRoute, authorize } from "@forge/api";
+import { blockedIssueKeys, blockingIssueKeys } from "./links.ts";
 import { commentPayload } from "./protocol.ts";
 
 /**
  * The slice of the Jira Cloud REST API the Expediter needs.
  *
  * Every call runs as the app (`api.asApp()`). Rovo action functions and MCP
- * tools are not UI Kit modules, so `api.asUser()` is not available there.
- * Supplier comments are therefore authored by the app; review-card writes
- * record the caller's account from the module context when Jira provides one.
- * Authorization is the caller being authenticated to the site the app is
- * installed on, plus the app's declared scopes.
+ * tools are not UI Kit modules, so `api.asUser()` is not available there; the
+ * caller is checked with the Authorize API instead (see `canAddComments`).
+ * https://developer.atlassian.com/platform/forge/apis-reference/fetch-api-product.requestjira/
  */
 
 export interface JiraIssueLink {
@@ -19,7 +18,7 @@ export interface JiraIssueLink {
   outwardIssue?: { key: string };
 }
 
-export interface JiraIssueFields {
+interface JiraIssueFields {
   summary?: string;
   duedate?: string | null;
   status?: { name?: string; statusCategory?: { key?: string } };
@@ -59,18 +58,6 @@ const ISSUE_FIELDS = [
   "subtasks",
 ] as const;
 
-class JiraRequestError extends Error {
-  readonly status: number;
-  readonly path: string;
-
-  constructor(status: number, path: string, detail: string) {
-    super(`Jira ${status} on ${path}: ${detail}`);
-    this.name = "JiraRequestError";
-    this.status = status;
-    this.path = path;
-  }
-}
-
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
@@ -94,7 +81,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new JiraRequestError(response.status, path, detail.slice(0, 300));
+    const error = new Error(`Jira ${response.status} on ${path}: ${detail.slice(0, 300)}`);
+    (error as Error & { status?: number }).status = response.status;
+    throw error;
   }
 
   if (response.status === 204) return undefined as T;
@@ -109,18 +98,8 @@ export interface SearchResult {
   truncated: boolean;
 }
 
-/**
- * JQL results up to `maxResults`, following continuation tokens.
- *
- * The search endpoint pages with `nextPageToken`; dropping it silently loses
- * every result after the first page, so this loops until the cap or the last
- * page and reports whether it stopped early.
- */
-export async function searchIssues(
-  jql: string,
-  fields: readonly string[] = ISSUE_FIELDS,
-  maxResults = 50,
-): Promise<SearchResult> {
+/** JQL results up to `maxResults`, following continuation tokens. */
+export async function searchIssues(jql: string, maxResults = 50): Promise<SearchResult> {
   const issues: JiraIssue[] = [];
   let nextPageToken: string | undefined;
   let isLast = false;
@@ -134,7 +113,7 @@ export async function searchIssues(
       method: "POST",
       body: {
         jql,
-        fields: [...fields],
+        fields: [...ISSUE_FIELDS],
         maxResults: Math.min(100, maxResults - issues.length),
         ...(nextPageToken ? { nextPageToken } : {}),
       },
@@ -161,7 +140,7 @@ export async function getIssue(
   return request<JiraIssue>(`/rest/api/3/issue/${encodeURIComponent(key)}?fields=${query}`);
 }
 
-/** A comment on an issue. JSM shows internal ones only to the service team. */
+/** A comment on an issue. Visibility is always explicit: JSM defaults vary by site. */
 export async function addComment(
   key: string,
   body: string,
@@ -175,26 +154,26 @@ export async function addComment(
   return { id: result.id };
 }
 
-export async function getIssueProperty(key: string, propertyKey: string): Promise<unknown> {
-  return request<{ value?: unknown }>(
-    `/rest/api/3/issue/${encodeURIComponent(key)}/properties/${encodeURIComponent(propertyKey)}`,
-  ).then((result) => result.value);
+/** Build tasks, test slots and milestones this PO line blocks. */
+export async function blockedBuildKeys(lineKey: string): Promise<string[]> {
+  return blockedIssueKeys(await getIssue(lineKey, ["issuelinks"]));
 }
 
-export async function setIssueProperty(
-  key: string,
-  propertyKey: string,
-  value: unknown,
-): Promise<void> {
-  await request<void>(
-    `/rest/api/3/issue/${encodeURIComponent(key)}/properties/${encodeURIComponent(propertyKey)}`,
-    { method: "PUT", body: value },
-  );
+/** The PO lines that block this issue, used when explaining a build slip. */
+export async function blockingLineKeys(issueKey: string): Promise<string[]> {
+  return blockingIssueKeys(await getIssue(issueKey, ["issuelinks"]));
 }
 
-export async function deleteIssueProperty(key: string, propertyKey: string): Promise<void> {
-  await request<void>(
-    `/rest/api/3/issue/${encodeURIComponent(key)}/properties/${encodeURIComponent(propertyKey)}`,
-    { method: "DELETE" },
-  );
+/** Whether the invoking user may comment on this issue. */
+export async function canAddComments(issueId: string): Promise<boolean> {
+  const check = authorize().onJiraIssue(issueId).canAddComments;
+  if (!check) return false;
+  return (await check()) === true;
+}
+
+/** Whether the invoking user may edit this issue. */
+export async function canEditIssue(issueId: string): Promise<boolean> {
+  const check = authorize().onJiraIssue(issueId).canEdit;
+  if (!check) return false;
+  return (await check()) === true;
 }

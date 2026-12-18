@@ -1,33 +1,15 @@
 import {
-  isJiraKey,
-  isJiraProjectKey,
-  rankAtRisk,
-  type AtRiskBuild,
-  type BlockingLine,
-  type ReviewCardDecision,
-  type ReviewDecision,
-  type SlipExplanation,
-  type SlipHop,
-  type SlipHopKind,
-  type SupplierDeliveryStats,
-  type SupplierProfile,
+  Change,
+  IsoDate,
+  SlipResult,
+  daysBetween,
+  type AffectedItem,
+  type LineSnapshot,
+  type ReviewCard,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
-import type { JiraIssue, JiraIssueFields } from "./jira.ts";
-import {
-  atRiskLinesJql,
-  blockedIssueKeys,
-  blockingIssueKeys,
-  daysBetween,
-  EVIDENCE_PROPERTY,
-  issuesByKeysJql,
-  PO_LINE_LABEL,
-  PREDICTED_DATE_PROPERTY,
-  REVIEW_STATUS_PROPERTY,
-  SUPPLIER_HISTORY_PROPERTY,
-  SUPPLIER_LOCATION_PROPERTY,
-} from "./links.ts";
-import { chaseComment, reviewComment } from "./protocol.ts";
+import { affectedKind, blockingIssueKeys, issuesByKeysJql, poRequestsJql } from "./links.ts";
+import { chasePublicText, chaseRecord, reviewComment } from "./protocol.ts";
 
 /** What Rovo or an MCP client passes in. Inputs are LLM-extracted, so never trusted. */
 export interface ActionContext {
@@ -49,34 +31,11 @@ class ActionInputError extends Error {
 }
 
 const MAX_LISTED = 50;
+const MAX_POS = 25;
 const MAX_LINES = 5;
 
-function isDone(fields: JiraIssueFields): boolean {
-  return (fields.status?.statusCategory?.key ?? "").toLowerCase() === "done";
-}
-
-/** A missing Jira property comes back as a 404; every other error must surface. */
-function isMissingProperty(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "status" in error &&
-    (error as { status?: unknown }).status === 404
-  );
-}
-
-async function readOptionalProperty(
-  deps: ExpediterDeps,
-  key: string,
-  propertyKey: string,
-): Promise<unknown> {
-  try {
-    return await deps.getIssueProperty(key, propertyKey);
-  } catch (error) {
-    if (isMissingProperty(error)) return undefined;
-    throw error;
-  }
-}
+const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/;
+const PROJECT_KEY = /^[A-Z][A-Z0-9]+$/;
 
 function readIssueKey(payload: ActionPayload, name: string, fallback = false): string {
   const raw = payload[name];
@@ -89,7 +48,8 @@ function readIssueKey(payload: ActionPayload, name: string, fallback = false): s
   if (!value) throw new ActionInputError(`"${name}" is required, for example K2-12.`);
 
   const key = value.toUpperCase();
-  if (!isJiraKey(key)) throw new ActionInputError(`"${name}" is not a Jira issue key: ${value}`);
+  if (!ISSUE_KEY.test(key))
+    throw new ActionInputError(`"${name}" is not a Jira issue key: ${value}`);
   return key;
 }
 
@@ -99,9 +59,15 @@ function readOptionalProjectKey(payload: ActionPayload, name: string): string | 
   if (typeof raw !== "string") throw new ActionInputError(`"${name}" must be a project key.`);
 
   const key = raw.trim().toUpperCase();
-  if (!isJiraProjectKey(key))
+  if (!PROJECT_KEY.test(key))
     throw new ActionInputError(`"${name}" is not a Jira project key: ${raw}`);
   return key;
+}
+
+function readRequiredString(payload: ActionPayload, name: string, maxLength: number): string {
+  const value = readOptionalString(payload, name, maxLength);
+  if (!value) throw new ActionInputError(`"${name}" is required.`);
+  return value;
 }
 
 function readOptionalString(
@@ -133,307 +99,256 @@ function readKeyList(payload: ActionPayload, name: string): string[] {
   return items.map((item) => {
     if (typeof item !== "string") throw new ActionInputError(`"${name}" must contain issue keys.`);
     const key = item.trim().toUpperCase();
-    if (!isJiraKey(key)) throw new ActionInputError(`"${name}" contains an invalid key: ${item}`);
+    if (!ISSUE_KEY.test(key))
+      throw new ActionInputError(`"${name}" contains an invalid key: ${item}`);
     return key;
   });
 }
 
+type ReviewDecision = "confirmed" | "corrected" | "dismissed";
+
 function readDecision(payload: ActionPayload): ReviewDecision {
   const raw = payload.decision;
-  if (raw === "confirm" || raw === "correct" || raw === "chase-again") return raw;
-  throw new ActionInputError(`"decision" must be confirm, correct or chase-again.`);
+  if (raw === "confirmed" || raw === "corrected" || raw === "dismissed") return raw;
+  throw new ActionInputError(`"decision" must be confirmed, corrected or dismissed.`);
 }
 
-/** The predicted date core keeps on the line, else the promise itself. */
-async function predictedDate(deps: ExpediterDeps, issue: JiraIssue): Promise<string | null> {
-  const property = await readOptionalProperty(deps, issue.key, PREDICTED_DATE_PROPERTY);
-  if (typeof property === "string" && !Number.isNaN(Date.parse(property))) return property;
-  return issue.fields.duedate ?? null;
+function isoOr(value: unknown, fallback: IsoDate): IsoDate {
+  const parsed = IsoDate.safeParse(value);
+  return parsed.success ? parsed.data : fallback;
 }
 
-async function evidenceFor(deps: ExpediterDeps, key: string): Promise<string | undefined> {
-  const property = await readOptionalProperty(deps, key, EVIDENCE_PROPERTY);
-  return typeof property === "string" && property.trim() !== "" ? property : undefined;
-}
+/** One late PO line as a slip chain, using core's plan model. */
+async function slipForLine(deps: ExpediterDeps, line: LineSnapshot): Promise<SlipResult | null> {
+  const promised = line.promised;
+  const predicted = line.predicted;
+  if (!promised || !predicted) return null;
+  if (daysBetween(promised, predicted) <= 0) return null;
 
-function hopKind(issue: JiraIssue): SlipHopKind {
-  const name = (issue.fields.issuetype?.name ?? "").toLowerCase();
-  if (name.includes("test")) return "test-slot";
-  if (name.includes("milestone")) return "milestone";
-  if (name.includes("release") || name.includes("version")) return "release";
-  return "build-task";
-}
+  const buildKeys = await deps.blockedBuildKeys(line.key);
+  const affected: AffectedItem[] = [];
 
-function latestDate(dates: readonly string[]): string | undefined {
-  return [...dates].sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
+  if (buildKeys.length > 0) {
+    const builds = await deps.searchIssues(issuesByKeysJql(buildKeys), MAX_LISTED);
+    for (const build of builds.issues) {
+      affected.push({
+        key: build.key,
+        kind: affectedKind(build),
+        summary: build.fields.summary ?? build.key,
+        ownerAccountId: build.fields.assignee?.accountId ?? null,
+        via: line.key,
+        oldDue: isoOr(build.fields.duedate, promised),
+        newDue: predicted,
+      });
+    }
+  }
+
+  return SlipResult.parse({ lineKey: line.key, from: promised, to: predicted, affected });
 }
 
 async function listAtRiskBuilds(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{ builds: AtRiskBuild[]; truncated: boolean }> {
+): Promise<{ slips: SlipResult[]; truncated: boolean }> {
   const projectKey = readOptionalProjectKey(payload, "projectKey");
-  const search = await deps.searchIssues(atRiskLinesJql(projectKey), MAX_LISTED);
-  const lines = search.issues;
+  const search = await deps.searchIssues(poRequestsJql(projectKey), MAX_LISTED);
 
-  const buildKeys = new Set<string>();
-  for (const line of lines) for (const key of blockedIssueKeys(line)) buildKeys.add(key);
+  const slips: SlipResult[] = [];
+  for (const poIssue of search.issues.slice(0, MAX_POS)) {
+    const loaded = await deps.loadPo(poIssue.key);
+    if (!loaded) continue;
 
-  const buildSearch =
-    buildKeys.size > 0
-      ? await deps.searchIssues(issuesByKeysJql([...buildKeys]), MAX_LISTED)
-      : null;
-  const builds = buildSearch?.issues ?? [];
-  const buildByKey = new Map(builds.map((build) => [build.key, build]));
-
-  // One round of property reads, not one per line.
-  const withPredicted = await Promise.all(
-    lines.map(async (line) => ({
-      line,
-      predicted: line.fields.duedate ? await predictedDate(deps, line) : null,
-    })),
-  );
-
-  const blockedByBuild = new Map<string, BlockingLine[]>();
-  for (const { line, predicted } of withPredicted) {
-    const promisedDate = line.fields.duedate;
-    if (!promisedDate || !predicted) continue;
-
-    const blocking: BlockingLine = {
-      poKey: line.fields.parent?.key ?? line.key,
-      lineKey: line.key,
-      part: line.fields.summary ?? line.key,
-      supplier: { name: line.fields.reporter?.displayName ?? "unknown supplier" },
-      promisedDate,
-      predictedDate: predicted,
-    };
-
-    for (const buildKey of blockedIssueKeys(line)) {
-      if (!buildByKey.has(buildKey)) continue;
-      const existing = blockedByBuild.get(buildKey) ?? [];
-      existing.push(blocking);
-      blockedByBuild.set(buildKey, existing);
+    for (const line of loaded.lines) {
+      const slip = await slipForLine(deps, line);
+      if (slip) slips.push(slip);
     }
   }
 
-  const atRisk: AtRiskBuild[] = [];
-  for (const [key, blockingLines] of blockedByBuild) {
-    const build = buildByKey.get(key);
-    if (!build) continue;
-
-    const latestPredicted = latestDate(blockingLines.map((line) => line.predictedDate));
-    const dueDate = build.fields.duedate ?? latestPredicted;
-    if (!dueDate) continue;
-
-    atRisk.push({
-      key,
-      summary: build.fields.summary ?? key,
-      dueDate,
-      daysLate: latestPredicted ? daysBetween(dueDate, latestPredicted) : 0,
-      blockedBy: blockingLines,
-    });
-  }
+  slips.sort(
+    (a, b) =>
+      daysBetween(b.from, b.to) - daysBetween(a.from, a.to) || a.lineKey.localeCompare(b.lineKey),
+  );
 
   return {
-    builds: rankAtRisk(atRisk).slice(0, MAX_LISTED),
-    truncated: search.truncated || (buildSearch?.truncated ?? false),
+    slips: slips.slice(0, MAX_LISTED),
+    truncated: search.truncated || slips.length > MAX_LISTED,
   };
+}
+
+/** The PO lines behind an issue: a PO, one of its lines, or a build task they block. */
+async function linesFor(deps: ExpediterDeps, issueKey: string): Promise<LineSnapshot[]> {
+  const direct = await deps.loadPo(issueKey);
+  if (direct) return direct.lines;
+
+  const issue = await deps.getIssue(issueKey);
+  if (issue.fields.parent?.key) {
+    const parent = await deps.loadPo(issue.fields.parent.key);
+    return parent?.lines.filter((line) => line.key === issueKey) ?? [];
+  }
+
+  const lines: LineSnapshot[] = [];
+  for (const blocker of blockingIssueKeys(issue).slice(0, MAX_LINES)) {
+    const blocked = await deps.getIssue(blocker);
+    const parentKey = blocked.fields.parent?.key;
+    if (!parentKey) continue;
+
+    const parent = await deps.loadPo(parentKey);
+    const line = parent?.lines.find((entry) => entry.key === blocker);
+    if (line) lines.push(line);
+  }
+  return lines;
 }
 
 async function explainSlip(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{ lines: SlipExplanation[] }> {
+): Promise<{ slips: SlipResult[] }> {
   const issueKey = readIssueKey(payload, "issueKey", true);
-  const root = await deps.getIssue(issueKey);
+  const lines = await linesFor(deps, issueKey);
 
-  const blocking = blockingIssueKeys(root);
-  const lineKeys = root.fields.subtasks?.length
-    ? root.fields.subtasks.map((subtask) => subtask.key)
-    : blocking.length > 0
-      ? blocking
-      : [root.key];
-
-  const lines: SlipExplanation[] = [];
-  for (const key of lineKeys.slice(0, MAX_LINES)) {
-    if (!isJiraKey(key)) continue;
-
-    const line = key === root.key ? root : await deps.getIssue(key);
-    const promisedDate = line.fields.duedate;
-    const predicted = (await predictedDate(deps, line)) ?? promisedDate;
-    if (!promisedDate || !predicted) continue;
-
-    const daysLost = daysBetween(promisedDate, predicted);
-    const chain: SlipHop[] = [{ key: line.key, kind: "line", daysLost }];
-    const seen = new Set<string>([line.key]);
-    let frontier = blockedIssueKeys(line).filter((hop) => !seen.has(hop));
-
-    for (let depth = 0; depth < 4 && frontier.length > 0; depth += 1) {
-      const hops = (await deps.searchIssues(issuesByKeysJql(frontier), MAX_LISTED)).issues;
-      const next: string[] = [];
-      for (const hop of hops) {
-        if (seen.has(hop.key)) continue;
-        seen.add(hop.key);
-        chain.push({ key: hop.key, kind: hopKind(hop), daysLost });
-        for (const child of blockedIssueKeys(hop)) if (!seen.has(child)) next.push(child);
-      }
-      frontier = next;
-    }
-
-    lines.push({
-      poKey: line.fields.parent?.key ?? line.key,
-      lineKey: line.key,
-      promisedDate,
-      predictedDate: predicted,
-      daysLost,
-      chain,
-      evidence: await evidenceFor(deps, line.key),
-    });
+  const slips: SlipResult[] = [];
+  for (const line of lines.slice(0, MAX_LINES)) {
+    const slip = await slipForLine(deps, line);
+    if (slip) slips.push(slip);
   }
 
-  return { lines };
+  return { slips };
 }
 
 async function chasePo(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{ poKey: string; lineKeys: string[]; commentId: string }> {
+): Promise<{
+  poKey: string;
+  lineKeys: string[];
+  publicCommentId: string;
+  internalCommentId: string;
+}> {
   readConfirmation(payload, "confirmPublicComment");
   const poKey = readIssueKey(payload, "poKey", true);
   const requested = readKeyList(payload, "lineKeys");
-  const po = await deps.getIssue(poKey);
 
-  if (po.fields.issuetype?.subtask) {
-    throw new ActionInputError(`${poKey} is a PO line. Pass the purchase order it belongs to.`);
-  }
+  const loaded = await deps.loadPo(poKey);
+  if (!loaded) throw new ActionInputError(`${poKey} is not a Lucius purchase order.`);
 
-  const children = po.fields.subtasks ?? [];
-  if (children.length === 0) {
-    throw new ActionInputError(`${poKey} has no PO lines. Chasing needs at least one line.`);
-  }
-
-  const childKeys = new Set(children.map((child) => child.key));
-  const unknown = requested.filter((key) => !childKeys.has(key));
+  const byKey = new Map<string, LineSnapshot>(loaded.lines.map((line) => [line.key, line]));
+  const unknown = requested.filter((key) => !byKey.has(key));
   if (unknown.length > 0) {
     throw new ActionInputError(`These lines are not on ${poKey}: ${unknown.join(", ")}`);
   }
 
-  const openKeys = children
-    .filter((child) => !isDone(child.fields ?? {}))
-    .map((child) => child.key);
+  const openKeys = loaded.lines
+    .filter((line) => line.status !== "received")
+    .map((line) => line.key);
   const lineKeys = requested.length > 0 ? requested : openKeys;
   if (lineKeys.length === 0) {
-    throw new ActionInputError(`Every line on ${poKey} is done. Nothing left to chase.`);
+    throw new ActionInputError(`Every line on ${poKey} is received. Nothing left to chase.`);
   }
 
-  // Validate each line is really a Lucius PO line of this PO before writing publicly.
-  const lines = await Promise.all(lineKeys.map((key) => deps.getIssue(key)));
-  for (const line of lines) {
-    if (!line.fields.labels?.includes(PO_LINE_LABEL)) {
-      throw new ActionInputError(`${line.key} is not a Lucius PO line.`);
-    }
-    if (line.fields.parent?.key !== poKey) {
-      throw new ActionInputError(`${line.key} does not belong to ${poKey}.`);
-    }
+  const poIssue = await deps.getIssue(poKey);
+  if (!(await deps.canAddComments(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to comment on this purchase order.");
   }
 
   const reason =
     readOptionalString(payload, "reason", 200) ?? "buyer asked from the Expediter agent";
-  const comment = chaseComment({
-    poKey,
-    lineKeys,
-    reason,
-    requestedAt: deps.now().toISOString(),
-  });
-
-  const result = await deps.addComment(poKey, comment, true);
-  return { poKey, lineKeys, commentId: result.id };
-}
-
-async function confirmReviewCard(
-  deps: ExpediterDeps,
-  payload: ActionPayload,
-): Promise<{ lineKey: string; decision: ReviewDecision; commentId: string }> {
-  readConfirmation(payload, "confirmDecision");
-  const lineKey = readIssueKey(payload, "lineKey");
-  const decision = readDecision(payload);
-  const note = readOptionalString(payload, "note", 500);
-  const decidedAt = deps.now().toISOString();
+  const requestedAt = deps.now().toISOString();
   const actor = payload.context?.accountId;
 
-  const line = await deps.getIssue(lineKey);
-  if (!line.fields.labels?.includes(PO_LINE_LABEL)) {
-    throw new ActionInputError(`${lineKey} is not a Lucius PO line.`);
-  }
-  if (!line.fields.parent?.key || !isJiraKey(line.fields.parent.key)) {
-    throw new ActionInputError(`${lineKey} has no purchase order above it.`);
-  }
+  // Supplier-facing text is plain; the machine block stays internal.
+  const publicComment = await deps.addComment(poKey, chasePublicText({ lineKeys, reason }), true);
+  const internalComment = await deps.addComment(
+    poKey,
+    chaseRecord({ poKey, lineKeys, reason, requestedAt, actor }),
+    false,
+  );
 
-  const record: ReviewCardDecision & { decidedAt: string; actor?: string } = {
-    lineKey,
-    decision,
-    ...(note ? { note } : {}),
-    decidedAt,
-    ...(actor ? { actor } : {}),
+  return {
+    poKey,
+    lineKeys,
+    publicCommentId: publicComment.id,
+    internalCommentId: internalComment.id,
   };
+}
 
-  // Property first: it is the durable record. If the comment fails, put the
-  // property back so a retry cannot duplicate the decision comment.
-  const previous = await readOptionalProperty(deps, lineKey, REVIEW_STATUS_PROPERTY);
-  await deps.setIssueProperty(lineKey, REVIEW_STATUS_PROPERTY, record);
+async function confirmReviewCard(deps: ExpediterDeps, payload: ActionPayload): Promise<ReviewCard> {
+  readConfirmation(payload, "confirmDecision");
+  const cardId = readRequiredString(payload, "cardId", 100);
+  const decision = readDecision(payload);
 
-  let result: { id: string };
-  try {
-    result = await deps.addComment(
-      lineKey,
-      reviewComment({ lineKey, decision, note, decidedAt, actor }),
-    );
-  } catch (error) {
-    if (previous === undefined) {
-      await deps.deleteIssueProperty(lineKey, REVIEW_STATUS_PROPERTY).catch(() => undefined);
-    } else {
-      await deps.setIssueProperty(lineKey, REVIEW_STATUS_PROPERTY, previous).catch(() => undefined);
+  const card = await deps.store.getReviewCard(cardId);
+  if (!card) throw new ActionInputError(`No review card ${cardId}.`);
+
+  const poIssue = await deps.getIssue(card.poKey);
+  if (!(await deps.canEditIssue(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to decide this review card.");
+  }
+
+  let change = card.change;
+  if (decision === "corrected") {
+    const raw = payload.change;
+    if (raw === undefined || raw === null || raw === "") {
+      throw new ActionInputError('"change" is required when the decision is corrected.');
     }
-    throw error;
+
+    let value: unknown = raw;
+    if (typeof raw === "string") {
+      try {
+        value = JSON.parse(raw);
+      } catch {
+        throw new ActionInputError('"change" is not valid JSON.');
+      }
+    }
+
+    const parsed = Change.safeParse(value);
+    if (!parsed.success) throw new ActionInputError('"change" is not a valid supplier change.');
+    change = parsed.data;
   }
 
-  return { lineKey, decision, commentId: result.id };
+  // The card is the durable record, so a repeated decision is a no-op.
+  if (card.status === decision) return card;
+
+  const updated: ReviewCard = { ...card, change, status: decision };
+  await deps.store.saveReviewCard(updated);
+
+  const note = readOptionalString(payload, "note", 500);
+  const actor = payload.context?.accountId;
+  const decidedAt = deps.now().toISOString();
+  await deps
+    .addComment(
+      card.poKey,
+      reviewComment({ cardId, poKey: card.poKey, decision, note, actor, decidedAt }),
+      false,
+    )
+    .catch((error: unknown) => {
+      // The decision is saved; the note is best effort and must not fail the action.
+      console.error(
+        JSON.stringify({
+          event: "expediter.review.comment_failed",
+          cardId,
+          message: error instanceof Error ? error.message : "unknown error",
+        }),
+      );
+    });
+
+  return updated;
 }
 
-function supplierHistory(value: unknown): SupplierDeliveryStats {
-  const record =
-    typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
-  const count = (field: string) =>
-    typeof record[field] === "number" && Number.isFinite(record[field])
-      ? (record[field] as number)
-      : 0;
-
-  return {
-    onTime: count("onTime"),
-    late: count("late"),
-    averageDaysLate: count("averageDaysLate"),
-  };
-}
-
-async function supplierProfile(
-  deps: ExpediterDeps,
-  payload: ActionPayload,
-): Promise<SupplierProfile> {
+async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
   const poKey = readIssueKey(payload, "poKey", true);
-  const po = await deps.getIssue(poKey);
-  const lines = po.fields.subtasks ?? [];
+  const loaded = await deps.loadPo(poKey);
+  if (!loaded) throw new ActionInputError(`${poKey} is not a Lucius purchase order.`);
 
-  const [history, location] = await Promise.all([
-    readOptionalProperty(deps, poKey, SUPPLIER_HISTORY_PROPERTY),
-    readOptionalProperty(deps, poKey, SUPPLIER_LOCATION_PROPERTY),
+  const [supplier, history] = await Promise.all([
+    deps.store.getSupplier(loaded.po.supplierId),
+    deps.store.getHistory(loaded.po.supplierId),
   ]);
+  if (!supplier) throw new ActionInputError(`No supplier record for ${loaded.po.supplierId}.`);
 
   return {
-    name: po.fields.reporter?.displayName ?? "unknown supplier",
-    ...(typeof location === "string" && location !== "" ? { location } : {}),
-    parts: lines.map((line) => line.fields?.summary ?? line.key),
-    history: supplierHistory(history),
-    openLines: lines.filter((line) => !isDone(line.fields ?? {})).length,
+    supplier,
+    history,
+    openLines: loaded.lines.filter((line) => line.status !== "received").length,
   };
 }
 
@@ -442,10 +357,7 @@ function action<T>(
 ): (payload?: ActionPayload, context?: ActionContext) => Promise<ActionResult<T>> {
   return async (payload = {}, context = {}) => {
     // Forge passes context either as a second argument or nested in the payload.
-    const merged: ActionPayload = {
-      ...payload,
-      context: { ...payload.context, ...context },
-    };
+    const merged: ActionPayload = { ...payload, context: { ...payload.context, ...context } };
 
     try {
       return { ok: true, data: await run(merged) };

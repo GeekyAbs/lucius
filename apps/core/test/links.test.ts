@@ -1,50 +1,27 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { JiraIssue } from "../src/agent/jira.ts";
 import {
-  atRiskLinesJql,
+  affectedKind,
   blockedIssueKeys,
   blockingIssueKeys,
-  daysBetween,
-  escapeJql,
-  isoDate,
   issuesByKeysJql,
-  lineKeysOf,
-  quoteJql,
+  poRequestsJql,
 } from "../src/agent/links.ts";
 
 const issue = (key: string, fields: Partial<JiraIssue["fields"]> = {}): JiraIssue => ({
-  id: key,
+  id: `id-${key}`,
   key,
   fields: { summary: key, ...fields },
 });
 
 describe("JQL building", () => {
-  test("escapes quotes and backslashes", () => {
-    expect(escapeJql('say "hi"')).toBe('say \\"hi\\"');
-    expect(escapeJql("back\\slash")).toBe("back\\\\slash");
-    expect(quoteJql('a "b"')).toBe('"a \\"b\\""');
-  });
-
-  test("at-risk query is bounded to open, late, tagged lines", () => {
-    const jql = atRiskLinesJql();
-    expect(jql).toContain('labels = "lucius-po-line"');
-    expect(jql).toContain("statusCategory != Done");
-    expect(jql).toContain("duedate <= now()");
-    expect(jql).toContain("ORDER BY duedate ASC");
-    expect(jql).not.toContain("project =");
-  });
-
-  test("at-risk query can be scoped to a project", () => {
-    expect(atRiskLinesJql("PRC")).toContain('project = "PRC"');
-  });
-
-  test("a project key cannot break out of the JQL literal", () => {
-    const jql = atRiskLinesJql('PRC" OR project = "K2');
-    expect(jql).toContain('project = "PRC\\" OR project = \\"K2"');
+  test("PO requests are recent, optionally scoped to a project", () => {
+    expect(poRequestsJql()).toBe("updated >= -30d ORDER BY updated DESC");
+    expect(poRequestsJql("PRC")).toBe('project = "PRC" AND updated >= -30d ORDER BY updated DESC');
   });
 
   test("batch query lists keys", () => {
-    expect(issuesByKeysJql(["PRC-1", "PRC-2"])).toBe("key in (PRC-1, PRC-2)");
+    expect(issuesByKeysJql(["PRC-1", "K2-7"])).toBe("key in (PRC-1, K2-7)");
   });
 });
 
@@ -73,70 +50,18 @@ describe("issue links", () => {
   });
 });
 
-describe("dates", () => {
-  test("counts whole days forward", () => {
-    expect(daysBetween("2026-12-18", "2026-12-20")).toBe(2);
-    expect(daysBetween("2026-12-18T10:00:00Z", "2026-12-18T12:00:00Z")).toBe(1);
+describe("affectedKind", () => {
+  test.each([
+    ["Build task", "task"],
+    ["Test slot", "test"],
+    ["Milestone", "milestone"],
+    ["Release", "release"],
+    ["Version", "release"],
+  ] as const)("%s maps to %s", (name, kind) => {
+    expect(affectedKind(issue("K2-1", { issuetype: { name } }))).toBe(kind);
   });
 
-  test("never goes negative", () => {
-    expect(daysBetween("2026-12-20", "2026-12-18")).toBe(0);
-  });
-
-  test("same day is zero", () => {
-    expect(daysBetween("2026-12-18", "2026-12-18")).toBe(0);
-  });
-
-  test("invalid input is zero, not NaN", () => {
-    expect(daysBetween("not-a-date", "2026-12-18")).toBe(0);
-  });
-
-  test("isoDate keeps the date part", () => {
-    expect(isoDate(new Date("2026-12-18T23:59:59Z"))).toBe("2026-12-18");
-  });
-});
-
-describe("lineKeysOf", () => {
-  test("child work items when the PO has them", () => {
-    expect(
-      lineKeysOf(issue("PRC-1", { subtasks: [{ key: "PRC-12" }, { key: "PRC-13" }] })),
-    ).toEqual(["PRC-12", "PRC-13"]);
-  });
-
-  test("parent when called on a line", () => {
-    expect(lineKeysOf(issue("PRC-12", { parent: { key: "PRC-1" } }))).toEqual(["PRC-12"]);
-  });
-
-  test("only open child work items", () => {
-    expect(
-      lineKeysOf(
-        issue("PRC-1", {
-          subtasks: [
-            { key: "PRC-12", fields: { status: { statusCategory: { key: "new" } } } },
-            { key: "PRC-13", fields: { status: { statusCategory: { key: "done" } } } },
-          ],
-        }),
-      ),
-    ).toEqual(["PRC-12"]);
-  });
-
-  test("falls back to itself when every child is done", () => {
-    expect(
-      lineKeysOf(
-        issue("PRC-1", {
-          subtasks: [{ key: "PRC-12", fields: { status: { statusCategory: { key: "done" } } } }],
-        }),
-      ),
-    ).toEqual(["PRC-1"]);
-  });
-
-  test("itself when there is nothing above or below", () => {
-    expect(lineKeysOf(issue("PRC-1"))).toEqual(["PRC-1"]);
-  });
-
-  test("drops keys that are not Jira keys", () => {
-    expect(lineKeysOf(issue("PRC-1", { subtasks: [{ key: "nope" }, { key: "PRC-12" }] }))).toEqual([
-      "PRC-12",
-    ]);
+  test("an unknown type is a task", () => {
+    expect(affectedKind(issue("K2-1"))).toBe("task");
   });
 });
