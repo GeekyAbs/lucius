@@ -1,5 +1,6 @@
 export { Change, ReaderOutput, ReaderResult, Unclear, readerJsonSchema } from "./change.ts";
 export type { ChangeKind } from "./change.ts";
+export { ConnectMarker, ConnectRequest, ConnectResult, parseLuciusBlock } from "./connect.ts";
 export { evidenceHolds } from "./evidence.ts";
 export {
   Currency,
