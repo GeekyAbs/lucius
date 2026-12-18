@@ -1,12 +1,12 @@
 ---
 name: chase-and-confirm
-description: Chase a late supplier on a purchase order and record the buyer's decision on the review card that follows.
+description: Chase a late supplier on a purchase order (PO) and record the buyer's decision on an unclear supplier change. Use it whenever a buyer wants a supplier nudged, followed up or chased, asks why a PO line is late before acting, or confirms, corrects or dismisses a review card.
 allowed-tools: explain-slip chase-po confirm-review-card
 ---
 
 # Chase and confirm
 
-Use this skill when a buyer wants a supplier nudged, or wants an unclear supplier reply resolved. Every tool returns `{ "ok": true, "data": ... }` or `{ "ok": false, "error": "..." }`.
+Work in three steps: find out what's late, confirm with the buyer and chase, then record their decision on any review card. Every tool returns `{ "ok": true, "data": ... }` or `{ "ok": false, "error": "..." }`.
 
 ## 1. Find out what's late
 
@@ -16,7 +16,7 @@ Call `explain-slip` with the PO, PO line or build-task key, then read `slips[]`:
 - **`from` and `to`**: the promised and predicted dates
 - **`affected[]`**: the build tasks, test slots, milestones and releases the line holds up, each with its old and new due date
 
-Tell the buyer the line, how many days lie between `from` and `to`, and what it pushes. Report the dates as they come back and never invent one. An empty `slips` means no late Lucius PO line was found behind that key, not that it's on time, so say that and ask for the PO, line or build-task key.
+Tell the buyer the line, how many days lie between `from` and `to`, and what it pushes. Report the dates exactly as they come back, because the buyer replans builds on them. An empty `slips` means no late Lucius PO line was found behind that key, not that it's on time, so say that and ask for the PO, line or build-task key.
 
 ## 2. Confirm, then chase
 
@@ -24,7 +24,7 @@ Before you call `chase-po`, name the PO key and the line keys in one sentence an
 
 Once they confirm, call `chase-po` with `poKey`, `confirmPublicComment: true` and `lineKeys` as a comma-separated string (`"PRC-12, PRC-13"`). Leave out `lineKeys` to chase every open line. Put the buyer's reason in `reason`, for example "no reply after 3 chases".
 
-The supplier reads this comment. It shows `reason` on one line, without backticks, cut at 200 characters, so never put internal notes, prices or other suppliers in it.
+The supplier reads this comment, and it shows `reason` on one line, without backticks, cut at 200 characters. Keep internal notes, prices and other suppliers' names out of `reason`, since anything in it goes to the supplier.
 
 ## 3. Record the decision
 
