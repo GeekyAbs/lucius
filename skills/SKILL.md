@@ -21,16 +21,16 @@ opens an OAuth consent screen where the user picks the site.
 
 ## Tools
 
-| Tool                  | Inputs                           | Use it for                                                |
-| --------------------- | -------------------------------- | --------------------------------------------------------- |
-| `list-at-risk-builds` | `projectKey?`                    | What is late this week and which PO lines hold it up      |
-| `explain-slip`        | `issueKey?`                      | Why one PO, line or build task is late, hop by hop        |
-| `chase-po`            | `poKey?`, `lineKeys?`, `reason?` | Nudge the supplier on a PO (posts a **public** comment)   |
-| `confirm-review-card` | `lineKey`, `decision`, `note?`   | Record a buyer's confirm / correct / chase-again decision |
-| `supplier-profile`    | `poKey?`                         | Contact, location, parts, open lines and delivery history |
+| Tool                  | Inputs                                                   | Use it for                                                |
+| --------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
+| `list-at-risk-builds` | `projectKey?`                                            | What is late this week and which PO lines hold it up      |
+| `explain-slip`        | `issueKey?`                                              | Why one PO, line or build task is late, hop by hop        |
+| `chase-po`            | `poKey?`, `lineKeys?`, `reason?`, `confirmPublicComment` | Nudge the supplier on a PO (posts a **public** comment)   |
+| `confirm-review-card` | `lineKey`, `decision`, `note?`, `confirmDecision`        | Record a buyer's confirm / correct / chase-again decision |
+| `supplier-profile`    | `poKey?`                                                 | Contact, location, parts, open lines and delivery history |
 
-`issueKey`, `poKey` and `lineKey` default to the issue in context when the client
-passes one. Keys are validated before any Jira call.
+`issueKey` and `poKey` default to the issue in context when the client passes
+one. `lineKey` is always required. Keys are validated before any Jira call.
 
 Every tool returns either `{ "ok": true, "data": ... }` or
 `{ "ok": false, "error": "..." }`.

@@ -1,8 +1,8 @@
 # Expediter agent and MCP tools
 
 The Rovo agent and the MCP server are the same five actions. Anything the agent
-can do in Rovo chat, an MCP client can do too, because both go through
-`rovo-action` entries that point at the same Forge functions.
+can do in Rovo chat, an MCP client can do too, because both reference the same
+`action` entries, which point at the same Forge functions.
 
 ## Modules
 
@@ -38,18 +38,29 @@ Until core's storage layer lands, the Expediter reads and writes these:
 - Label `lucius-po-line` marks a child work item as a PO line.
 - Issue property `lucius.predicted-date` (ISO date) overrides the promised date.
 - Issue property `lucius.evidence` holds the exact supplier sentence.
-- Issue property `lucius.review-status` records the last buyer decision.
-- Issue properties `lucius.supplier-history` and `lucius.supplier-location`
-  sit on the PO request.
+- Issue property `lucius.review-status` records the last buyer decision,
+  including the deciding account.
 
-Every comment ends in a fenced `lucius` JSON block, the same shape as
-`docs/connect-protocol.md`, so core can parse it without an LLM.
+Every comment ends in a fenced `lucius` JSON block: the same fence format as
+`docs/connect-protocol.md`, so core can parse it without an LLM. The payload
+keys are Lucius's own (`marker`, `poKey`, `lineKeys`); Connect's carry
+`requestId`, `source` and `changes`.
+
+## Access model
+
+All Jira calls run as the app (`api.asApp()`), because Rovo action functions and
+MCP tools are not UI Kit modules and `api.asUser()` is not available there.
+Caller identity comes from the module context and is written into review-card
+records and comments for the audit trail. Public supplier comments are guarded in
+code: `chase-po` requires `confirmPublicComment: true`, a PO with PO-line
+children, and lines that carry the `lucius-po-line` label and belong to that PO.
+`confirm-review-card` requires `confirmDecision: true` and a labelled PO line.
 
 ## Testing
 
+- `just check-ci` is the full gate: format, lint, and `vp run -r typecheck`.
 - `pnpm exec vp test` covers domain ranking, JQL escaping, link walking, the
   comment protocol and all five actions against a fake Jira.
-- `pnpm exec vp check` covers formatting, lint and types.
 - The manifest needs a real Forge deploy to validate: `just deploy core`.
 
 ## Gaps
@@ -59,3 +70,9 @@ Every comment ends in a fenced `lucius` JSON block, the same shape as
   `skills/SKILL.md`).
 - Supplier profile reads PO-level properties; swap it to core's supplier
   storage when that exists.
+- No buyer-permission check yet: any authenticated caller with access to the
+  site can invoke the write actions. Core's autonomy and approval rules should
+  own that check.
+- The agent that reads supplier text still holds the write actions. Prompt rules
+  plus the `confirm*` inputs are the current defence against indirect injection;
+  splitting read and write agents is the follow-up.
