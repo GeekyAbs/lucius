@@ -123,6 +123,22 @@ describe("checkReaderOutput", () => {
     expect(result.changes.map((c) => c.confidence)).toEqual([0.95]);
   });
 
+  test("drops contradicting values and over-allocated quantities on one line", () => {
+    const qty = (kind: string, value: unknown) => ({
+      ...shipDate,
+      kind,
+      value,
+      evidence: "we can only send 40 of the 60",
+    });
+    expect(
+      read([shipDate, { ...shipDate, value: "2027-01-05" }]).dropped.map((d) => d.reason),
+    ).toEqual(["conflicting", "conflicting"]);
+    const over = read([qty("quantity", 60), qty("backorder", { qty: 60, until: null })]);
+    expect(over.result.changes).toEqual([]);
+    const fits = read([qty("quantity", 40), qty("backorder", { qty: 20, until: null })]);
+    expect(fits.result.changes).toHaveLength(2);
+  });
+
   test("passes unclear questions through", () => {
     const unclear = [{ question: "Which week is next week?", evidence: null }];
     expect(read([], unclear).result.unclear).toEqual(unclear);

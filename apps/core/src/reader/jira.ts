@@ -34,23 +34,29 @@ export async function loadPo(
   );
   if (!po.success) return null;
 
-  const searchRes = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jql: `parent = "${issueKey}"`,
-      fields: ["duedate"],
-      properties: [PROPERTY.line],
-      maxResults: 100,
-    }),
-  });
-  const { issues } = (await json(searchRes, "lines")) as {
-    issues: {
-      key: string;
-      fields: { duedate: string | null };
-      properties?: Record<string, unknown>;
-    }[];
+  type Found = {
+    key: string;
+    fields: { duedate: string | null };
+    properties?: Record<string, unknown>;
   };
+  const issues: Found[] = [];
+  let nextPageToken: string | undefined;
+  do {
+    const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jql: `parent = "${issueKey}"`,
+        fields: ["duedate"],
+        properties: [PROPERTY.line],
+        maxResults: 100,
+        nextPageToken,
+      }),
+    });
+    const page = (await json(res, "lines")) as { issues: Found[]; nextPageToken?: string };
+    issues.push(...page.issues);
+    nextPageToken = page.nextPageToken;
+  } while (nextPageToken);
 
   const lines = issues.flatMap((issue) => {
     const due = IsoDate.safeParse(issue.fields.duedate);

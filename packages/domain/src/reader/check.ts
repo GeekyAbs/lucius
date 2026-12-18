@@ -10,12 +10,16 @@ export type DropReason =
   | "unknown_line"
   | "date_in_past"
   | "qty_over_order"
-  | "currency_mismatch";
+  | "currency_mismatch"
+  | "conflicting";
 
 export interface CheckedReply {
   result: ReaderResult;
   dropped: { change: Extracted; reason: DropReason }[];
 }
+
+/** Kinds where two different values for one line contradict each other. */
+const SINGLE_VALUED = new Set<Change["kind"]>(["ship_date", "quantity", "price", "check_back"]);
 
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -24,7 +28,10 @@ function findLine(ref: string | null, lines: LineSnapshot[]): LineSnapshot | und
   const lineNo = /^\s*(?:line|item|pos(?:ition)?)\s*#?\s*(\d+)\s*$/i.exec(ref)?.[1];
   if (lineNo) return lines.find((line) => line.lineNo === Number(lineNo));
   const wanted = squash(ref);
-  return lines.find((line) => squash(line.partNumber) === wanted || squash(line.key) === wanted);
+  const matches = lines.filter(
+    (line) => squash(line.partNumber) === wanted || squash(line.key) === wanted,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 function problem(change: Change, line: LineSnapshot, today: IsoDate): DropReason | null {
@@ -55,7 +62,7 @@ export function checkReaderOutput(input: {
   today: IsoDate;
 }): CheckedReply {
   const dropped: CheckedReply["dropped"] = [];
-  const kept = new Map<string, Change>();
+  const kept = new Map<string, { change: Change; extracted: Extracted; line: LineSnapshot }>();
 
   for (const extracted of input.output.changes) {
     const drop = (reason: DropReason) => dropped.push({ change: extracted, reason });
@@ -77,8 +84,34 @@ export function checkReaderOutput(input: {
     }
     const id = `${change.lineKey}|${change.kind}|${JSON.stringify(change.value)}`;
     const seen = kept.get(id);
-    if (!seen || seen.confidence < change.confidence) kept.set(id, change);
+    if (!seen || seen.change.confidence < change.confidence)
+      kept.set(id, { change, extracted, line });
   }
 
-  return { result: { changes: [...kept.values()], unclear: input.output.unclear }, dropped };
+  const entries = [...kept.values()];
+  const rejected = new Map<(typeof entries)[number], DropReason>();
+  const onLine = (key: string, kind: Change["kind"]) =>
+    entries.filter((e) => e.change.lineKey === key && e.change.kind === kind);
+
+  for (const { change, line } of entries) {
+    if (SINGLE_VALUED.has(change.kind)) {
+      const same = onLine(change.lineKey, change.kind);
+      if (same.length > 1) same.forEach((e) => rejected.set(e, "conflicting"));
+    }
+    if (change.kind === "quantity") {
+      const held = onLine(change.lineKey, "backorder");
+      const heldQty = held.reduce(
+        (n, e) => n + (e.change.kind === "backorder" ? e.change.value.qty : 0),
+        0,
+      );
+      if (change.value + heldQty > line.qtyOrdered) {
+        for (const e of [...onLine(change.lineKey, "quantity"), ...held])
+          rejected.set(e, "qty_over_order");
+      }
+    }
+  }
+
+  for (const [entry, reason] of rejected) dropped.push({ change: entry.extracted, reason });
+  const changes = entries.filter((e) => !rejected.has(e)).map((e) => e.change);
+  return { result: { changes, unclear: input.output.unclear }, dropped };
 }

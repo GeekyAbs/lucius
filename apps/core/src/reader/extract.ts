@@ -47,7 +47,7 @@ async function extract(
 ) {
   const response = await ask({
     model,
-    max_completion_tokens: 2000,
+    max_completion_tokens: Math.min(8000, 1000 + 400 * lines.length),
     messages: [
       { role: "system", content: SYSTEM },
       { role: "user", content: `${describePo(lines, today)}\n\n<email>\n${email}\n</email>` },

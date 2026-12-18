@@ -87,10 +87,11 @@ describe("readReply", () => {
   });
 
   test("keeps the first read when the second returns nothing usable", async () => {
-    const { ask } = fakeChat({
+    const { ask, models } = fakeChat({
       [FIRST_MODEL]: { changes: [change("Earliest ship is 30 December", 0.5)], unclear: [] },
     });
     const { checked, model } = await readReply(email, lines, today, ask);
+    expect(models).toEqual([FIRST_MODEL, SECOND_MODEL]);
     expect(model).toBe(FIRST_MODEL);
     expect(checked?.result.changes[0]?.confidence).toBe(0.5);
   });
