@@ -86,10 +86,12 @@ function readOptionalString(
 
 function readKeyList(payload: ActionPayload, name: string): string[] {
   const raw = payload[name];
-  if (raw === undefined || raw === null) return [];
-  if (!Array.isArray(raw)) throw new ActionInputError(`"${name}" must be a list of issue keys.`);
+  if (raw === undefined || raw === null || raw === "") return [];
 
-  return raw.map((item) => {
+  const items = typeof raw === "string" ? raw.split(",") : raw;
+  if (!Array.isArray(items)) throw new ActionInputError(`"${name}" must be a list of issue keys.`);
+
+  return items.map((item) => {
     if (typeof item !== "string") throw new ActionInputError(`"${name}" must contain issue keys.`);
     const key = item.trim().toUpperCase();
     if (!isJiraKey(key)) throw new ActionInputError(`"${name}" contains an invalid key: ${item}`);

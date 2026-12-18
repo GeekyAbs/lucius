@@ -1,0 +1,54 @@
+---
+name: chase-and-confirm
+description: Chase a late supplier on a purchase order and record the buyer's decision on the review card that follows.
+allowed-tools: explain-slip chase-po confirm-review-card
+---
+
+# Chase and confirm
+
+Use this skill when a buyer wants a supplier nudged, or wants an unclear supplier
+reply resolved. Every tool returns `{ "ok": true, "data": ... }` or
+`{ "ok": false, "error": "..." }`.
+
+## 1. Understand the slip first
+
+Call `explain-slip` with the PO, PO line or build task key.
+
+- Read `lines[]`: each entry has `promisedDate`, `predictedDate`, `daysLost`, the
+  `chain` from line to release, and `evidence` when the supplier said something.
+- Tell the buyer the line, the days lost and the exact evidence quote. Never
+  summarise the quote, and never make one up.
+- If `lines` is empty, the issue has no dated lines: say that instead of chasing.
+
+## 2. Confirm what to chase
+
+Before `chase-po`, state the PO key and the line keys in one sentence and ask the
+buyer to confirm, unless they already named both.
+
+Then call `chase-po` with `poKey`, and `lineKeys` as a comma-separated string
+(`"PRC-12, PRC-13"`). Omit `lineKeys` to chase every line on the PO. Put the
+buyer's reason in `reason` (for example "no reply after 3 chases"); it is shown
+to the supplier.
+
+The comment is public. Never chase a PO the buyer has not confirmed, and never
+put internal notes, prices or other suppliers in `reason`.
+
+## 3. Record the outcome
+
+When the buyer decides on a review card, call `confirm-review-card`:
+
+- `decision: "confirm"` when the extracted change is right.
+- `decision: "correct"` with a `note` giving the corrected date or quantity.
+- `decision: "chase-again"` when the reply is still unclear.
+
+`lineKey` must be the PO line, not the PO.
+
+## Errors
+
+- `"poKey" is not a Jira issue key` or similar: ask for the real key, do not retry
+  with a guess.
+- `is a PO line. Pass the purchase order it belongs to.`: retry with the parent.
+- `These lines are not on PRC-1: ...`: the lines moved or were mistyped. List them
+  back to the buyer.
+- `Lucius could not complete that request.`: Jira failed. Say so and stop; do not
+  claim the chase went out.

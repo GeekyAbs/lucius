@@ -354,6 +354,15 @@ describe("chasePo", () => {
     expect(result.ok && result.data.lineKeys).toEqual(["PRC-13"]);
   });
 
+  test("accepts a comma-separated line list from the agent", async () => {
+    const world = makeWorld([po]);
+    const actions = createExpediterActions(world.deps);
+
+    const result = await actions.chasePo({ poKey: "PRC-1", lineKeys: "PRC-12, prc-13" });
+
+    expect(result.ok && result.data.lineKeys).toEqual(["PRC-12", "PRC-13"]);
+  });
+
   test("refuses lines that are not on the PO", async () => {
     const world = makeWorld([po]);
     const actions = createExpediterActions(world.deps);
