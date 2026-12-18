@@ -63,6 +63,7 @@ const AdminPage = () => {
   const [marker, setMarker] = useState<ConnectMarker | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const apply = (state: AdminState) => {
@@ -128,6 +129,24 @@ const AdminPage = () => {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const testCall = async () => {
+    setTesting(true);
+    setNotice(null);
+    try {
+      const result = await invoke<{ callId: string }>("testCall", { phone: testPhone });
+      const body = "callId" in result ? result : result.body;
+      setNotice({
+        appearance: "success",
+        title: "Test call placed",
+        body: `Call id ${body.callId}.`,
+      });
+    } catch (err) {
+      setNotice({ appearance: "error", title: "Test call failed", body: message(err) });
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -251,6 +270,9 @@ const AdminPage = () => {
           onChange={(event) => setTestPhone(String(event.target.value ?? ""))}
         />
         <Text>Used when a request names no supplier number. E.164, for example +13125550142.</Text>
+        <Button isDisabled={testing || !testPhone} onClick={testCall}>
+          {testing ? "Calling..." : "Place test call"}
+        </Button>
       </Box>
 
       <Heading as="h2">Voice provider</Heading>
