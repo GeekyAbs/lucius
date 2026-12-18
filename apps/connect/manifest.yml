@@ -6,6 +6,10 @@ modules:
       title: Lucius Connect
       resolver:
         function: admin-resolver
+  scheduledTrigger:
+    - key: request-poller
+      function: poll-requests
+      interval: fiveMinute
   webtrigger:
     - key: provider-callback
       function: on-callback
@@ -17,6 +21,9 @@ modules:
       handler: index.onCallback
     - key: admin-resolver
       handler: index.adminResolver
+    - key: poll-requests
+      handler: index.pollRequests
+      timeoutSeconds: 60
 resources:
   - key: admin-page
     path: src/frontend/index.tsx
