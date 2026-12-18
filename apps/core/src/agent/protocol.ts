@@ -74,12 +74,15 @@ export interface ReviewCommentInput {
   cardId: string;
   decision: "confirmed" | "corrected" | "dismissed";
   note?: string;
+  /** Comments post as the app, so this note is the record of who decided and when. */
+  actor?: string;
+  decidedAt: string;
 }
 
 /** The internal note that mirrors a review-card decision. */
 export function reviewComment(input: ReviewCommentInput): string {
   return [
-    `Review card ${input.cardId} ${input.decision} by the buyer.`,
+    `Review card ${input.cardId} ${input.decision} by ${input.actor ? `account ${input.actor}` : "the buyer"} at ${input.decidedAt}.`,
     input.note ? `Note: ${oneLine(input.note)}` : "",
   ]
     .filter((part) => part.length > 0)

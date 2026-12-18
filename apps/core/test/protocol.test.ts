@@ -57,9 +57,20 @@ describe("chasePublicText", () => {
 
 describe("reviewComment", () => {
   test.each(["confirmed", "corrected", "dismissed"] as const)("records %s", (decision) => {
-    expect(reviewComment({ cardId: "card_1", decision })).toBe(
-      `Review card card_1 ${decision} by the buyer.`,
+    expect(reviewComment({ cardId: "card_1", decision, decidedAt: "2026-12-18T10:00:00Z" })).toBe(
+      `Review card card_1 ${decision} by the buyer at 2026-12-18T10:00:00Z.`,
     );
+  });
+
+  test("names the deciding account", () => {
+    expect(
+      reviewComment({
+        cardId: "card_1",
+        decision: "confirmed",
+        actor: "acc-1",
+        decidedAt: "2026-12-18T10:00:00Z",
+      }),
+    ).toContain("by account acc-1 at 2026-12-18T10:00:00Z");
   });
 
   test("keeps a note to one line with no backticks", () => {
@@ -67,6 +78,7 @@ describe("reviewComment", () => {
       cardId: "card_1",
       decision: "corrected",
       note: "ship 30 Dec\nnot `20`",
+      decidedAt: "2026-12-18T10:00:00Z",
     });
     expect(comment).toContain("Note: ship 30 Dec not 20");
   });

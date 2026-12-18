@@ -470,7 +470,7 @@ describe("confirmReviewCard", () => {
     expect(result.ok && result.data).toMatchObject({ id: "card_1", status: "confirmed" });
     expect(fake.cards.get("card_1")?.status).toBe("confirmed");
     expect(fake.comments[0]?.isPublic).toBe(false);
-    expect(fake.comments[0]?.body).toContain("card_1 confirmed");
+    expect(fake.comments[0]?.body).toContain(`card_1 confirmed by account acc-1 at ${NOW}`);
     expect(fake.comments[0]?.body).toContain("Note: looks right");
   });
 

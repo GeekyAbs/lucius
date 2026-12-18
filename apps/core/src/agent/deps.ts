@@ -32,9 +32,15 @@ export interface ExpediterDeps {
 
 /** The production wiring: core's reader, Jira REST, Forge storage and the clock. */
 export const forgeDeps: ExpediterDeps = {
-  // loadPo reads as the app, so first make sure the user can see the issue (404 otherwise).
+  // loadPo reads as the app, so first make sure the user can see the issue; a hidden one is no PO.
   loadPo: async (issueKey) => {
-    await getIssue(issueKey, ["summary"]);
+    try {
+      await getIssue(issueKey, ["summary"]);
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      if (status === 403 || status === 404) return null;
+      throw error;
+    }
     return loadPo(issueKey);
   },
   getIssue,

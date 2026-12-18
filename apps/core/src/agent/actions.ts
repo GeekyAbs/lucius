@@ -296,7 +296,17 @@ async function confirmReviewCard(deps: ExpediterDeps, payload: ActionPayload): P
 
   // The card is the record; the note is best effort and must not fail the action.
   await deps
-    .addComment(card.poKey, reviewComment({ cardId, decision, note }), false)
+    .addComment(
+      card.poKey,
+      reviewComment({
+        cardId,
+        decision,
+        note,
+        actor: payload.context?.accountId,
+        decidedAt: deps.now().toISOString(),
+      }),
+      false,
+    )
     .catch((error: unknown) => {
       console.error(
         JSON.stringify({

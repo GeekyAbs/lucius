@@ -102,7 +102,8 @@ modules:
       actionVerb: UPDATE
       description: |
         Record a buyer's decision on an open review card: confirmed, corrected
-        or dismissed. Updates the card and adds an internal note on the PO.
+        or dismissed. Updates the card, then tries to add an internal note on
+        the PO saying who decided and when.
         Set confirmDecision only after the buyer stated the decision.
       inputs:
         cardId:

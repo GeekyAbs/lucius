@@ -33,7 +33,8 @@ buyer confirmed), and `lineKeys` as a comma-separated string
 buyer's reason in `reason` (for example "no reply after 3 chases"); it is shown
 to the supplier.
 
-The comment is public and `reason` is printed in it verbatim. Never chase a PO
+The comment is public and shows `reason` as one line, without backticks, cut at
+200 characters. Never chase a PO
 the buyer has not confirmed, and never put internal notes, prices or other
 suppliers in `reason`.
 

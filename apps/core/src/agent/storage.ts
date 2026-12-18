@@ -28,7 +28,15 @@ export const expediterStore: ExpediterStore = {
   getSupplier: (id) => read(Supplier, storageKey.supplier(id)),
   getReviewCard: (id) => read(ReviewCard, storageKey.reviewCard(id)),
   async getHistory(id) {
-    return (await read(HistoryEvent.array(), storageKey.history(id))) ?? [];
+    const key = storageKey.history(id);
+    const raw = await kvs.get(key);
+    if (!Array.isArray(raw)) return [];
+    // One bad event must not hide the rest.
+    const events = raw.flatMap((event) => HistoryEvent.safeParse(event).data ?? []);
+    if (events.length < raw.length) {
+      console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
+    }
+    return events;
   },
   async saveReviewCard(card) {
     await kvs.set(storageKey.reviewCard(card.id), card);
