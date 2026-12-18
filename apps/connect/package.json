@@ -12,6 +12,7 @@
     "@forge/api": "catalog:",
     "@forge/bridge": "catalog:",
     "@forge/kvs": "catalog:",
+    "@forge/llm": "catalog:",
     "@forge/react": "catalog:",
     "@forge/resolver": "catalog:",
     "@lucius/domain": "workspace:*",
