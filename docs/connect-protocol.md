@@ -36,4 +36,4 @@ Evidence quotes the transcript or source exactly, as with email replies. Radar a
 
 ## Installed marker
 
-On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".
+On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: its own `accountId`, `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Writing a project property needs the `write:jira-work` scope and Administer projects on Procurement, so Connect writes it from its admin page as the admin (`asUser()`). Core trusts a ` ```lucius ` block only when the comment author is that `accountId`; anyone else's block is ignored. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".

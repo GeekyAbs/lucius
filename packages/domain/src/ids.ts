@@ -21,7 +21,7 @@ export type SupplierId = z.infer<typeof SupplierId>;
 export const Currency = z.string().regex(/^[A-Z]{3}$/);
 
 export const Money = z.object({
-  amountMinor: z.int(),
+  amountMinor: z.int().nonnegative(),
   currency: Currency,
 });
 export type Money = z.infer<typeof Money>;
@@ -30,6 +30,7 @@ const DAY_MS = 86_400_000;
 const toUtcMs = (date: IsoDate) => Date.parse(`${date}T00:00:00Z`);
 
 export function addDays(date: IsoDate, days: number): IsoDate {
+  if (!Number.isInteger(days)) throw new RangeError(`addDays needs whole days, got ${days}`);
   return IsoDate.parse(new Date(toUtcMs(date) + days * DAY_MS).toISOString().slice(0, 10));
 }
 

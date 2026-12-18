@@ -21,11 +21,14 @@ export const PlanItem = z.object({
   blocks: z.array(Ref),
 });
 
-export const WorldLine = LineProperty.omit({ poKey: true }).extend({
-  ref: Ref,
-  promised: IsoDate.nullable(),
-  blocks: z.array(Ref),
-});
+export const WorldLine = z
+  .object(LineProperty.shape)
+  .omit({ poKey: true })
+  .extend({
+    ref: Ref,
+    promised: IsoDate.nullable(),
+    blocks: z.array(Ref),
+  });
 
 export const WorldPo = z.object({
   ref: Ref,
@@ -179,14 +182,10 @@ const pastSlips: Record<string, number[]> = {
   sup_quillbridge: [0, 0, 0, 1, 0, 0, 0, 0, 0],
 };
 
-const bias: Record<string, number> = {
-  sup_jadecrest: 4,
-  sup_brennwald: 0,
-  sup_tarangini: 7,
-  sup_ironpine: 3,
-  sup_copperleaf: 2,
-  sup_quillbridge: 0,
-};
+const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+const bias = Object.fromEntries(
+  Object.entries(pastSlips).map(([id, slips]) => [id, median(slips)]),
+);
 
 const longDate = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",

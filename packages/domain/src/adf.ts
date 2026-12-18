@@ -1,6 +1,17 @@
 type Node = { type?: unknown; text?: unknown; attrs?: Record<string, unknown>; content?: unknown };
 
-const INLINE = new Set(["text", "hardBreak", "mention", "emoji", "inlineCard", "date", "status"]);
+const INLINE = new Set([
+  "text",
+  "hardBreak",
+  "mention",
+  "emoji",
+  "inlineCard",
+  "date",
+  "status",
+  "mediaInline",
+  "placeholder",
+  "inlineExtension",
+]);
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -17,8 +28,14 @@ function render(node: Node): string {
     case "emoji":
       return str(attrs.text) || str(attrs.shortName);
     case "inlineCard":
-    case "blockCard":
-      return str(attrs.url);
+    case "blockCard": {
+      const data = (attrs.data ?? {}) as Record<string, unknown>;
+      return str(attrs.url) || str(data.url) || str(data.name);
+    }
+    case "date": {
+      const date = new Date(Number(attrs.timestamp));
+      return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+    }
     case "codeBlock":
       return "```" + str(attrs.language) + "\n" + children(node) + "\n```";
     default:

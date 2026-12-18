@@ -18,7 +18,6 @@ export const SlipResult = z.object({
   lineKey: IssueKey,
   from: IsoDate,
   to: IsoDate,
-  daysLost: z.int(),
   affected: z.array(AffectedItem),
 });
 export type SlipResult = z.infer<typeof SlipResult>;

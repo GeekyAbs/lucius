@@ -5,8 +5,10 @@ import { IsoDateTime, IssueKey } from "./ids.ts";
 const ConnectKind = z.enum(["call", "track", "quote"]);
 
 /** `lucius.request` on the PO request: core asking Connect to do outside work. */
+const RequestId = z.string().regex(/^req_[A-Za-z0-9]+$/);
+
 export const ConnectRequest = z.object({
-  id: z.string().regex(/^req_[A-Za-z0-9]+$/),
+  id: RequestId,
   kind: ConnectKind,
   lineKeys: z.array(IssueKey).min(1),
   reason: z.string().min(1),
@@ -16,7 +18,7 @@ export type ConnectRequest = z.infer<typeof ConnectRequest>;
 
 /** The machine block at the end of a Connect comment. */
 export const ConnectResult = z.object({
-  requestId: z.string().nullable(),
+  requestId: RequestId.nullable(),
   source: z.enum([...ConnectKind.options, "radar"]),
   changes: z.array(Change),
   transcriptUrl: z.url({ protocol: /^https$/ }).nullable(),
@@ -25,14 +27,19 @@ export type ConnectResult = z.infer<typeof ConnectResult>;
 
 /** `lucius.connect` on the Procurement project, written by Connect on install. */
 export const ConnectMarker = z.object({
+  /** Connect's app user. Core trusts a ```lucius block only from this account. */
+  accountId: z.string().min(1),
   installedAt: IsoDateTime,
   capabilities: z.array(z.enum([...ConnectKind.options, "radar"])),
 });
 export type ConnectMarker = z.infer<typeof ConnectMarker>;
 
-const FENCE = /```lucius[^\n]*\n([\s\S]*?)```/g;
+const FENCE = /^```lucius[ \t]*\n([\s\S]*?)\n```[ \t]*$/gm;
 
-/** The last ```lucius block in a comment, or null if there is none or it does not parse. */
+/**
+ * The last ```lucius block in a comment, or null if there is none or it does not parse.
+ * Anyone can write a block; callers must first check the comment author is `ConnectMarker.accountId`.
+ */
 export function parseLuciusBlock(text: string): ConnectResult | null {
   const body = [...text.matchAll(FENCE)].at(-1)?.[1];
   if (body === undefined) return null;

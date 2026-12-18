@@ -27,6 +27,23 @@ describe("readerJsonSchema", () => {
     });
     expect(problems).toEqual([]);
   });
+
+  test("offers every change kind as a branch", () => {
+    const schema = readerJsonSchema as unknown as {
+      properties: { changes: { items: { anyOf: { properties: { kind: { const: string } } }[] } } };
+    };
+    const kinds = schema.properties.changes.items.anyOf.map((b) => b.properties.kind.const);
+    expect(kinds.sort()).toEqual([
+      "backorder",
+      "check_back",
+      "confirmation",
+      "price",
+      "quantity",
+      "ship_date",
+      "substitution",
+      "tracking_number",
+    ]);
+  });
 });
 
 describe("ReaderOutput", () => {
@@ -38,6 +55,11 @@ describe("ReaderOutput", () => {
         { ...change, kind: "ship_date", value: "2026-12-30" },
         { ...change, kind: "confirmation", value: null },
         { ...change, kind: "backorder", value: { qty: 20, until: null } },
+        { ...change, kind: "quantity", value: 40 },
+        { ...change, kind: "price", value: { amountMinor: 18500, currency: "USD" } },
+        { ...change, kind: "substitution", value: { partNumber: "MC-410", description: "" } },
+        { ...change, kind: "check_back", value: "2026-12-24" },
+        { ...change, kind: "tracking_number", value: { carrier: "UPS", number: "1Z999" } },
       ],
       unclear: [{ question: "Which week?", evidence: null }],
     });

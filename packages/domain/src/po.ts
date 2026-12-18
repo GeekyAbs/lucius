@@ -21,7 +21,7 @@ export const LineStatus = z.enum([
 export type LineStatus = z.infer<typeof LineStatus>;
 
 /** `lucius.line` on each line work item. The promised date is the item's due date, not stored here. */
-export const LineProperty = z.object({
+const lineShape = {
   poKey: IssueKey,
   lineNo: z.int().positive(),
   partNumber: z.string().min(1),
@@ -32,11 +32,16 @@ export const LineProperty = z.object({
   unitPrice: Money,
   predicted: IsoDate.nullable(),
   status: LineStatus,
-});
+};
+
+const withinOrder = (line: { qtyOrdered: number; qtyConfirmed: number | null }) =>
+  line.qtyConfirmed === null || line.qtyConfirmed <= line.qtyOrdered;
+const overOrder = { message: "qtyConfirmed exceeds qtyOrdered", path: ["qtyConfirmed"] };
+
+export const LineProperty = z.object(lineShape).refine(withinOrder, overOrder);
 export type LineProperty = z.infer<typeof LineProperty>;
 
-export const LineSnapshot = LineProperty.extend({
-  key: IssueKey,
-  promised: IsoDate.nullable(),
-});
+export const LineSnapshot = z
+  .object({ ...lineShape, key: IssueKey, promised: IsoDate.nullable() })
+  .refine(withinOrder, overOrder);
 export type LineSnapshot = z.infer<typeof LineSnapshot>;

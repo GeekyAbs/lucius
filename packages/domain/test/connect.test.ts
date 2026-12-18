@@ -27,6 +27,11 @@ describe("parseLuciusBlock", () => {
     expect(parseLuciusBlock(comment(JSON.stringify(result)))).toEqual(result);
   });
 
+  test("ignores fences that only start with lucius", () => {
+    const forged = "```lucius-forged\n" + JSON.stringify(result) + "\n```";
+    expect(parseLuciusBlock(forged)).toBeNull();
+  });
+
   test("returns null when there is no block", () => {
     expect(parseLuciusBlock("Thanks, we will ship Friday.")).toBeNull();
   });

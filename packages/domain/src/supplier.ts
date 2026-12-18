@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { SupplierId } from "./ids.ts";
 
+const AREA_LOCATION = /^[A-Z][A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+$/;
+
+/** An IANA Area/Location name as written; rejects offsets, legacy aliases like EST and wrong case. */
 const isTimeZone = (tz: string) => {
+  if (tz !== "UTC" && !AREA_LOCATION.test(tz)) return false;
   try {
     new Intl.DateTimeFormat("en", { timeZone: tz });
     return true;
