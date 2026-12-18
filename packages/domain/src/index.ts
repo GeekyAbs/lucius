@@ -11,7 +11,7 @@ export {
   ConnectResult,
   parseLuciusBlock,
 } from "./connect/protocol.ts";
-export { checkReaderOutput } from "./reader/check.ts";
+export { changeProblem, checkReaderOutput } from "./reader/check.ts";
 export type { CheckedReply, DropReason } from "./reader/check.ts";
 export { evidenceHolds } from "./reader/evidence.ts";
 export {
@@ -25,7 +25,8 @@ export {
   daysBetween,
 } from "./primitives/ids.ts";
 export { PROPERTY, storageKey } from "./keys.ts";
-export { AffectedItem, HistoryEvent, ReviewCard, SlipResult } from "./model/plan.ts";
+export { AffectedItem, HistoryEvent, ReviewCard, SlipResult, lineSlip } from "./model/plan.ts";
+export type { BlockedItem } from "./model/plan.ts";
 export {
   LineProperty,
   LineSnapshot,

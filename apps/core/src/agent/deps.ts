@@ -1,0 +1,54 @@
+import { loadPo } from "../reader/jira.ts";
+import {
+  addComment,
+  blockedBuildKeys,
+  canAddComments,
+  canEditIssue,
+  getIssue,
+  searchIssues,
+  type CommentResult,
+  type JiraIssue,
+  type SearchResult,
+} from "./jira.ts";
+import { expediterStore, type ExpediterStore } from "./storage.ts";
+
+/**
+ * The outside world for the Expediter actions.
+ *
+ * Actions take this as an argument, so the whole surface is tested against an
+ * in-memory Jira and store with no Forge runtime.
+ */
+export interface ExpediterDeps {
+  loadPo(issueKey: string): ReturnType<typeof loadPo>;
+  getIssue(key: string): Promise<JiraIssue>;
+  searchIssues(jql: string, maxResults?: number): Promise<SearchResult>;
+  addComment(key: string, body: string, isPublic?: boolean): Promise<CommentResult>;
+  blockedBuildKeys(lineKey: string): Promise<string[]>;
+  canAddComments(issueId: string): Promise<boolean>;
+  canEditIssue(issueId: string): Promise<boolean>;
+  store: ExpediterStore;
+  now(): Date;
+}
+
+/** The production wiring: core's reader, Jira REST, Forge storage and the clock. */
+export const forgeDeps: ExpediterDeps = {
+  // loadPo reads as the app, so first make sure the user can see the issue; a hidden one is no PO.
+  loadPo: async (issueKey) => {
+    try {
+      await getIssue(issueKey, ["summary"]);
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      if (status === 403 || status === 404) return null;
+      throw error;
+    }
+    return loadPo(issueKey);
+  },
+  getIssue,
+  searchIssues,
+  addComment,
+  blockedBuildKeys,
+  canAddComments,
+  canEditIssue,
+  store: expediterStore,
+  now: () => new Date(),
+};

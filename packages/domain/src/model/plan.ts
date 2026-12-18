@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { Change } from "../reader/change.ts";
-import { IsoDate, IsoDateTime, IssueKey, SupplierId } from "../primitives/ids.ts";
+import {
+  IsoDate,
+  IsoDateTime,
+  IssueKey,
+  SupplierId,
+  addDays,
+  daysBetween,
+} from "../primitives/ids.ts";
 
 export const AffectedItem = z.object({
   /** Issue key, or the version id for a release. */
@@ -21,6 +28,34 @@ export const SlipResult = z.object({
   affected: z.array(AffectedItem),
 });
 export type SlipResult = z.infer<typeof SlipResult>;
+
+/** An item a PO line blocks, as read from Jira. */
+export interface BlockedItem extends Omit<AffectedItem, "via" | "oldDue" | "newDue"> {
+  due: IsoDate | null;
+}
+
+/**
+ * One hop of slip propagation: a line predicted after its promise pushes every item it
+ * blocks by the same number of days. No slack is assumed, so this is the worst case.
+ * Undated items are left out rather than guessed.
+ */
+export function lineSlip(
+  line: { key: IssueKey; promised: IsoDate | null; predicted: IsoDate | null },
+  blocked: readonly BlockedItem[],
+): SlipResult | null {
+  const { promised, predicted } = line;
+  if (!promised || !predicted) return null;
+  const days = daysBetween(promised, predicted);
+  if (days <= 0) return null;
+  return {
+    lineKey: line.key,
+    from: promised,
+    to: predicted,
+    affected: blocked.flatMap(({ due, ...item }) =>
+      due ? [{ ...item, via: line.key, oldDue: due, newDue: addDays(due, days) }] : [],
+    ),
+  };
+}
 
 export const ReviewCard = z.object({
   id: z.string().min(1),
