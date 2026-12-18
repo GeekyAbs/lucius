@@ -6,12 +6,20 @@ catalogMode: prefer
 
 catalog:
   "@forge/api": ^8.6.1
+  "@forge/bridge": ^7.5.1
   "@forge/llm": ^1.1.2
+  "@forge/react": ^12.6.2
+  "@forge/resolver": ^2.0.2
   "@types/node": ^26.6.12
+  "@types/react": ^18.3.33
   knip: ^6.56.2
+  react: ^18.3.1
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4000
   vite-plus: 1.11.0
   zod: ^4.6.7
 overrides:
   vite@*: "catalog:"
+
+allowBuilds:
+  iframe-resizer: true
