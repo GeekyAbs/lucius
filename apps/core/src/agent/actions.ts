@@ -1,15 +1,17 @@
 import {
   Change,
   IsoDate,
-  SlipResult,
+  IssueKey,
+  changeProblem,
   daysBetween,
-  type AffectedItem,
+  lineSlip,
   type LineSnapshot,
   type ReviewCard,
+  type SlipResult,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
-import { affectedKind, blockingIssueKeys, issuesByKeysJql, poRequestsJql } from "./links.ts";
-import { chasePublicText, chaseRecord, reviewComment } from "./protocol.ts";
+import { affectedKind, blockingIssueKeys, issuesByKeysJql, openLinesJql } from "./links.ts";
+import { chasePublicText, reviewComment } from "./protocol.ts";
 
 /** What Rovo or an MCP client passes in. Inputs are LLM-extracted, so never trusted. */
 export interface ActionContext {
@@ -32,9 +34,9 @@ class ActionInputError extends Error {
 
 const MAX_LISTED = 50;
 const MAX_POS = 25;
-const MAX_LINES = 5;
+const MAX_LINES = 20;
 
-const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/;
+const isIssueKey = (key: string) => IssueKey.safeParse(key).success;
 const PROJECT_KEY = /^[A-Z][A-Z0-9]+$/;
 
 function readIssueKey(payload: ActionPayload, name: string, fallback = false): string {
@@ -48,8 +50,7 @@ function readIssueKey(payload: ActionPayload, name: string, fallback = false): s
   if (!value) throw new ActionInputError(`"${name}" is required, for example K2-12.`);
 
   const key = value.toUpperCase();
-  if (!ISSUE_KEY.test(key))
-    throw new ActionInputError(`"${name}" is not a Jira issue key: ${value}`);
+  if (!isIssueKey(key)) throw new ActionInputError(`"${name}" is not a Jira issue key: ${value}`);
   return key;
 }
 
@@ -99,8 +100,7 @@ function readKeyList(payload: ActionPayload, name: string): string[] {
   return items.map((item) => {
     if (typeof item !== "string") throw new ActionInputError(`"${name}" must contain issue keys.`);
     const key = item.trim().toUpperCase();
-    if (!ISSUE_KEY.test(key))
-      throw new ActionInputError(`"${name}" contains an invalid key: ${item}`);
+    if (!isIssueKey(key)) throw new ActionInputError(`"${name}" contains an invalid key: ${item}`);
     return key;
   });
 }
@@ -113,37 +113,29 @@ function readDecision(payload: ActionPayload): ReviewDecision {
   throw new ActionInputError(`"decision" must be confirmed, corrected or dismissed.`);
 }
 
-function isoOr(value: unknown, fallback: IsoDate): IsoDate {
-  const parsed = IsoDate.safeParse(value);
-  return parsed.success ? parsed.data : fallback;
-}
-
-/** One late PO line as a slip chain, using core's plan model. */
+/** One late PO line as a slip over the work it blocks; null when on time or received. */
 async function slipForLine(deps: ExpediterDeps, line: LineSnapshot): Promise<SlipResult | null> {
-  const promised = line.promised;
-  const predicted = line.predicted;
-  if (!promised || !predicted) return null;
-  if (daysBetween(promised, predicted) <= 0) return null;
-
-  const buildKeys = await deps.blockedBuildKeys(line.key);
-  const affected: AffectedItem[] = [];
-
-  if (buildKeys.length > 0) {
-    const builds = await deps.searchIssues(issuesByKeysJql(buildKeys), MAX_LISTED);
-    for (const build of builds.issues) {
-      affected.push({
-        key: build.key,
-        kind: affectedKind(build),
-        summary: build.fields.summary ?? build.key,
-        ownerAccountId: build.fields.assignee?.accountId ?? null,
-        via: line.key,
-        oldDue: isoOr(build.fields.duedate, promised),
-        newDue: predicted,
-      });
-    }
+  if (line.status === "received") return null;
+  if (!line.promised || !line.predicted || daysBetween(line.promised, line.predicted) <= 0) {
+    return null;
   }
 
-  return SlipResult.parse({ lineKey: line.key, from: promised, to: predicted, affected });
+  const buildKeys = await deps.blockedBuildKeys(line.key);
+  const builds =
+    buildKeys.length > 0
+      ? (await deps.searchIssues(issuesByKeysJql(buildKeys), MAX_LISTED)).issues
+      : [];
+
+  return lineSlip(
+    line,
+    builds.map((build) => ({
+      key: build.key,
+      kind: affectedKind(build),
+      summary: build.fields.summary ?? build.key,
+      ownerAccountId: build.fields.assignee?.accountId ?? null,
+      due: IsoDate.safeParse(build.fields.duedate).data ?? null,
+    })),
+  );
 }
 
 async function listAtRiskBuilds(
@@ -151,14 +143,16 @@ async function listAtRiskBuilds(
   payload: ActionPayload,
 ): Promise<{ slips: SlipResult[]; truncated: boolean }> {
   const projectKey = readOptionalProjectKey(payload, "projectKey");
-  const search = await deps.searchIssues(poRequestsJql(projectKey), MAX_LISTED);
+  const search = await deps.searchIssues(openLinesJql(projectKey), MAX_LISTED);
+
+  const poKeys = [...new Set(search.issues.flatMap((line) => line.fields.parent?.key ?? []))];
+  const lineKeys = new Set(search.issues.map((line) => line.key));
 
   const slips: SlipResult[] = [];
-  for (const poIssue of search.issues.slice(0, MAX_POS)) {
-    const loaded = await deps.loadPo(poIssue.key);
-    if (!loaded) continue;
-
-    for (const line of loaded.lines) {
+  for (const poKey of poKeys.slice(0, MAX_POS)) {
+    const loaded = await deps.loadPo(poKey);
+    for (const line of loaded?.lines ?? []) {
+      if (!lineKeys.has(line.key)) continue;
       const slip = await slipForLine(deps, line);
       if (slip) slips.push(slip);
     }
@@ -171,7 +165,7 @@ async function listAtRiskBuilds(
 
   return {
     slips: slips.slice(0, MAX_LISTED),
-    truncated: search.truncated || slips.length > MAX_LISTED,
+    truncated: search.truncated || poKeys.length > MAX_POS || slips.length > MAX_LISTED,
   };
 }
 
@@ -202,7 +196,7 @@ async function linesFor(deps: ExpediterDeps, issueKey: string): Promise<LineSnap
 async function explainSlip(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{ slips: SlipResult[] }> {
+): Promise<{ slips: SlipResult[]; truncated: boolean }> {
   const issueKey = readIssueKey(payload, "issueKey", true);
   const lines = await linesFor(deps, issueKey);
 
@@ -212,18 +206,13 @@ async function explainSlip(
     if (slip) slips.push(slip);
   }
 
-  return { slips };
+  return { slips, truncated: lines.length > MAX_LINES };
 }
 
 async function chasePo(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{
-  poKey: string;
-  lineKeys: string[];
-  publicCommentId: string;
-  internalCommentId: string;
-}> {
+): Promise<{ poKey: string; lineKeys: string[]; commentId: string }> {
   readConfirmation(payload, "confirmPublicComment");
   const poKey = readIssueKey(payload, "poKey", true);
   const requested = readKeyList(payload, "lineKeys");
@@ -252,32 +241,34 @@ async function chasePo(
 
   const reason =
     readOptionalString(payload, "reason", 200) ?? "buyer asked from the Expediter agent";
-  const requestedAt = deps.now().toISOString();
-  const actor = payload.context?.accountId;
 
-  // Supplier-facing text is plain; the machine block stays internal.
-  const publicComment = await deps.addComment(poKey, chasePublicText({ lineKeys, reason }), true);
-  const internalComment = await deps.addComment(
-    poKey,
-    chaseRecord({ poKey, lineKeys, reason, requestedAt, actor }),
-    false,
-  );
+  // shortcut: no cadence or per-supplier cap here, only the buyer's explicit confirmation;
+  // route through core's chase sender once it lands (#1).
+  const comment = await deps.addComment(poKey, chasePublicText({ lineKeys, reason }), true);
+  return { poKey, lineKeys, commentId: comment.id };
+}
 
-  return {
-    poKey,
-    lineKeys,
-    publicCommentId: publicComment.id,
-    internalCommentId: internalComment.id,
-  };
+/** A corrected value as the agent sends it: JSON for numbers and objects, else the raw text (dates). */
+function parseValue(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
 }
 
 async function confirmReviewCard(deps: ExpediterDeps, payload: ActionPayload): Promise<ReviewCard> {
   readConfirmation(payload, "confirmDecision");
   const cardId = readRequiredString(payload, "cardId", 100);
   const decision = readDecision(payload);
+  const note = readOptionalString(payload, "note", 500);
+  const value = decision === "corrected" ? readRequiredString(payload, "value", 500) : undefined;
 
   const card = await deps.store.getReviewCard(cardId);
   if (!card) throw new ActionInputError(`No review card ${cardId}.`);
+  if (card.status !== "open") {
+    throw new ActionInputError(`Review card ${cardId} is already ${card.status}.`);
+  }
 
   const poIssue = await deps.getIssue(card.poKey);
   if (!(await deps.canEditIssue(poIssue.id))) {
@@ -285,43 +276,28 @@ async function confirmReviewCard(deps: ExpediterDeps, payload: ActionPayload): P
   }
 
   let change = card.change;
-  if (decision === "corrected") {
-    const raw = payload.change;
-    if (raw === undefined || raw === null || raw === "") {
-      throw new ActionInputError('"change" is required when the decision is corrected.');
+  if (value !== undefined) {
+    const parsed = Change.safeParse({ ...card.change, value: parseValue(value) });
+    if (!parsed.success) {
+      throw new ActionInputError(`"value" does not fit a ${card.change.kind} change.`);
     }
-
-    let value: unknown = raw;
-    if (typeof raw === "string") {
-      try {
-        value = JSON.parse(raw);
-      } catch {
-        throw new ActionInputError('"change" is not valid JSON.');
-      }
-    }
-
-    const parsed = Change.safeParse(value);
-    if (!parsed.success) throw new ActionInputError('"change" is not a valid supplier change.');
+    const line = (await deps.loadPo(card.poKey))?.lines.find(
+      (entry) => entry.key === parsed.data.lineKey,
+    );
+    if (!line) throw new ActionInputError(`${parsed.data.lineKey} is not a line on ${card.poKey}.`);
+    const today = IsoDate.parse(deps.now().toISOString().slice(0, 10));
+    const problem = changeProblem(parsed.data, line, today);
+    if (problem) throw new ActionInputError(`The corrected value is rejected: ${problem}.`);
     change = parsed.data;
   }
-
-  // The card is the durable record, so a repeated decision is a no-op.
-  if (card.status === decision) return card;
 
   const updated: ReviewCard = { ...card, change, status: decision };
   await deps.store.saveReviewCard(updated);
 
-  const note = readOptionalString(payload, "note", 500);
-  const actor = payload.context?.accountId;
-  const decidedAt = deps.now().toISOString();
+  // The card is the record; the note is best effort and must not fail the action.
   await deps
-    .addComment(
-      card.poKey,
-      reviewComment({ cardId, poKey: card.poKey, decision, note, actor, decidedAt }),
-      false,
-    )
+    .addComment(card.poKey, reviewComment({ cardId, decision, note }), false)
     .catch((error: unknown) => {
-      // The decision is saved; the note is best effort and must not fail the action.
       console.error(
         JSON.stringify({
           event: "expediter.review.comment_failed",

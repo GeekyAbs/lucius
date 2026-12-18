@@ -25,7 +25,7 @@ apps/core/src/agent/
   handlers.ts  manifest entry points
   jira.ts      Jira REST client and Authorize API checks
   links.ts     JQL builders, issue-link walking, affected-item kinds
-  protocol.ts  ADF comments, plain supplier text, internal machine block
+  protocol.ts  ADF comments: plain supplier chase, internal review note
   storage.ts   supplier, history and review-card reads from Forge storage
 ```
 
@@ -34,28 +34,31 @@ against an in-memory Jira and store with no Forge runtime.
 
 ## Data contract with core
 
-The Expediter reads what the reader writes on the same site. No private label
-or `lucius.*` property scheme of its own:
+The Expediter reads core's own records on the same site, with no label or
+property scheme of its own:
 
 - `lucius.po` on the PO request (`PoProperty`): supplier id, currency, PO number.
 - `lucius.line` on each child work item (`LineProperty`): quantities, price,
   status and `predicted`. The promised date is the work item's due date.
+  `status` is indexed for JQL as `luciusLineStatus` (`jira:entityProperty`).
 - Forge storage through `storageKey`: `supplier:<id>`, `history:<id>` and
-  `card:<id>` for review cards.
+  `card:<id>`. Suppliers come from supplier setup (or the demo loader), history
+  and review cards from core's decide step (#1). Until those land, these reads
+  come back empty on a fresh site.
 - `lucius.connect` on the Procurement project: Connect's installed marker
   (`ConnectMarker`), written by Lucius Connect.
-- Comments: the supplier-facing chase is plain public text. Machine records are
-  internal comments ending in a fenced `lucius` block (`marker: lucius:chase`
-  or `lucius:review`), so core can parse them without an LLM.
+- Comments: the chase is plain public text; a review decision adds a plain
+  internal note. The review card in storage is the record.
 
 ## Access model
 
-All Jira calls run as the app (`api.asApp()`), because Rovo action functions and
-MCP tools are not UI Kit modules and `api.asUser()` is not available there
-([requestJira docs](https://developer.atlassian.com/platform/forge/apis-reference/fetch-api-product.requestjira/)).
-The invoking user is checked with the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/)
-before a write: `canAddComments` for a chase, `canEdit` for a review decision.
-`context.accountId` is recorded in the internal machine block.
+Reads run as the invoking user (`api.asUser()`), so the agent only sees issues
+that user can see, the same pattern as Atlassian's
+[Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/).
+`loadPo` reads properties as the app, so the agent first fetches the issue as
+the user. Comments are posted as the app, after the
+[Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/)
+checks the user: `canAddComments` for a chase, `canEdit` for a review decision.
 
 Writes also need explicit confirmation inputs in code: `chase-po` requires
 `confirmPublicComment: true`, and `confirm-review-card` requires
@@ -123,11 +126,8 @@ screen.
 
 ## Gaps
 
-- No Forge CLI in this environment, so the manifest has not been deployed.
 - External MCP access is off until a site admin enables it (see
   Connecting an MCP client).
-- Reads run as the app, so any caller with site access can read the issues the
-  app can. Writes are checked with the Authorize API.
 - Chasing posts directly; routing through core's chase sender (cadence, caps,
   playbook) is still open.
 - The agent that reads supplier text still holds the write actions. Prompt rules

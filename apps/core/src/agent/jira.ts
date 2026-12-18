@@ -1,14 +1,14 @@
 import api, { assumeTrustedRoute, authorize } from "@forge/api";
-import { blockedIssueKeys, blockingIssueKeys } from "./links.ts";
+import { blockedIssueKeys } from "./links.ts";
 import { commentPayload } from "./protocol.ts";
 
 /**
  * The slice of the Jira Cloud REST API the Expediter needs.
  *
- * Every call runs as the app (`api.asApp()`). Rovo action functions and MCP
- * tools are not UI Kit modules, so `api.asUser()` is not available there; the
- * caller is checked with the Authorize API instead (see `canAddComments`).
- * https://developer.atlassian.com/platform/forge/apis-reference/fetch-api-product.requestjira/
+ * Reads run as the invoking user, so the agent only sees what they can see:
+ * https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/
+ * Comments are posted as the app, so they show as Lucius, after the Authorize API
+ * checks the user may comment (see `canAddComments`).
  */
 
 export interface JiraIssueLink {
@@ -61,6 +61,7 @@ const ISSUE_FIELDS = [
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
+  asApp?: boolean;
 }
 
 interface ForgeRequestInit {
@@ -77,7 +78,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (options.body !== undefined) init.body = JSON.stringify(options.body);
 
   // Every dynamic segment above goes through encodeURIComponent, so the path is safe.
-  const response = await api.asApp().requestJira(assumeTrustedRoute(path), init);
+  const client = options.asApp ? api.asApp() : api.asUser();
+  const response = await client.requestJira(assumeTrustedRoute(path), init);
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -148,7 +150,7 @@ export async function addComment(
 ): Promise<CommentResult> {
   const result = await request<CommentResult>(
     `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
-    { method: "POST", body: commentPayload(body, isPublic) },
+    { method: "POST", body: commentPayload(body, isPublic), asApp: true },
   );
 
   return { id: result.id };
@@ -157,11 +159,6 @@ export async function addComment(
 /** Build tasks, test slots and milestones this PO line blocks. */
 export async function blockedBuildKeys(lineKey: string): Promise<string[]> {
   return blockedIssueKeys(await getIssue(lineKey, ["issuelinks"]));
-}
-
-/** The PO lines that block this issue, used when explaining a build slip. */
-export async function blockingLineKeys(issueKey: string): Promise<string[]> {
-  return blockingIssueKeys(await getIssue(issueKey, ["issuelinks"]));
 }
 
 /** Whether the invoking user may comment on this issue. */

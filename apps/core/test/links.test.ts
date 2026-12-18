@@ -5,7 +5,7 @@ import {
   blockedIssueKeys,
   blockingIssueKeys,
   issuesByKeysJql,
-  poRequestsJql,
+  openLinesJql,
 } from "../src/agent/links.ts";
 
 const issue = (key: string, fields: Partial<JiraIssue["fields"]> = {}): JiraIssue => ({
@@ -15,9 +15,10 @@ const issue = (key: string, fields: Partial<JiraIssue["fields"]> = {}): JiraIssu
 });
 
 describe("JQL building", () => {
-  test("PO requests are recent, optionally scoped to a project", () => {
-    expect(poRequestsJql()).toBe("updated >= -30d ORDER BY updated DESC");
-    expect(poRequestsJql("PRC")).toBe('project = "PRC" AND updated >= -30d ORDER BY updated DESC');
+  test("open lines are dated and not received, optionally scoped to a project", () => {
+    const open = 'luciusLineStatus != "received" AND duedate is not EMPTY ORDER BY duedate ASC';
+    expect(openLinesJql()).toBe(open);
+    expect(openLinesJql("PRC")).toBe(`project = "PRC" AND ${open}`);
   });
 
   test("batch query lists keys", () => {

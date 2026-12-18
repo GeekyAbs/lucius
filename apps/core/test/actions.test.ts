@@ -10,7 +10,7 @@ import {
 import { createExpediterActions } from "../src/agent/actions.ts";
 import type { ExpediterDeps } from "../src/agent/deps.ts";
 import type { JiraIssue, JiraIssueLink, SearchResult } from "../src/agent/jira.ts";
-import { blockedIssueKeys, blockingIssueKeys } from "../src/agent/links.ts";
+import { blockedIssueKeys } from "../src/agent/links.ts";
 
 const NOW = "2026-12-18T10:00:00.000Z";
 
@@ -149,10 +149,9 @@ function makeWorld(options: WorldOptions = {}) {
         };
       }
 
+      // Every issue, Lucius or not: the action has to sort out which are PO lines.
       return {
-        issues: [...pos.keys()]
-          .map((key) => issues.get(key))
-          .filter((entry): entry is JiraIssue => entry !== undefined),
+        issues: [...issues.values()],
         isLast: !options.truncated,
         truncated: options.truncated ?? false,
       };
@@ -164,7 +163,6 @@ function makeWorld(options: WorldOptions = {}) {
       return { id: `comment-${comments.length}` };
     },
     blockedBuildKeys: async (lineKey) => blockedIssueKeys(requireIssue(lineKey)),
-    blockingLineKeys: async (issueKey) => blockingIssueKeys(requireIssue(issueKey)),
     canAddComments: async () => options.canAdd ?? true,
     canEditIssue: async () => options.canEdit ?? true,
     store: {
@@ -179,13 +177,6 @@ function makeWorld(options: WorldOptions = {}) {
   };
 
   return { deps, comments, cards, searches };
-}
-
-function blockOf(comment: string): Record<string, unknown> {
-  const blocks = [...comment.matchAll(/```lucius\s*\n([\s\S]*?)\n```/g)];
-  const last = blocks.at(-1)?.[1];
-  if (!last) throw new Error("no lucius block");
-  return JSON.parse(last) as Record<string, unknown>;
 }
 
 describe("listAtRiskBuilds", () => {
@@ -224,7 +215,7 @@ describe("listAtRiskBuilds", () => {
                 ownerAccountId: "acc-owner",
                 via: "PRC-12",
                 oldDue: "2026-12-15",
-                newDue: "2026-12-20",
+                newDue: "2026-12-25",
               },
             ],
           },
@@ -233,7 +224,8 @@ describe("listAtRiskBuilds", () => {
     });
   });
 
-  test("skips on-time lines, undated lines and issues that are not Lucius POs", async () => {
+  test("skips on-time, undated and received lines, and issues that are not Lucius POs", async () => {
+    const child = (key: string, parent = "PRC-1") => issue(key, { parent: { key: parent } });
     const world = makeWorld({
       pos: {
         "PRC-1": {
@@ -241,10 +233,11 @@ describe("listAtRiskBuilds", () => {
           lines: [
             line("PRC-12", { promised: "2026-12-10", predicted: "2026-12-09" }),
             line("PRC-13", { promised: null, predicted: null }),
+            line("PRC-14", { status: "received" }),
           ],
         },
       },
-      issues: [poIssue, issue("PRC-12"), issue("PRC-13"), issue("PRC-2")],
+      issues: [poIssue, child("PRC-12"), child("PRC-13"), child("PRC-14"), child("OPS-2", "OPS-1")],
     });
     const actions = createExpediterActions(world.deps);
 
@@ -256,7 +249,7 @@ describe("listAtRiskBuilds", () => {
   test("a line with no blocking work still reports the slip", async () => {
     const world = makeWorld({
       pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
-      issues: [poIssue, issue("PRC-12")],
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
     });
     const actions = createExpediterActions(world.deps);
 
@@ -270,7 +263,11 @@ describe("listAtRiskBuilds", () => {
     const big = line("PRC-13", { promised: "2026-12-10", predicted: "2026-12-25" });
     const world = makeWorld({
       pos: { "PRC-1": { po, lines: [small, big] } },
-      issues: [poIssue, issue("PRC-12"), issue("PRC-13")],
+      issues: [
+        poIssue,
+        issue("PRC-12", { parent: { key: "PRC-1" } }),
+        issue("PRC-13", { parent: { key: "PRC-1" } }),
+      ],
     });
     const actions = createExpediterActions(world.deps);
 
@@ -347,7 +344,7 @@ describe("explainSlip", () => {
     const actions = createExpediterActions(undated.deps);
     expect(await actions.explainSlip({ issueKey: "PRC-1" })).toEqual({
       ok: true,
-      data: { slips: [] },
+      data: { slips: [], truncated: false },
     });
   });
 
@@ -368,7 +365,7 @@ describe("chasePo", () => {
       ...overrides,
     });
 
-  test("chases open lines with a plain public comment and an internal record", async () => {
+  test("chases open lines with one plain public comment", async () => {
     const fake = world();
     const actions = createExpediterActions(fake.deps);
 
@@ -384,19 +381,13 @@ describe("chasePo", () => {
       data: {
         poKey: "PRC-1",
         lineKeys: ["PRC-12"],
-        publicCommentId: "comment-1",
-        internalCommentId: "comment-2",
+        commentId: "comment-1",
       },
     });
+    expect(fake.comments).toHaveLength(1);
     expect(fake.comments[0]?.isPublic).toBe(true);
+    expect(fake.comments[0]?.body).toContain("Reason: no reply");
     expect(fake.comments[0]?.body).not.toContain("```");
-    expect(fake.comments[1]?.isPublic).toBe(false);
-    expect(blockOf(fake.comments[1]?.body ?? "")).toMatchObject({
-      marker: "lucius:chase",
-      poKey: "PRC-1",
-      lineKeys: ["PRC-12"],
-      actor: "acc-1",
-    });
   });
 
   test("refuses without explicit confirmation", async () => {
@@ -479,26 +470,38 @@ describe("confirmReviewCard", () => {
     expect(result.ok && result.data).toMatchObject({ id: "card_1", status: "confirmed" });
     expect(fake.cards.get("card_1")?.status).toBe("confirmed");
     expect(fake.comments[0]?.isPublic).toBe(false);
-    expect(blockOf(fake.comments[0]?.body ?? "")).toMatchObject({
-      marker: "lucius:review",
-      cardId: "card_1",
-      decision: "confirmed",
-      actor: "acc-1",
-    });
+    expect(fake.comments[0]?.body).toContain("card_1 confirmed");
+    expect(fake.comments[0]?.body).toContain("Note: looks right");
   });
 
-  test("a repeated decision is a no-op", async () => {
+  test("refuses a card that is already decided", async () => {
     const fake = makeWorld({ issues: [poIssue], cards: [card({ status: "confirmed" })] });
     const actions = createExpediterActions(fake.deps);
 
     const result = await actions.confirmReviewCard({
       cardId: "card_1",
-      decision: "confirmed",
+      decision: "dismissed",
       confirmDecision: true,
     });
 
-    expect(result.ok).toBe(true);
+    expect(result).toEqual({ ok: false, error: "Review card card_1 is already confirmed." });
+    expect(fake.cards.get("card_1")?.status).toBe("confirmed");
     expect(fake.comments).toEqual([]);
+  });
+
+  test("checks every input before saving", async () => {
+    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
+    const actions = createExpediterActions(fake.deps);
+
+    const result = await actions.confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      note: 42,
+      confirmDecision: true,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(fake.cards.get("card_1")?.status).toBe("open");
   });
 
   test("requires an existing card", async () => {
@@ -529,7 +532,7 @@ describe("confirmReviewCard", () => {
     });
   });
 
-  test("requires a change when correcting", async () => {
+  test("requires a value when correcting", async () => {
     const fake = makeWorld({ issues: [poIssue], cards: [card()] });
     const actions = createExpediterActions(fake.deps);
     expect(
@@ -543,46 +546,55 @@ describe("confirmReviewCard", () => {
     ).toBe(false);
   });
 
-  test("rejects a change that is not JSON or not a change", async () => {
-    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
-    const actions = createExpediterActions(fake.deps);
-
-    expect(
-      (
-        await actions.confirmReviewCard({
-          cardId: "card_1",
-          decision: "corrected",
-          change: "{oops",
-          confirmDecision: true,
-        })
-      ).ok,
-    ).toBe(false);
-    expect(
-      (
-        await actions.confirmReviewCard({
-          cardId: "card_1",
-          decision: "corrected",
-          change: '{"kind":"nope"}',
-          confirmDecision: true,
-        })
-      ).ok,
-    ).toBe(false);
-  });
-
-  test("applies a corrected change", async () => {
-    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
-    const actions = createExpediterActions(fake.deps);
-    const corrected = { ...change, value: "2026-12-31" };
-
-    const result = await actions.confirmReviewCard({
-      cardId: "card_1",
-      decision: "corrected",
-      change: JSON.stringify(corrected),
-      confirmDecision: true,
+  const correctable = (overrides: WorldOptions = {}) =>
+    makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue],
+      cards: [card()],
+      ...overrides,
     });
+  const correct = (value: string) => ({
+    cardId: "card_1",
+    decision: "corrected",
+    value,
+    confirmDecision: true,
+  });
 
-    expect(result.ok && result.data).toMatchObject({ status: "corrected", change: corrected });
+  test("applies a corrected value to the card's change", async () => {
+    const fake = correctable();
+    const actions = createExpediterActions(fake.deps);
+
+    const result = await actions.confirmReviewCard(correct("2026-12-31"));
+
+    expect(result.ok && result.data).toMatchObject({
+      status: "corrected",
+      change: { ...change, value: "2026-12-31" },
+    });
     expect(fake.cards.get("card_1")?.change.value).toBe("2026-12-31");
+  });
+
+  test("rejects a value that does not fit the change or the line", async () => {
+    const fake = correctable();
+    const actions = createExpediterActions(fake.deps);
+
+    expect(await actions.confirmReviewCard(correct("next week"))).toEqual({
+      ok: false,
+      error: '"value" does not fit a ship_date change.',
+    });
+    expect(await actions.confirmReviewCard(correct("2026-12-01"))).toEqual({
+      ok: false,
+      error: "The corrected value is rejected: date_in_past.",
+    });
+    expect(fake.cards.get("card_1")?.status).toBe("open");
+  });
+
+  test("rejects a correction when the line is no longer on the PO", async () => {
+    const fake = correctable({ pos: { "PRC-1": { po, lines: [] } } });
+    const actions = createExpediterActions(fake.deps);
+    expect(await actions.confirmReviewCard(correct("2026-12-31"))).toEqual({
+      ok: false,
+      error: "PRC-12 is not a line on PRC-1.",
+    });
   });
 
   test("a failed note does not undo the saved decision", async () => {

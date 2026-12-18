@@ -19,8 +19,8 @@ Call `explain-slip` with the PO, PO line or build task key.
   holds up, with their old and new due dates.
 - Tell the buyer the line, the days between `from` and `to`, and the affected
   items. Never invent a date.
-- If `slips` is empty, the line is not late or has no dates: say that instead of
-  chasing.
+- If `slips` is empty, no late Lucius PO line was found behind that key: say so
+  and ask for the PO, line or build-task key instead of chasing.
 
 ## 2. Confirm what to chase
 
@@ -33,19 +33,20 @@ buyer confirmed), and `lineKeys` as a comma-separated string
 buyer's reason in `reason` (for example "no reply after 3 chases"); it is shown
 to the supplier.
 
-The supplier-visible comment is plain text. The machine-readable record is a
-separate internal comment. Never chase a PO the buyer has not confirmed.
+The comment is public and `reason` is printed in it verbatim. Never chase a PO
+the buyer has not confirmed, and never put internal notes, prices or other
+suppliers in `reason`.
 
 ## 3. Record the outcome
 
 When the buyer decides on a review card, call `confirm-review-card` with
-`confirmDecision: true` and the `cardId` from the review queue:
+`confirmDecision: true` and the `cardId` the buyer gave you (it is shown on the
+card in the PO panel):
 
 - `decision: "confirmed"` when the extracted change is right.
-- `decision: "corrected"` with `change` as JSON of the corrected change.
+- `decision: "corrected"` with `value` set to the right value, for example
+  `2027-01-08` for a ship date or `40` for a quantity.
 - `decision: "dismissed"` when the change should not be applied.
-
-The invoking account is recorded in the internal note.
 
 ## Errors
 
@@ -56,7 +57,10 @@ The invoking account is recorded in the internal note.
 - `These lines are not on PRC-1: ...`: the lines moved or were mistyped. List them
   back to the buyer.
 - `You do not have permission ...`: say so; do not retry.
-- `No review card ...`: the card was decided or the id is wrong. Ask for the current one.
+- `No review card ...` or `... is already confirmed`: the id is wrong or the card
+  was decided. Ask for the current one.
+- `"value" does not fit ...` or `The corrected value is rejected ...`: ask the
+  buyer for a value that fits the line.
 - `"confirmPublicComment" must be true` or `"confirmDecision" must be true`: ask
   the buyer to confirm first, then retry once.
 - `Lucius could not complete that request.`: the request failed, possibly because

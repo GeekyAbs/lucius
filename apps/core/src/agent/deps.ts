@@ -2,7 +2,6 @@ import { loadPo } from "../reader/jira.ts";
 import {
   addComment,
   blockedBuildKeys,
-  blockingLineKeys,
   canAddComments,
   canEditIssue,
   getIssue,
@@ -25,7 +24,6 @@ export interface ExpediterDeps {
   searchIssues(jql: string, maxResults?: number): Promise<SearchResult>;
   addComment(key: string, body: string, isPublic?: boolean): Promise<CommentResult>;
   blockedBuildKeys(lineKey: string): Promise<string[]>;
-  blockingLineKeys(issueKey: string): Promise<string[]>;
   canAddComments(issueId: string): Promise<boolean>;
   canEditIssue(issueId: string): Promise<boolean>;
   store: ExpediterStore;
@@ -34,12 +32,15 @@ export interface ExpediterDeps {
 
 /** The production wiring: core's reader, Jira REST, Forge storage and the clock. */
 export const forgeDeps: ExpediterDeps = {
-  loadPo,
+  // loadPo reads as the app, so first make sure the user can see the issue (404 otherwise).
+  loadPo: async (issueKey) => {
+    await getIssue(issueKey, ["summary"]);
+    return loadPo(issueKey);
+  },
   getIssue,
   searchIssues,
   addComment,
   blockedBuildKeys,
-  blockingLineKeys,
   canAddComments,
   canEditIssue,
   store: expediterStore,

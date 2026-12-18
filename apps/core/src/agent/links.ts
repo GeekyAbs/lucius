@@ -10,11 +10,14 @@ import type { JiraIssue } from "./jira.ts";
  * or property scheme here.
  */
 
-/** PO requests touched recently. `loadPo` filters out issues that are not Lucius POs. */
-export function poRequestsJql(projectKey?: string): string {
-  const clauses = ["updated >= -30d"];
+/**
+ * Dated PO lines not yet received. `luciusLineStatus` is `lucius.line` status, indexed
+ * by the `jira:entityProperty` module; `!=` also skips issues without the property.
+ */
+export function openLinesJql(projectKey?: string): string {
+  const clauses = ['luciusLineStatus != "received"', "duedate is not EMPTY"];
   if (projectKey) clauses.unshift(`project = "${projectKey}"`);
-  return `${clauses.join(" AND ")} ORDER BY updated DESC`;
+  return `${clauses.join(" AND ")} ORDER BY duedate ASC`;
 }
 
 export function issuesByKeysJql(keys: readonly string[]): string {
@@ -43,9 +46,9 @@ export function blockingIssueKeys(issue: JiraIssue): string[] {
 
 /** Map a Jira issue type onto the plan model's affected-item kinds. */
 export function affectedKind(issue: JiraIssue): AffectedItem["kind"] {
-  const name = (issue.fields.issuetype?.name ?? "").toLowerCase();
-  if (name.includes("test")) return "test";
-  if (name.includes("milestone")) return "milestone";
-  if (name.includes("release") || name.includes("version")) return "release";
+  const name = issue.fields.issuetype?.name ?? "";
+  if (/\btests?\b/i.test(name)) return "test";
+  if (/\bmilestones?\b/i.test(name)) return "milestone";
+  if (/\b(release|version)s?\b/i.test(name)) return "release";
   return "task";
 }
