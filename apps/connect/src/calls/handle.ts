@@ -61,7 +61,11 @@ function callVariables(
 }
 
 /** Places the call for one request, or explains on the PO why it did not. */
-export async function handleCall(poKey: string, request: ConnectRequest): Promise<void> {
+export async function handleCall(
+  poKey: string,
+  request: ConnectRequest,
+  source: "call" | "quote" = "call",
+): Promise<void> {
   const settings = await getSettings();
   const phone = normalizePhone(request.supplier?.phone ?? settings.testPhone ?? "");
   const now = new Date();
@@ -98,12 +102,18 @@ export async function handleCall(poKey: string, request: ConnectRequest): Promis
       toNumber: phone,
       webhookUrl: await webTriggerUrl("provider-callback"),
       requestId: request.id,
-      metadata: { poKey, requestId: request.id },
-      variables: callVariables(request, loaded.po.poNumber, loaded.lines),
+      metadata: { poKey, requestId: request.id, source },
+      variables: {
+        ...callVariables(request, loaded.po.poNumber, loaded.lines),
+        call_purpose:
+          source === "quote"
+            ? "Ask for a quote, availability and lead time for these parts"
+            : "Chase the promised shipping date",
+      },
     });
     await kvs.set(
       storageKey.call(callId),
-      { requestId: request.id, poKey, lineKeys: request.lineKeys, contactPhone: phone },
+      { requestId: request.id, poKey, lineKeys: request.lineKeys, contactPhone: phone, source },
       CALL_TTL,
     );
     await recordContactCall(phone, now);
@@ -115,4 +125,19 @@ export async function handleCall(poKey: string, request: ConnectRequest): Promis
       textAdf(`I could not place the call for ${request.id}: ${message(err)}`),
     );
   }
+}
+
+/** Asks the first alternate supplier for a quote by reusing the call pipeline. */
+export async function handleQuote(poKey: string, request: ConnectRequest): Promise<void> {
+  const alternate = request.alternates?.[0];
+  if (!alternate) {
+    if (await claimRequest(request.id)) {
+      await addComment(
+        poKey,
+        textAdf(`I could not ask for a quote on ${request.id}: no alternate supplier is known.`),
+      );
+    }
+    return;
+  }
+  await handleCall(poKey, { ...request, supplier: alternate }, "quote");
 }

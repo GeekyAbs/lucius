@@ -26,6 +26,7 @@ interface CallContext {
   poKey: string;
   lineKeys: string[];
   contactPhone: string;
+  source?: "call" | "quote";
 }
 
 interface Seen {
@@ -87,7 +88,7 @@ async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
 
   const result = ConnectResult.parse({
     requestId: context.requestId,
-    source: "call",
+    source: context.source === "quote" ? "quote" : "call",
     changes,
     transcriptUrl,
   });

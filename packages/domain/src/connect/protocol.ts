@@ -38,6 +38,18 @@ export const ConnectRequest = z.object({
     )
     .min(1)
     .optional(),
+  /** Alternate suppliers to ask for a quote, when core knows them. */
+  alternates: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        timezone: z.string().min(1).nullable(),
+        contactName: z.string().min(1),
+        phone: z.string().min(6),
+      }),
+    )
+    .min(1)
+    .optional(),
 });
 export type ConnectRequest = z.infer<typeof ConnectRequest>;
 

@@ -34,6 +34,30 @@ Post the block as an ADF `codeBlock` with `language: "lucius"`. Core reads the c
 
 Evidence quotes the transcript or source exactly, as with email replies. Radar alerts use `source: "radar"` and may arrive with no `requestId`.
 
+## What core puts in a request
+
+Beyond the common fields, each kind carries what Connect cannot read from Jira (Forge storage is per app):
+
+- **call**: `supplier: { name, timezone, contactName, phone }`.
+- **track**: `tracking: [{ lineKey, carrier, number }]` (`carrier` may be null; Connect guesses from the number).
+- **quote**: `alternates: [{ name, timezone, contactName, phone }]`; Connect calls the first one.
+
+Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing.
+
+## Supplier directory
+
+Supplier records live in core's app storage, which Connect cannot read. Core mirrors them to the Procurement project property `lucius.suppliers` (an array of `Supplier`) so the scheduled risk radar knows each supplier's country. No directory, no radar alerts.
+
+## Connect providers
+
+Set with `forge variables set --encrypt NAME value`:
+
+- `RETELL_API_KEY`, `RETELL_AGENT_ID`, `RETELL_FROM_NUMBER` for supplier calls.
+- `SHIPMENT_TRACKING_API_KEY` for tracking checks (shipmenttrackingapi.com).
+- `EXA_API_KEY` for the risk radar.
+
+Egress is allowlisted in `apps/connect/manifest.yml` to those three hosts.
+
 ## Installed marker
 
 On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: its own `accountId`, `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Writing a project property needs the `write:jira-work` scope and Administer projects on Procurement, so Connect writes it from its admin page as the admin (`asUser()`). Core trusts a ` ```lucius ` block only when the comment author is that `accountId`; anyone else's block is ignored. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".
