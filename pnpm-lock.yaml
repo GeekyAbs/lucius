@@ -186,6 +186,9 @@ catalogs:
     '@forge/api':
       specifier: ^8.6.1
       version: 8.6.1
+    '@forge/llm':
+      specifier: ^1.1.2
+      version: 1.1.2
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
@@ -198,6 +201,9 @@ catalogs:
     vite-plus:
       specifier: 1.11.0
       version: 1.11.0
+    zod:
+      specifier: ^4.6.7
+      version: 4.6.7
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4000
@@ -239,6 +245,9 @@ importers:
       '@forge/api':
         specifier: 'catalog:'
         version: 8.6.1(typescript@7.0.2)
+      '@forge/llm':
+        specifier: 'catalog:'
+        version: 1.1.2(typescript@7.0.2)
       '@lucius/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -253,6 +262,10 @@ importers:
         version: 1.11.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
 
   packages/domain:
+    dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -316,6 +329,14 @@ packages:
 
   '@forge/i18n@1.0.2':
     resolution: {integrity: sha512-Bp7bnyH26yg4uJ84KhLwHXpi0Gc1BKx7AaJO67GvVahlHl8YCDH/ePb0KH77IOb9K/yOmsjaJJ2vK3wY/c/p3A==}
+    peerDependencies:
+      typescript: '>=5.0.0'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@forge/llm@1.1.2':
+    resolution: {integrity: sha512-Gc3olsTaIyrovFunZ0IU5qrdifZhlCilc2Ztu56Jz28wlUQlT7XaIzBoD9q4KD5xGzqkeVOAZpeaDbHoTpEKww==}
     peerDependencies:
       typescript: '>=5.0.0'
     peerDependenciesMeta:
@@ -1814,6 +1835,12 @@ snapshots:
   '@forge/i18n@1.0.2(typescript@7.0.2)':
     dependencies:
       lodash: 4.18.1
+    optionalDependencies:
+      typescript: 7.0.2
+
+  '@forge/llm@1.1.2(typescript@7.0.2)':
+    dependencies:
+      '@forge/api': 8.6.1(typescript@7.0.2)
     optionalDependencies:
       typescript: 7.0.2
 
