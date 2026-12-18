@@ -20,43 +20,47 @@ can do in Rovo chat, an MCP client can do too, because both reference the same
 
 ```
 apps/core/src/agent/
-  actions.ts   five actions, validated inputs, bound to a dependency set
-  deps.ts      the only outside-world seam (Jira, properties, clock)
-  handlers.ts  manifest entry points, wired to the real Forge deps
-  jira.ts      Jira REST client (search, issue, comment, properties)
-  links.ts     JQL builders, issue-link walking, date helpers
-  protocol.ts  ADF comments and the fenced `lucius` machine block
+  actions.ts   five actions: slip chains, chasing, review cards, supplier profile
+  deps.ts      the outside-world seam, wired as `forgeDeps`
+  handlers.ts  manifest entry points
+  jira.ts      Jira REST client and Authorize API checks
+  links.ts     JQL builders, issue-link walking, affected-item kinds
+  protocol.ts  ADF comments, plain supplier text, internal machine block
+  storage.ts   supplier, history and review-card reads from Forge storage
 ```
 
 Actions take `ExpediterDeps` as an argument, so the whole surface is tested
-against an in-memory Jira with no Forge runtime.
+against an in-memory Jira and store with no Forge runtime.
 
 ## Data contract with core
 
-Until core's storage layer lands, the Expediter reads and writes these:
+The Expediter reads what the reader writes on the same site. No private label
+or `lucius.*` property scheme of its own:
 
-- Label `lucius-po-line` marks a child work item as a PO line.
-- Issue property `lucius.predicted-date` (ISO date) overrides the promised date.
-- Issue property `lucius.evidence` holds the exact supplier sentence.
-- Issue property `lucius.review-status` records the last buyer decision,
-  including the deciding account when Jira provides one.
-- Issue properties `lucius.supplier-history` and `lucius.supplier-location`
-  sit on the PO request and feed `supplier-profile`.
-
-Every comment ends in a fenced `lucius` JSON block: the same fence format as
-`docs/connect-protocol.md`, so core can parse it without an LLM. The payload
-keys are Lucius's own (`marker`, `poKey`, `lineKeys`); Connect's carry
-`requestId`, `source` and `changes`.
+- `lucius.po` on the PO request (`PoProperty`): supplier id, currency, PO number.
+- `lucius.line` on each child work item (`LineProperty`): quantities, price,
+  status and `predicted`. The promised date is the work item's due date.
+- Forge storage through `storageKey`: `supplier:<id>`, `history:<id>` and
+  `card:<id>` for review cards.
+- `lucius.connect` on the Procurement project: Connect's installed marker
+  (`ConnectMarker`), written by Lucius Connect.
+- Comments: the supplier-facing chase is plain public text. Machine records are
+  internal comments ending in a fenced `lucius` block (`marker: lucius:chase`
+  or `lucius:review`), so core can parse them without an LLM.
 
 ## Access model
 
 All Jira calls run as the app (`api.asApp()`), because Rovo action functions and
-MCP tools are not UI Kit modules and `api.asUser()` is not available there.
-Supplier comments are therefore authored by the app. Review-card writes record
-the caller's account from the module context when Jira provides one, so that
-decision has an audit trail. Public supplier comments are guarded in code: `chase-po` requires `confirmPublicComment: true`, a PO with PO-line
-children, and lines that carry the `lucius-po-line` label and belong to that PO.
-`confirm-review-card` requires `confirmDecision: true` and a labelled PO line.
+MCP tools are not UI Kit modules and `api.asUser()` is not available there
+([requestJira docs](https://developer.atlassian.com/platform/forge/apis-reference/fetch-api-product.requestjira/)).
+The invoking user is checked with the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/)
+before a write: `canAddComments` for a chase, `canEdit` for a review decision.
+`context.accountId` is recorded in the internal machine block.
+
+Writes also need explicit confirmation inputs in code: `chase-po` requires
+`confirmPublicComment: true`, and `confirm-review-card` requires
+`confirmDecision: true`. The chase action validates the PO, its lines and their
+membership before anything is posted.
 
 ## Connecting an MCP client
 
@@ -108,13 +112,13 @@ screen.
 - "Why is PRC-1 late?" -> `explain-slip`
 - "Profile the supplier on PRC-1" -> `supplier-profile`
 - "Chase PRC-1, lines PRC-12 and PRC-13" -> `chase-po` (posts a public comment)
-- "Confirm the review card on PRC-12" -> `confirm-review-card`
+- "Confirm the review card card_1" -> `confirm-review-card`
 
 ## Testing
 
 - `just check-ci` is the full gate: format, lint, and `vp run -r typecheck`.
-- `pnpm exec vp test` covers domain ranking, JQL escaping, link walking, the
-  comment protocol and all five actions against a fake Jira.
+- `pnpm exec vp test` covers slip chains, JQL building, link walking, comment
+  protocol and all five actions against a fake Jira and store.
 - The manifest needs a real Forge deploy to validate: `just deploy core`.
 
 ## Gaps
@@ -122,11 +126,10 @@ screen.
 - No Forge CLI in this environment, so the manifest has not been deployed.
 - External MCP access is off until a site admin enables it (see
   Connecting an MCP client).
-- Supplier profile reads PO-level properties; swap it to core's supplier
-  storage when that exists.
-- No buyer-permission check yet: any authenticated caller with access to the
-  site can invoke the write actions. Core's autonomy and approval rules should
-  own that check.
+- Reads run as the app, so any caller with site access can read the issues the
+  app can. Writes are checked with the Authorize API.
+- Chasing posts directly; routing through core's chase sender (cadence, caps,
+  playbook) is still open.
 - The agent that reads supplier text still holds the write actions. Prompt rules
   plus the `confirm*` inputs are the current defence against indirect injection;
   splitting read and write agents is the follow-up.
