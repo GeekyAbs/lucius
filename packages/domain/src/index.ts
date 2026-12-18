@@ -1,3 +1,4 @@
+export { adfToText } from "./adf.ts";
 export { Change, ReaderOutput, ReaderResult, Unclear, readerJsonSchema } from "./change.ts";
 export type { ChangeKind } from "./change.ts";
 export { ConnectMarker, ConnectRequest, ConnectResult, parseLuciusBlock } from "./connect.ts";
