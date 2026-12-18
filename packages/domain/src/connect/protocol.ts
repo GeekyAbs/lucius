@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Change } from "../reader/change.ts";
 import { IsoDateTime, IssueKey } from "../primitives/ids.ts";
+import { TrackingCarrier } from "./tracking.ts";
 
 const ConnectKind = z.enum(["call", "track", "quote"]);
 
@@ -25,6 +26,17 @@ export const ConnectRequest = z.object({
       contactName: z.string().min(1),
       phone: z.string().min(6),
     })
+    .optional(),
+  /** Which tracking numbers to check, when core knows them. */
+  tracking: z
+    .array(
+      z.object({
+        lineKey: IssueKey,
+        carrier: TrackingCarrier.nullable(),
+        number: z.string().min(1),
+      }),
+    )
+    .min(1)
     .optional(),
 });
 export type ConnectRequest = z.infer<typeof ConnectRequest>;

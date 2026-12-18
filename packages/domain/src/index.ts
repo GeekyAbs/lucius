@@ -21,6 +21,7 @@ export {
 } from "./connect/settings.ts";
 export { capAllows, normalizePhone, withinCallWindow } from "./connect/call.ts";
 export { connectComment } from "./connect/comment.ts";
+export { TrackingCarrier, TrackingStatus, guessCarrier } from "./connect/tracking.ts";
 export { checkReaderOutput } from "./reader/check.ts";
 export type { CheckedReply, DropReason } from "./reader/check.ts";
 export { evidenceHolds } from "./reader/evidence.ts";

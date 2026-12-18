@@ -2,6 +2,7 @@ import api, { route } from "@forge/api";
 import { ConnectRequest, PROPERTY } from "@lucius/domain";
 import { getSettings } from "../settings.ts";
 import { handleCall } from "../calls/handle.ts";
+import { handleTrack } from "../tracking/handle.ts";
 
 interface IssuePage {
   issues: { key: string; properties?: Record<string, unknown> }[];
@@ -37,6 +38,16 @@ export async function pollRequests(): Promise<void> {
 
       if (request.kind === "call" && settings.features.call) {
         await handleCall(issue.key, request).catch((err: unknown) =>
+          console.error(
+            JSON.stringify({
+              po: issue.key,
+              request: request.id,
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          ),
+        );
+      } else if (request.kind === "track" && settings.features.track) {
+        await handleTrack(issue.key, request).catch((err: unknown) =>
           console.error(
             JSON.stringify({
               po: issue.key,

@@ -17,6 +17,7 @@ interface AdminState {
   marker: ConnectMarker | null;
   projects: { key: string; name: string }[];
   retell: ReturnType<typeof retellConfig>;
+  trackingKey: boolean;
 }
 
 async function adminState(): Promise<AdminState> {
@@ -25,7 +26,13 @@ async function adminState(): Promise<AdminState> {
     settings.procurementProjectKey ? readMarker(settings.procurementProjectKey) : null,
     listProjects(),
   ]);
-  return { settings, marker, projects, retell: retellConfig() };
+  return {
+    settings,
+    marker,
+    projects,
+    retell: retellConfig(),
+    trackingKey: Boolean(process.env.SHIPMENT_TRACKING_API_KEY),
+  };
 }
 
 export const adminResolver = makeResolver({

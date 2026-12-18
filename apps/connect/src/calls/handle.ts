@@ -9,6 +9,7 @@ import {
 } from "@lucius/domain";
 import { addComment, loadPo, textAdf, webTriggerUrl } from "../jira.ts";
 import { createPhoneCall } from "../providers/retell.ts";
+import { claimRequest } from "../requests.ts";
 import { getSettings } from "../settings.ts";
 
 const CALL_TTL = { ttl: { unit: "DAYS", value: 14 } } as const;
@@ -24,24 +25,6 @@ function safeZone(zone: string | null | undefined): string {
     return wanted;
   } catch {
     return "UTC";
-  }
-}
-
-/** One winner per request id, even when two poll invocations overlap. */
-async function claimRequest(id: string): Promise<boolean> {
-  const key = storageKey.connectHandled(id);
-  try {
-    await kvs.set(
-      key,
-      { state: "claimed", at: new Date().toISOString() },
-      {
-        keyPolicy: "FAIL_IF_EXISTS",
-      },
-    );
-    return true;
-  } catch (err) {
-    if ((await kvs.get(key)) !== undefined) return false;
-    throw err;
   }
 }
 

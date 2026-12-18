@@ -21,6 +21,7 @@ interface AdminState {
   marker: ConnectMarker | null;
   projects: { key: string; name: string }[];
   retell: { apiKey: boolean; agentId: boolean; fromNumber: boolean };
+  trackingKey: boolean;
 }
 
 type Features = ConnectSettings["features"];
@@ -59,6 +60,7 @@ const AdminPage = () => {
     agentId: false,
     fromNumber: false,
   });
+  const [trackingKey, setTrackingKey] = useState(false);
   const [projects, setProjects] = useState<{ key: string; name: string }[]>([]);
   const [marker, setMarker] = useState<ConnectMarker | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -76,6 +78,7 @@ const AdminPage = () => {
     setProjects(state.projects);
     setMarker(state.marker);
     setRetell(state.retell);
+    setTrackingKey(state.trackingKey);
   };
 
   useEffect(() => {
@@ -275,7 +278,7 @@ const AdminPage = () => {
         </Button>
       </Box>
 
-      <Heading as="h2">Voice provider</Heading>
+      <Heading as="h2">Providers</Heading>
       {retell.apiKey && retell.agentId && retell.fromNumber ? (
         <SectionMessage appearance="information" title="Retell configured">
           <Text>API key, agent and caller number are set.</Text>
@@ -293,6 +296,16 @@ const AdminPage = () => {
               .join(", ")}
             . Set them with forge variables set --encrypt NAME value.
           </Text>
+        </SectionMessage>
+      )}
+
+      {trackingKey ? (
+        <SectionMessage appearance="information" title="Tracking configured">
+          <Text>SHIPMENT_TRACKING_API_KEY is set.</Text>
+        </SectionMessage>
+      ) : (
+        <SectionMessage appearance="warning" title="Tracking is not configured">
+          <Text>Set SHIPMENT_TRACKING_API_KEY with forge variables set --encrypt.</Text>
         </SectionMessage>
       )}
 

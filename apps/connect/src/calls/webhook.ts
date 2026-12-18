@@ -2,6 +2,7 @@ import { kvs } from "@forge/kvs";
 import { z } from "zod";
 import { ConnectResult, IsoDate, connectComment, storageKey } from "@lucius/domain";
 import { addComment, loadPo } from "../jira.ts";
+import { markRequestDone } from "../requests.ts";
 import { readCall } from "./extract.ts";
 
 const TTL = { ttl: { unit: "DAYS", value: 30 } } as const;
@@ -91,9 +92,5 @@ async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
     transcriptUrl,
   });
   await addComment(context.poKey, connectComment(comment, result));
-  await kvs.set(storageKey.connectHandled(context.requestId), {
-    state: "done",
-    callId: call.call_id,
-    at: new Date().toISOString(),
-  });
+  await markRequestDone(context.requestId, { callId: call.call_id });
 }

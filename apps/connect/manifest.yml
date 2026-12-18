@@ -50,3 +50,4 @@ permissions:
     fetch:
       backend:
         - "https://api.retellai.com"
+        - "https://api.shipmenttrackingapi.com"
