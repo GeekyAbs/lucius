@@ -4,8 +4,9 @@ import type { ReviewCardDecision } from "@lucius/domain";
  * Comments Lucius writes back into Jira.
  *
  * Every machine-readable comment ends in a fenced `lucius` block, the same
- * shape Lucius Connect uses (`docs/connect-protocol.md`), so core can parse it
- * later without an LLM. Keep the block valid JSON on a single line.
+ * fence format Lucius Connect uses (`docs/connect-protocol.md`), so core can
+ * parse it later without an LLM. The payload keys are Lucius's own; Connect uses
+ * `requestId`, `source` and `changes`. Keep the block valid JSON on one line.
  */
 
 export interface AdfTextNode {
@@ -38,23 +39,58 @@ export function textToAdf(text: string): AdfDoc {
   return { type: "doc", version: 1, content: paragraphs };
 }
 
+/**
+ * Free text that goes into prose. Keeps one line and drops backticks, so a
+ * value can never open a second ```lucius fence that a parser would read first.
+ */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim().replace(/`/g, "'");
+}
+
 /** The fenced block core and Connect read: ```lucius ... ``` */
 export function luciusBlock(payload: Record<string, unknown>): string {
   return ["```lucius", JSON.stringify(payload), "```"].join("\n");
 }
 
-/** Reads the first ```lucius block out of a comment body, or null. */
+/**
+ * Reads the last ```lucius block out of a comment body, or null.
+ *
+ * Comments put the real block last, after the prose, so a forged block earlier
+ * in the text never wins.
+ */
 export function parseLuciusBlock(body: string): Record<string, unknown> | null {
-  const match = /```lucius\s*\n([\s\S]*?)\n```/.exec(body);
-  if (!match?.[1]) return null;
+  const pattern = /```lucius\s*\n([\s\S]*?)\n```/g;
+  let found: Record<string, unknown> | null = null;
 
-  try {
-    const parsed: unknown = JSON.parse(match[1]);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
+  for (const match of body.matchAll(pattern)) {
+    const raw = match[1];
+    if (!raw) continue;
+
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+        found = parsed as Record<string, unknown>;
+      }
+    } catch {
+      // A malformed block is skipped; an earlier valid one is still usable.
+    }
   }
+
+  return found;
+}
+
+/** A comment body plus the JSM visibility property. Internal is explicit, never a default. */
+export function commentPayload(
+  body: string,
+  isPublic: boolean,
+): {
+  body: AdfDoc;
+  properties: { key: string; value: { internal: boolean } }[];
+} {
+  return {
+    body: textToAdf(body),
+    properties: [{ key: "sd.public.comment", value: { internal: !isPublic } }],
+  };
 }
 
 export interface ChaseCommentInput {
@@ -70,7 +106,7 @@ export function chaseComment(input: ChaseCommentInput): string {
   return [
     "Lucius is chasing an update on this purchase order.",
     `Lines: ${lines}`,
-    `Reason: ${input.reason}`,
+    `Reason: ${oneLine(input.reason)}`,
     "Please reply with the ship date and the quantity you can commit to.",
     luciusBlock({
       marker: "lucius:chase",
@@ -84,6 +120,8 @@ export function chaseComment(input: ChaseCommentInput): string {
 
 export interface ReviewCommentInput extends ReviewCardDecision {
   decidedAt: string;
+  /** Atlassian account that made the decision, for the audit trail. */
+  actor?: string;
 }
 
 /** The comment that records a buyer's decision on a review card. */
@@ -97,13 +135,14 @@ export function reviewComment(input: ReviewCommentInput): string {
 
   return [
     `Review card ${label} by the buyer.`,
-    input.note ? `Note: ${input.note}` : "",
+    input.note ? `Note: ${oneLine(input.note)}` : "",
     luciusBlock({
       marker: "lucius:review",
       lineKey: input.lineKey,
       decision: input.decision,
       note: input.note ?? null,
       decidedAt: input.decidedAt,
+      ...(input.actor ? { actor: input.actor } : {}),
     }),
   ]
     .filter((part) => part.length > 0)
