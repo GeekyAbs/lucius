@@ -1,19 +1,18 @@
 import api, { route } from "@forge/api";
 import { ConnectRequest, PROPERTY } from "@lucius/domain";
 import { getSettings } from "../settings.ts";
+import { handleCall } from "../calls/handle.ts";
 
 interface IssuePage {
   issues: { key: string; properties?: Record<string, unknown> }[];
   nextPageToken?: string;
 }
 
-/**
- * Finds the PO requests core flagged for Connect and logs them. Feature handlers
- * (call, track, quote) land in later slices, so nothing is marked handled yet.
- */
+/** Finds PO requests core flagged for Connect and dispatches the ones it can handle. */
 export async function pollRequests(): Promise<void> {
-  const { procurementProjectKey } = await getSettings();
-  if (!procurementProjectKey) return;
+  const settings = await getSettings();
+  const project = settings.procurementProjectKey;
+  if (!project) return;
 
   let nextPageToken: string | undefined;
   do {
@@ -21,7 +20,7 @@ export async function pollRequests(): Promise<void> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        jql: `project = "${procurementProjectKey}" AND statusCategory != Done`,
+        jql: `project = "${project}" AND statusCategory != Done`,
         fields: [],
         properties: [PROPERTY.request],
         maxResults: 50,
@@ -32,9 +31,22 @@ export async function pollRequests(): Promise<void> {
 
     const page = (await res.json()) as IssuePage;
     for (const issue of page.issues) {
-      const request = ConnectRequest.safeParse(issue.properties?.[PROPERTY.request]);
-      if (request.success) {
-        console.log(JSON.stringify({ po: issue.key, request: request.data }));
+      const parsed = ConnectRequest.safeParse(issue.properties?.[PROPERTY.request]);
+      if (!parsed.success) continue;
+      const request = parsed.data;
+
+      if (request.kind === "call" && settings.features.call) {
+        await handleCall(issue.key, request).catch((err: unknown) =>
+          console.error(
+            JSON.stringify({
+              po: issue.key,
+              request: request.id,
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          ),
+        );
+      } else {
+        console.log(JSON.stringify({ po: issue.key, request }));
       }
     }
     nextPageToken = page.nextPageToken;

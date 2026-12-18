@@ -1,5 +1,5 @@
-import api, { type APIResponse, route } from "@forge/api";
-import { ConnectMarker, PROPERTY } from "@lucius/domain";
+import api, { type APIResponse, route, webTrigger } from "@forge/api";
+import { ConnectMarker, IsoDate, LineSnapshot, PROPERTY, PoProperty } from "@lucius/domain";
 
 async function json(res: APIResponse, what: string): Promise<unknown> {
   if (!res.ok) throw new Error(`${what}: ${res.status} ${await res.text()}`);
@@ -67,4 +67,77 @@ export async function listProjects(): Promise<{ key: string; name: string }[]> {
     startAt += page.length;
   }
   return projects;
+}
+
+/** The PO behind an issue, or null when it is not a Lucius PO. Same shape core loads. */
+export async function loadPo(
+  issueKey: string,
+): Promise<{ po: PoProperty; lines: LineSnapshot[] } | null> {
+  const propRes = await api
+    .asApp()
+    .requestJira(route`/rest/api/3/issue/${issueKey}/properties/${PROPERTY.po}`);
+  if (propRes.status === 404) return null;
+  const po = PoProperty.safeParse(
+    ((await json(propRes, "po property")) as { value: unknown }).value,
+  );
+  if (!po.success) return null;
+
+  type Found = {
+    key: string;
+    fields: { duedate: string | null };
+    properties?: Record<string, unknown>;
+  };
+  const issues: Found[] = [];
+  let nextPageToken: string | undefined;
+  do {
+    const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jql: `parent = "${issueKey}"`,
+        fields: ["duedate"],
+        properties: [PROPERTY.line],
+        maxResults: 100,
+        nextPageToken,
+      }),
+    });
+    const page = (await json(res, "lines")) as { issues: Found[]; nextPageToken?: string };
+    issues.push(...page.issues);
+    nextPageToken = page.nextPageToken;
+  } while (nextPageToken);
+
+  const lines = issues.flatMap((issue) => {
+    const due = IsoDate.safeParse(issue.fields.duedate);
+    const line = LineSnapshot.safeParse({
+      ...(issue.properties?.[PROPERTY.line] as object),
+      key: issue.key,
+      promised: due.success ? due.data : null,
+    });
+    return line.success ? [line.data] : [];
+  });
+  return { po: po.data, lines };
+}
+
+/** Posts an ADF comment on an issue as the app. */
+export async function addComment(issueKey: string, adf: object): Promise<void> {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body: adf }),
+  });
+  if (!res.ok) throw new Error(`comment: ${res.status} ${await res.text()}`);
+}
+
+/** A one-paragraph ADF comment. */
+export function textAdf(text: string): object {
+  return {
+    type: "doc",
+    version: 1,
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  };
+}
+
+/** The deployed URL of one of this app's web triggers. */
+export async function webTriggerUrl(key: string): Promise<string> {
+  return webTrigger.getUrl(key);
 }

@@ -14,4 +14,7 @@ export const storageKey = {
   history: (id: SupplierId) => `history:${id}`,
   reviewCard: (id: string) => `card:${id}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
+  call: (callId: string) => `call:${callId}`,
+  contactCalls: (phone: string) => `contact-calls:${phone}`,
+  webhook: (event: string, callId: string) => `webhook:${event}:${callId}`,
 } as const;

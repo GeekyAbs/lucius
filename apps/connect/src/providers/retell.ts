@@ -4,9 +4,7 @@ const API = "https://api.retellai.com";
 const REPLAY_MS = 5 * 60 * 1000;
 
 export interface CallInput {
-  fromNumber: string;
   toNumber: string;
-  agentId: string;
   /** This install's web trigger, so Retell posts call events back to us. */
   webhookUrl: string;
   /** Also the Retell idempotency key: the same request never places two calls. */
@@ -39,9 +37,9 @@ export async function createPhoneCall(input: CallInput): Promise<{ callId: strin
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from_number: input.fromNumber,
+      from_number: required("RETELL_FROM_NUMBER"),
       to_number: input.toNumber,
-      override_agent_id: input.agentId,
+      override_agent_id: required("RETELL_AGENT_ID"),
       idempotency_key: input.requestId,
       metadata: input.metadata,
       retell_llm_dynamic_variables: input.variables,
