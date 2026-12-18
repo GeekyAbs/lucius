@@ -1,6 +1,6 @@
 # Connect protocol
 
-Lucius Connect and the core app are separate Forge apps and never call each other. They share a Jira site and talk through it. The schemas live in [`packages/domain/src/connect.ts`](../packages/domain/src/connect.ts) (`ConnectRequest`, `ConnectResult`, `ConnectMarker`, `parseLuciusBlock`); this page is the shape.
+Lucius Connect and the core app are separate Forge apps and never call each other. They share a Jira site and talk through it. The schemas live in [`packages/domain/src/connect/protocol.ts`](../packages/domain/src/connect/protocol.ts) (`ConnectRequest`, `ConnectResult`, `ConnectMarker`, `parseLuciusBlock`); this page is the shape.
 
 ## Core asks: a flag on the PO
 
