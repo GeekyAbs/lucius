@@ -1,7 +1,7 @@
 import { makeResolver } from "@forge/resolver";
 import type { Request } from "@forge/resolver";
 import { ConnectMarker, ConnectSettings, capabilitiesFor } from "@lucius/domain";
-import { appAccountId, listProjects, readMarker, writeMarker } from "../jira.ts";
+import { appAccountId, deleteMarker, listProjects, readMarker, writeMarker } from "../jira.ts";
 import { getSettings, saveSettings } from "../settings.ts";
 
 interface AdminState {
@@ -23,6 +23,7 @@ export const adminResolver = makeResolver({
   getState: async () => adminState(),
   saveSettings: async ({ payload }: Request<{ settings: unknown }>) => {
     const settings = ConnectSettings.parse(payload.settings);
+    const previous = await getSettings();
     let marker: ConnectMarker | null = null;
 
     if (settings.procurementProjectKey) {
@@ -34,6 +35,14 @@ export const adminResolver = makeResolver({
       });
       // Write the marker first: if the admin lacks project permission, nothing is saved.
       await writeMarker(settings.procurementProjectKey, marker);
+    }
+
+    // A marker left behind on a project Connect no longer serves would make core trust it.
+    if (
+      previous.procurementProjectKey &&
+      previous.procurementProjectKey !== settings.procurementProjectKey
+    ) {
+      await deleteMarker(previous.procurementProjectKey);
     }
 
     await saveSettings(settings);

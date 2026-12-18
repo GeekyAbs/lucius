@@ -180,6 +180,7 @@ const AdminPage = () => {
         <Text>
           Core shows Connect controls only when this project carries the installed marker.
         </Text>
+        {projectKey ? null : <Text>Saving without a project removes the installed marker.</Text>}
       </Box>
 
       <Heading as="h2">Features</Heading>
@@ -231,7 +232,7 @@ const AdminPage = () => {
         <Text>Maximum calls to one supplier contact in 24 hours.</Text>
       </Box>
 
-      <Button appearance="primary" isDisabled={saving || !projectKey} onClick={save}>
+      <Button appearance="primary" isDisabled={saving} onClick={save}>
         {saving ? "Saving..." : "Save settings"}
       </Button>
     </Stack>
