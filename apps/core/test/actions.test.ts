@@ -389,6 +389,15 @@ describe("chasePo", () => {
     expect(fake.comments[0]?.body).not.toContain("```");
   });
 
+  test("refuses a received line even when named", async () => {
+    const fake = world();
+    const actions = createExpediterActions(fake.deps);
+    expect(
+      await actions.chasePo({ poKey: "PRC-1", lineKeys: "PRC-13", confirmPublicComment: true }),
+    ).toEqual({ ok: false, error: "Already received, nothing to chase: PRC-13" });
+    expect(fake.comments).toEqual([]);
+  });
+
   test("never names a line the user cannot see", async () => {
     const hidden = world({ issues: [poIssue] });
     const actions = createExpediterActions(hidden.deps);

@@ -233,6 +233,12 @@ async function chasePo(
   const openKeys = loaded.lines
     .filter((line) => line.status !== "received")
     .map((line) => line.key);
+  const open = new Set<string>(openKeys);
+  const received = requested.filter((key) => !open.has(key));
+  if (received.length > 0) {
+    throw new ActionInputError(`Already received, nothing to chase: ${received.join(", ")}`);
+  }
+
   // loadPo lists lines as the app; keep only the ones the user can see before they go public.
   const wanted = requested.length > 0 ? requested : openKeys;
   const visible =
