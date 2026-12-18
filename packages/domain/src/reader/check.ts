@@ -19,7 +19,13 @@ export interface CheckedReply {
 }
 
 /** Kinds where two different values for one line contradict each other. */
-const SINGLE_VALUED = new Set<Change["kind"]>(["ship_date", "quantity", "price", "check_back"]);
+const SINGLE_VALUED = new Set<Change["kind"]>([
+  "ship_date",
+  "quantity",
+  "price",
+  "check_back",
+  "substitution",
+]);
 
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
