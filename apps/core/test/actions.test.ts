@@ -409,6 +409,9 @@ describe("chasePo", () => {
     expect(
       await actions.chasePo({ poKey: "PRC-1", lineKeys: "PRC-12", confirmPublicComment: true }),
     ).toEqual({ ok: false, error: "These lines are not on PRC-1: PRC-12" });
+    expect(
+      await actions.chasePo({ poKey: "PRC-1", lineKeys: "PRC-13", confirmPublicComment: true }),
+    ).toEqual({ ok: false, error: "These lines are not on PRC-1: PRC-13" });
     expect(hidden.comments).toEqual([]);
   });
 
