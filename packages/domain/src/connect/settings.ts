@@ -25,6 +25,8 @@ export const ConnectSettings = z.object({
   }),
   callWindow: CallWindow,
   perContactDailyCap: z.int().positive(),
+  /** Overrides the supplier number while testing the call flow. */
+  testPhone: z.string().nullable(),
 });
 export type ConnectSettings = z.infer<typeof ConnectSettings>;
 
@@ -33,6 +35,7 @@ export const DEFAULT_CONNECT_SETTINGS: ConnectSettings = {
   features: { call: true, track: true, quote: false, radar: true },
   callWindow: { startHour: 9, endHour: 17 },
   perContactDailyCap: 1,
+  testPhone: null,
 };
 
 /** The marker's capability list for these settings. */

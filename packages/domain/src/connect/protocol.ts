@@ -17,6 +17,15 @@ export const ConnectRequest = z.object({
   lineKeys: z.array(IssueKey).min(1),
   reason: z.string().min(1),
   createdAt: IsoDateTime,
+  /** Who to call, when core knows it. Optional so requests written before this field still parse. */
+  supplier: z
+    .object({
+      name: z.string().min(1),
+      timezone: z.string().min(1).nullable(),
+      contactName: z.string().min(1),
+      phone: z.string().min(6),
+    })
+    .optional(),
 });
 export type ConnectRequest = z.infer<typeof ConnectRequest>;
 
