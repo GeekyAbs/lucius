@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@forge/api": "catalog:",
+    "@forge/llm": "catalog:",
     "@lucius/domain": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",

@@ -43,7 +43,7 @@ export type Unclear = z.infer<typeof Unclear>;
 
 /** What the extraction model returns. `lineRef` is however the supplier named the line; code maps it to a key. */
 export const ReaderOutput = z.object({
-  changes: z.array(changeUnion({ lineRef: z.string().nullable() })),
+  changes: z.array(changeUnion({ lineRef: z.string().nullable().default(null) })),
   unclear: z.array(Unclear),
 });
 export type ReaderOutput = z.infer<typeof ReaderOutput>;

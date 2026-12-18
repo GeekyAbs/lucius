@@ -11,6 +11,8 @@ export {
   ConnectResult,
   parseLuciusBlock,
 } from "./connect/protocol.ts";
+export { checkReaderOutput } from "./reader/check.ts";
+export type { CheckedReply, DropReason } from "./reader/check.ts";
 export { evidenceHolds } from "./reader/evidence.ts";
 export {
   Currency,
