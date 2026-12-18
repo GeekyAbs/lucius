@@ -1,135 +1,82 @@
 # Expediter agent and MCP tools
 
-The Rovo agent and the MCP server are the same five actions. Anything the agent
-can do in Rovo chat, an MCP client can do too, because both reference the same
-`action` entries, which point at the same Forge functions.
+Expediter is the Rovo agent in Lucius core. It answers "what's late and why", chases a supplier when you ask, and records your decision on a review card. The same five actions are exposed as MCP tools, so Claude Code, Cursor or any MCP client can do what the agent does in Rovo chat.
 
-## Modules
+## How the agent and MCP share one set of actions
 
-| Manifest module | Key                    | What                                                    |
-| --------------- | ---------------------- | ------------------------------------------------------- |
-| `rovo:agent`    | `expediter`            | Prompt, conversation starters, actions and the skill    |
-| `rovo:skill`    | `chase-and-confirm`    | Multi-step chase workflow in `skills/chase-and-confirm` |
-| `rovo:mcp`      | `lucius-expediter-mcp` | The same actions as MCP tools                           |
-| `action`        | five action keys       | Thin wrappers over `apps/core/src/agent/actions.ts`     |
+Both the `rovo:agent` and the `rovo:mcp` module list the same five `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
 
-`app.rovo` metadata (`tag`, `description`, `keywords`) is required for
-`rovo:skill` and `rovo:mcp` apps from 5 January 2027, so it is already set.
+| Manifest module | Key                    | What it holds                                         |
+| --------------- | ---------------------- | ----------------------------------------------------- |
+| `rovo:agent`    | `expediter`            | Prompt, conversation starters, the actions, the skill |
+| `rovo:skill`    | `chase-and-confirm`    | The chase workflow in `skills/chase-and-confirm`      |
+| `rovo:mcp`      | `lucius-expediter-mcp` | The same actions as MCP tools                         |
+| `action`        | five keys              | Handlers in `apps/core/src/agent/actions.ts`          |
 
-## Code layout
+`app.rovo` (`tag`, `description`, `keywords`) is set because Forge requires it for `rovo:mcp` apps from 5 January 2027.
 
-```
-apps/core/src/agent/
-  actions.ts   five actions: slip chains, chasing, review cards, supplier profile
-  deps.ts      the outside-world seam, wired as `forgeDeps`
-  handlers.ts  manifest entry points
-  jira.ts      Jira REST client and Authorize API checks
-  links.ts     JQL builders, issue-link walking, affected-item kinds
-  protocol.ts  ADF comments: plain supplier chase, internal review note
-  storage.ts   supplier, history and review-card reads from Forge storage
-```
+## The five actions
 
-Actions take `ExpediterDeps` as an argument, so the whole surface is tested
-against an in-memory Jira and store with no Forge runtime.
+Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every input is validated before it reaches Jira, because the model extracts inputs from chat and can get them wrong:
 
-## Data contract with core
+- **`list-at-risk-builds`**: open PO lines predicted after their promised date, worst first, each with the work it blocks and that work's old and new due dates
+- **`explain-slip`**: the late lines behind a PO, a PO line or a build task, in the same shape
+- **`chase-po`**: posts one plain public comment on the PO asking the supplier for a ship date and quantity
+- **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card, then adds an internal note saying who decided and when
+- **`supplier-profile`**: the supplier record and delivery history behind a PO
 
-The Expediter reads core's own records on the same site, with no label or
-property scheme of its own:
+Slip dates come from `lineSlip` in `packages/domain`: every item a late line blocks moves by the number of days the line slipped. A corrected value on a review card goes through the reader's own `changeProblem` check before it's saved.
 
-- `lucius.po` on the PO request (`PoProperty`): supplier id, currency, PO number.
-- `lucius.line` on each child work item (`LineProperty`): quantities, price,
-  status and `predicted`. The promised date is the work item's due date.
-  `status` is indexed for JQL as `luciusLineStatus` (`jira:entityProperty`).
-- Forge storage through `storageKey`: `supplier:<id>`, `history:<id>` and
-  `card:<id>`. Suppliers come from supplier setup (or the demo loader), history
-  and review cards from core's decide step (#1). Until those land, these reads
-  come back empty on a fresh site.
-- `lucius.connect` on the Procurement project: Connect's installed marker
-  (`ConnectMarker`), written by Lucius Connect.
-- Comments: the chase is plain public text; a review decision adds a plain
-  internal note. The review card in storage is the record.
+## Where the data comes from
 
-## Access model
+The agent reads core's own records on the same site and keeps nothing of its own:
 
-Reads run as the invoking user (`api.asUser()`), so the agent only sees issues
-that user can see, the same pattern as Atlassian's
-[Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/).
-`loadPo` reads properties as the app, so the agent first fetches the issue as
-the user. Comments are posted as the app, after the
-[Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/)
-checks the user: `canAddComments` for a chase, `canEdit` for a review decision.
+- **`lucius.po`** on the PO request (`PoProperty`): supplier id, currency, PO number
+- **`lucius.line`** on each line work item (`LineProperty`): quantities, price, status and predicted date; the promised date is the work item's due date
+- **Forge storage** through `storageKey`: `supplier:<id>`, `history:<id>` and `card:<id>`
 
-Writes also need explicit confirmation inputs in code: `chase-po` requires
-`confirmPublicComment: true`, and `confirm-review-card` requires
-`confirmDecision: true`. The chase action validates the PO, its lines and their
-membership before anything is posted.
+The at-risk search filters on `luciusLineStatus`, the `status` field of `lucius.line` that the `jira:entityProperty` module indexes for JQL. Jira indexes a property only when it's written after the module is deployed, so lines created earlier need their `lucius.line` saved again.
 
-## Connecting an MCP client
+Suppliers come from supplier setup or the demo loader. History and review cards come from core's decide step (#1), so on a fresh site `supplier-profile` and `confirm-review-card` have nothing to read until that lands.
 
-`.mcp.json` at the repo root holds the server URL, so clients that read it
-(Claude Code does when you open the repo) need no setup:
+## Who the agent acts as
 
-```json
-{
-  "mcpServers": {
-    "lucius": {
-      "type": "http",
-      "url": "https://mcp.atlassian.com/forge/6243375d-5b24-439a-9f8d-943dd6b9adee"
-    }
-  }
-}
+Reads run as you (`api.asUser()`), so the agent only sees issues you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO.
+
+Comments post as the app, so they show as Lucius. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision. Both write actions also refuse to run unless their confirmation input (`confirmPublicComment` or `confirmDecision`) is `true`.
+
+## Connect an MCP client
+
+A site admin has to turn on the app's tools first, in Atlassian Administration under **Apps > Sites > Connected apps**. The first connection opens an OAuth consent screen where you pick the site.
+
+Claude Code reads `.mcp.json` at the repo root when you open the repo, so it needs no setup. Other clients take the same URL:
+
+```text
+https://mcp.atlassian.com/forge/6243375d-5b24-439a-9f8d-943dd6b9adee
 ```
 
-Other clients, same URL:
+- **Cursor**: an `mcpServers` entry with that `url` in `.cursor/mcp.json`
+- **Codex**: `[mcp_servers.lucius]` with that `url` in `~/.codex/config.toml`
+- **OpenCode**: an `mcp.lucius` entry with `"type": "remote"` and that `url` in `opencode.json`
 
-- **OpenCode:** in `opencode.json`:
+## Try it
 
-  ```json
-  {
-    "mcp": {
-      "lucius": {
-        "type": "remote",
-        "url": "https://mcp.atlassian.com/forge/6243375d-5b24-439a-9f8d-943dd6b9adee"
-      }
-    }
-  }
-  ```
+Once connected, these prompts each call one action:
 
-- **Cursor:** in `.cursor/mcp.json`, an `mcpServers` entry with the same `url`.
+- "What's at risk this week?" calls `list-at-risk-builds`
+- "Why is PRC-1 late?" calls `explain-slip`
+- "Profile the supplier on PRC-1" calls `supplier-profile`
+- "Chase PRC-1, lines PRC-12 and PRC-13" calls `chase-po` and posts a public comment
+- "Confirm review card card_1" calls `confirm-review-card`
 
-- **Codex:** in `~/.codex/config.toml`:
+## Test it
 
-  ```toml
-  [mcp_servers.lucius]
-  url = "https://mcp.atlassian.com/forge/6243375d-5b24-439a-9f8d-943dd6b9adee"
-  ```
+`vp test` runs all five actions against an in-memory Jira and store, because each action takes its outside world (`ExpediterDeps`) as an argument. `just check-ci` runs format, lint and typecheck. The manifest is checked for real only by `forge lint` and a deploy (`just deploy core`).
 
-A site admin must enable the app's tools under **Apps > Sites > Connected apps**
-before any client can connect, and the first connection opens an OAuth consent
-screen.
+## Known gaps
 
-## What to ask it
+These wait on core work in #1:
 
-- "What's at risk this week?" -> `list-at-risk-builds`
-- "Why is PRC-1 late?" -> `explain-slip`
-- "Profile the supplier on PRC-1" -> `supplier-profile`
-- "Chase PRC-1, lines PRC-12 and PRC-13" -> `chase-po` (posts a public comment)
-- "Confirm the review card card_1" -> `confirm-review-card`
-
-## Testing
-
-- `just check-ci` is the full gate: format, lint, and `vp run -r typecheck`.
-- `pnpm exec vp test` covers slip chains, JQL building, link walking, comment
-  protocol and all five actions against a fake Jira and store.
-- The manifest needs a real Forge deploy to validate: `just deploy core`.
-
-## Gaps
-
-- External MCP access is off until a site admin enables it (see
-  Connecting an MCP client).
-- Chasing posts directly; routing through core's chase sender (cadence, caps,
-  playbook) is still open.
-- The agent that reads supplier text still holds the write actions. Prompt rules
-  plus the `confirm*` inputs are the current defence against indirect injection;
-  splitting read and write agents is the follow-up.
+- `chase-po` has no cadence or per-supplier cap yet, only your confirmation; it moves onto core's chase sender
+- The agent can't list review card ids yet; the decide step sets the id format and a lookup by PO
+- The agent that reads supplier text also holds the write actions, so prompt rules and the confirmation inputs are the defence against instructions hidden in a supplier email
