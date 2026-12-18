@@ -20,6 +20,7 @@ interface AdminState {
   settings: ConnectSettings;
   marker: ConnectMarker | null;
   projects: { key: string; name: string }[];
+  retell: { apiKey: boolean; agentId: boolean; fromNumber: boolean };
 }
 
 type Features = ConnectSettings["features"];
@@ -52,6 +53,12 @@ const AdminPage = () => {
   const [startHour, setStartHour] = useState(DEFAULT_CONNECT_SETTINGS.callWindow.startHour);
   const [endHour, setEndHour] = useState(DEFAULT_CONNECT_SETTINGS.callWindow.endHour);
   const [cap, setCap] = useState(String(DEFAULT_CONNECT_SETTINGS.perContactDailyCap));
+  const [testPhone, setTestPhone] = useState(DEFAULT_CONNECT_SETTINGS.testPhone ?? "");
+  const [retell, setRetell] = useState<AdminState["retell"]>({
+    apiKey: false,
+    agentId: false,
+    fromNumber: false,
+  });
   const [projects, setProjects] = useState<{ key: string; name: string }[]>([]);
   const [marker, setMarker] = useState<ConnectMarker | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -64,8 +71,10 @@ const AdminPage = () => {
     setStartHour(state.settings.callWindow.startHour);
     setEndHour(state.settings.callWindow.endHour);
     setCap(String(state.settings.perContactDailyCap));
+    setTestPhone(state.settings.testPhone ?? "");
     setProjects(state.projects);
     setMarker(state.marker);
+    setRetell(state.retell);
   };
 
   useEffect(() => {
@@ -83,6 +92,7 @@ const AdminPage = () => {
       features,
       callWindow: { startHour, endHour },
       perContactDailyCap: Number(cap),
+      testPhone: testPhone.trim() || null,
     };
     const parsed = ConnectSettings.safeParse(candidate);
     if (!parsed.success) {
@@ -231,6 +241,38 @@ const AdminPage = () => {
         />
         <Text>Maximum calls to one supplier contact in 24 hours.</Text>
       </Box>
+
+      <Box>
+        <Label labelFor="test-phone">Test phone number</Label>
+        <Textfield
+          id="test-phone"
+          placeholder="+13125550142"
+          value={testPhone}
+          onChange={(event) => setTestPhone(String(event.target.value ?? ""))}
+        />
+        <Text>Used when a request names no supplier number. E.164, for example +13125550142.</Text>
+      </Box>
+
+      <Heading as="h2">Voice provider</Heading>
+      {retell.apiKey && retell.agentId && retell.fromNumber ? (
+        <SectionMessage appearance="information" title="Retell configured">
+          <Text>API key, agent and caller number are set.</Text>
+        </SectionMessage>
+      ) : (
+        <SectionMessage appearance="warning" title="Retell is not configured">
+          <Text>
+            Missing:{" "}
+            {[
+              retell.apiKey ? null : "RETELL_API_KEY",
+              retell.agentId ? null : "RETELL_AGENT_ID",
+              retell.fromNumber ? null : "RETELL_FROM_NUMBER",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            . Set them with forge variables set --encrypt NAME value.
+          </Text>
+        </SectionMessage>
+      )}
 
       <Button appearance="primary" isDisabled={saving} onClick={save}>
         {saving ? "Saving..." : "Save settings"}

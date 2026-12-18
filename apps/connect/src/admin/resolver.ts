@@ -3,11 +3,13 @@ import type { Request } from "@forge/resolver";
 import { ConnectMarker, ConnectSettings, capabilitiesFor } from "@lucius/domain";
 import { appAccountId, deleteMarker, listProjects, readMarker, writeMarker } from "../jira.ts";
 import { getSettings, saveSettings } from "../settings.ts";
+import { retellConfig } from "../providers/retell.ts";
 
 interface AdminState {
   settings: ConnectSettings;
   marker: ConnectMarker | null;
   projects: { key: string; name: string }[];
+  retell: ReturnType<typeof retellConfig>;
 }
 
 async function adminState(): Promise<AdminState> {
@@ -16,7 +18,7 @@ async function adminState(): Promise<AdminState> {
     settings.procurementProjectKey ? readMarker(settings.procurementProjectKey) : null,
     listProjects(),
   ]);
-  return { settings, marker, projects };
+  return { settings, marker, projects, retell: retellConfig() };
 }
 
 export const adminResolver = makeResolver({
