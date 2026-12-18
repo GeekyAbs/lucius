@@ -58,6 +58,58 @@ decision has an audit trail. Public supplier comments are guarded in code: `chas
 children, and lines that carry the `lucius-po-line` label and belong to that PO.
 `confirm-review-card` requires `confirmDecision: true` and a labelled PO line.
 
+## Connecting an MCP client
+
+`.mcp.json` at the repo root holds the server URL, so clients that read it
+(Claude Code does when you open the repo) need no setup:
+
+```json
+{
+  "mcpServers": {
+    "lucius": {
+      "type": "http",
+      "url": "https://mcp.atlassian.com/forge/6243375d-5b24-439a-9f8d-943dd6b9adee"
+    }
+  }
+}
+```
+
+Other clients, same URL:
+
+- **OpenCode:** in `opencode.json`:
+
+  ```json
+  {
+    "mcp": {
+      "lucius": {
+        "type": "remote",
+        "url": "https://mcp.atlassian.com/forge/6243375d-5b24-439a-9f8d-943dd6b9adee"
+      }
+    }
+  }
+  ```
+
+- **Cursor:** in `.cursor/mcp.json`, an `mcpServers` entry with the same `url`.
+
+- **Codex:** in `~/.codex/config.toml`:
+
+  ```toml
+  [mcp_servers.lucius]
+  url = "https://mcp.atlassian.com/forge/6243375d-5b24-439a-9f8d-943dd6b9adee"
+  ```
+
+A site admin must enable the app's tools under **Apps > Sites > Connected apps**
+before any client can connect, and the first connection opens an OAuth consent
+screen.
+
+## What to ask it
+
+- "What's at risk this week?" -> `list-at-risk-builds`
+- "Why is PRC-1 late?" -> `explain-slip`
+- "Profile the supplier on PRC-1" -> `supplier-profile`
+- "Chase PRC-1, lines PRC-12 and PRC-13" -> `chase-po` (posts a public comment)
+- "Confirm the review card on PRC-12" -> `confirm-review-card`
+
 ## Testing
 
 - `just check-ci` is the full gate: format, lint, and `vp run -r typecheck`.
@@ -69,7 +121,7 @@ children, and lines that carry the `lucius-po-line` label and belong to that PO.
 
 - No Forge CLI in this environment, so the manifest has not been deployed.
 - External MCP access is off until a site admin enables it (see
-  `skills/SKILL.md`).
+  Connecting an MCP client).
 - Supplier profile reads PO-level properties; swap it to core's supplier
   storage when that exists.
 - No buyer-permission check yet: any authenticated caller with access to the
