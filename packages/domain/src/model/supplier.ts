@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SupplierId } from "./ids.ts";
+import { SupplierId } from "../primitives/ids.ts";
 
 const AREA_LOCATION = /^[A-Z][A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+$/;
 

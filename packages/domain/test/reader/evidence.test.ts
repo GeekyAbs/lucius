@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { evidenceHolds } from "../src/index.ts";
+import { evidenceHolds } from "../../src/index.ts";
 
 const reply =
   "Apologies, the motor controllers are held at customs,\nearliest ship is Friday the 30th, and we can only send 40 of the 60 this week.";

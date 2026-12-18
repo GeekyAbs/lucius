@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Currency, IsoDate, IssueKey, Money, SupplierId } from "./ids.ts";
+import { Currency, IsoDate, IssueKey, Money, SupplierId } from "../primitives/ids.ts";
 
 /** `lucius.po` on the PO request. */
 export const PoProperty = z.object({

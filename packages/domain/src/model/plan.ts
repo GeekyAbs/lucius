@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { Change } from "./change.ts";
-import { IsoDate, IsoDateTime, IssueKey, SupplierId } from "./ids.ts";
+import { Change } from "../reader/change.ts";
+import { IsoDate, IsoDateTime, IssueKey, SupplierId } from "../primitives/ids.ts";
 
 export const AffectedItem = z.object({
   /** Issue key, or the version id for a release. */

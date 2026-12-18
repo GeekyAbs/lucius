@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { parseLuciusBlock } from "../src/index.ts";
+import { parseLuciusBlock } from "../../src/index.ts";
 
 const result = {
   requestId: "req_01",

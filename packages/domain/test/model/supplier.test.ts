@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { Supplier } from "../src/index.ts";
+import { Supplier } from "../../src/index.ts";
 
 const supplier = {
   id: "sup_ironpine",

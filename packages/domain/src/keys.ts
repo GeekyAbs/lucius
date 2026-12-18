@@ -1,4 +1,4 @@
-import type { SupplierId } from "./ids.ts";
+import type { SupplierId } from "./primitives/ids.ts";
 
 /** Entity property keys. `request` and `po` sit on the PO request, `line` on each line, `connect` on the Procurement project. */
 export const PROPERTY = {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { kestrelWorld } from "../fixtures/kestrel.ts";
-import { IsoDate, daysBetween, evidenceHolds } from "../src/index.ts";
+import { kestrelWorld } from "../../fixtures/kestrel.ts";
+import { IsoDate, daysBetween, evidenceHolds } from "../../src/index.ts";
 
 const today = IsoDate.parse("2026-12-18");
 const world = kestrelWorld(today);

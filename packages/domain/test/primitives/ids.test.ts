@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { IsoDate, IssueKey, addDays, daysBetween } from "../src/index.ts";
+import { IsoDate, IssueKey, addDays, daysBetween } from "../../src/index.ts";
 
 const d = (s: string) => IsoDate.parse(s);
 

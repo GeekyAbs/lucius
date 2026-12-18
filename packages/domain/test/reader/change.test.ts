@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { ReaderOutput, readerJsonSchema } from "../src/index.ts";
+import { ReaderOutput, readerJsonSchema } from "../../src/index.ts";
 
 const claudeUnsupported = new Set([
   "oneOf",

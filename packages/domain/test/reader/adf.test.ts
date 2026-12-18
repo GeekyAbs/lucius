@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { adfToText, evidenceHolds, parseLuciusBlock } from "../src/index.ts";
+import { adfToText, evidenceHolds, parseLuciusBlock } from "../../src/index.ts";
 
 const text = (t: string) => ({ type: "text", text: t });
 const paragraph = (...content: object[]) => ({ type: "paragraph", content });

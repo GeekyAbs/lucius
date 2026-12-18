@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { z } from "zod";
-import { actions, resolvers } from "../src/index.ts";
+import { actions, resolvers } from "../../src/index.ts";
 
 test("every action fits a Rovo manifest: short key, flat primitive inputs", () => {
   const problems: string[] = [];

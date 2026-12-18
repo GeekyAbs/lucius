@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { Change } from "./change.ts";
-import { IsoDateTime, IssueKey } from "./ids.ts";
+import { Change } from "../reader/change.ts";
+import { IsoDateTime, IssueKey } from "../primitives/ids.ts";
 
 const ConnectKind = z.enum(["call", "track", "quote"]);
 

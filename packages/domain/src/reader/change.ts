@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IsoDate, IssueKey, Money } from "./ids.ts";
+import { IsoDate, IssueKey, Money } from "../primitives/ids.ts";
 
 function changeUnion<Target extends z.ZodRawShape>(target: Target) {
   const base = {
