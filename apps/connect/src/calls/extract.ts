@@ -94,6 +94,10 @@ const shaky = (checked: CheckedReply | null) =>
   checked.dropped.length > 0 ||
   checked.result.changes.some((change) => change.confidence < CONFIDENT);
 
+// FIXME(forge-llm-error-export): @forge/llm 1.1.2 does not export ForgeLlmAPIError, so match on status.
+export const isQuotaError = (err: unknown) =>
+  typeof err === "object" && err !== null && "status" in err && err.status === 429;
+
 /** Reads a transcript into checked changes: Haiku first, Sonnet again when the first read was unsure or failed a check. */
 export async function readCall(
   transcript: string,

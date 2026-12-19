@@ -111,12 +111,19 @@ export async function handleCall(
             : "Chase the promised shipping date",
       },
     });
-    await kvs.set(
-      storageKey.call(callId),
-      { requestId: request.id, poKey, lineKeys: request.lineKeys, contactPhone: phone, source },
-      CALL_TTL,
-    );
-    await recordContactCall(phone, now);
+    try {
+      await kvs.set(
+        storageKey.call(callId),
+        { requestId: request.id, poKey, lineKeys: request.lineKeys, contactPhone: phone, source },
+        CALL_TTL,
+      );
+      await recordContactCall(phone, now);
+    } catch (err) {
+      // The call is already out; say so instead of pretending it failed.
+      console.error(
+        JSON.stringify({ po: poKey, request: request.id, callId, error: message(err) }),
+      );
+    }
     console.log(JSON.stringify({ po: poKey, request: request.id, callId }));
   } catch (err) {
     console.error(JSON.stringify({ po: poKey, request: request.id, error: message(err) }));
@@ -127,9 +134,9 @@ export async function handleCall(
   }
 }
 
-/** Asks the first alternate supplier for a quote by reusing the call pipeline. */
+/** Asks the first alternate supplier with a usable number for a quote, reusing the call pipeline. */
 export async function handleQuote(poKey: string, request: ConnectRequest): Promise<void> {
-  const alternate = request.alternates?.[0];
+  const alternate = request.alternates?.find((alt) => normalizePhone(alt.phone));
   if (!alternate) {
     if (await claimRequest(request.id)) {
       await addComment(

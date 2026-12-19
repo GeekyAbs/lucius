@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ConnectResult, IsoDate, connectComment, storageKey } from "@lucius/domain";
 import { addComment, loadPo } from "../jira.ts";
 import { markRequestDone } from "../requests.ts";
-import { readCall } from "./extract.ts";
+import { isQuotaError, readCall } from "./extract.ts";
 
 const TTL = { ttl: { unit: "DAYS", value: 30 } } as const;
 const PROCESSING_MS = 2 * 60 * 1000;
@@ -14,7 +14,7 @@ const Payload = z.object({
     .object({
       call_id: z.string().min(1),
       transcript: z.string().nullish(),
-      public_log_url: z.url().nullish(),
+      public_log_url: z.string().nullish(),
       disconnection_reason: z.string().nullish(),
       call_analysis: z.object({ call_summary: z.string().nullish() }).passthrough().nullish(),
     })
@@ -38,12 +38,7 @@ interface Seen {
 export async function handleRetellEvent(rawBody: string): Promise<void> {
   const { event, call } = Payload.parse(JSON.parse(rawBody));
   const dedupe = storageKey.webhook(event, call.call_id);
-  const now = Date.now();
-  const seen = (await kvs.get(dedupe)) as Seen | undefined;
-
-  if (seen?.state === "done") return;
-  if (seen?.state === "processing" && now - Date.parse(seen.at ?? "") < PROCESSING_MS) return;
-  await kvs.set(dedupe, { state: "processing", at: new Date(now).toISOString() }, TTL);
+  if (!(await claimEvent(dedupe))) return;
 
   try {
     if (event === "call_analyzed") await analyze(call);
@@ -51,6 +46,27 @@ export async function handleRetellEvent(rawBody: string): Promise<void> {
   } catch (err) {
     await kvs.delete(dedupe);
     throw err;
+  }
+}
+
+/**
+ * Claims one event atomically. A delivery that finds a fresh `processing` marker
+ * returns false; a stale one (a crashed invocation) is taken over.
+ */
+async function claimEvent(dedupe: string): Promise<boolean> {
+  const now = Date.now();
+  const marker = { state: "processing", at: new Date(now).toISOString() };
+  try {
+    await kvs.set(dedupe, marker, { ...TTL, keyPolicy: "FAIL_IF_EXISTS" });
+    return true;
+  } catch {
+    const seen = (await kvs.get(dedupe)) as Seen | undefined;
+    if (seen?.state === "done") return false;
+    if (seen?.state === "processing" && now - Date.parse(seen.at ?? "") < PROCESSING_MS) {
+      return false;
+    }
+    await kvs.set(dedupe, marker, TTL);
+    return true;
   }
 }
 
@@ -76,11 +92,17 @@ async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
   let changes: ConnectResult["changes"] = [];
   if (transcript) {
     const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
-    const checked = await readCall(transcript, loaded.lines, today);
-    if (checked) {
-      changes = checked.result.changes;
-    } else {
-      comment += " I could not read the transcript, so no changes are listed.";
+    try {
+      const checked = await readCall(transcript, loaded.lines, today);
+      if (checked) {
+        changes = checked.result.changes;
+      } else {
+        comment += " I could not read the transcript, so no changes are listed.";
+      }
+    } catch (err) {
+      if (!isQuotaError(err)) throw err;
+      console.warn(JSON.stringify({ call: call.call_id, error: "llm quota exceeded" }));
+      comment += " The reading service was busy, so no changes are listed.";
     }
   } else {
     comment += ` No transcript was available (${call.disconnection_reason ?? "unknown reason"}).`;
