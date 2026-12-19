@@ -1,3 +1,4 @@
+import { logFailure } from "../log.ts";
 import { request, searchIssues } from "./client.ts";
 import { issuesByKeysJql } from "./links.ts";
 
@@ -25,11 +26,11 @@ export async function owners(poKeys: readonly string[]): Promise<Map<string, Own
     if (!owner) {
       const project = key.split("-")[0] ?? "";
       if (!leads.has(project)) {
-        const { lead } = await request<{ lead?: JiraUser }>(
+        const details = await request<{ lead?: JiraUser }>(
           `/rest/api/3/project/${encodeURIComponent(project)}`,
           { asApp: true },
-        );
-        leads.set(project, toOwner(lead));
+        ).catch((error: unknown) => logFailure("owners.lead_failed", project, error));
+        leads.set(project, toOwner(details?.lead));
       }
       owner = leads.get(project) ?? null;
     }

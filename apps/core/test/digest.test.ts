@@ -88,7 +88,38 @@ describe("digest", () => {
       ChaseState.parse({ lastChasedAt: "2026-12-10T04:00:00Z", unanswered: 3, checkBack: {} }),
     );
     await digest(deps);
-    expect(sent[0]!.email.text).toContain("Suppliers gone quiet\n- PRC-1 (PO-1042): 3 chases");
+    expect(sent[0]!.email.text).toContain(
+      "Suppliers gone quiet\n- PRC-1 (PO-1042, Jadecrest Motion Co.): 3 chases",
+    );
+  });
+
+  test("a PO that cannot be read does not cost the others their email", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps, sent } = setup({
+      "PRC-1": [line("PRC-1", "PRC-91")],
+      "PRC-2": [line("PRC-2", "PRC-92")],
+    });
+    const broken: DigestDeps = {
+      ...deps,
+      loadPo: async (key) => {
+        if (key === "PRC-1") throw new Error("Jira 500");
+        return deps.loadPo(key);
+      },
+    };
+    expect(await digest(broken)).toEqual({ emailed: ["buyer"], failed: ["PRC-1"] });
+    expect(sent[0]!.email.text).toContain("PRC-2");
+    log.mockRestore();
+  });
+
+  test("a claim that fails for one buyer does not stop the next", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps } = setup(
+      { "PRC-1": [line("PRC-1", "PRC-91")], "PRC-2": [line("PRC-2", "PRC-92")] },
+      { owners: { "PRC-2": "other" } },
+    );
+    vi.spyOn(deps.chase, "claim").mockRejectedValueOnce(new Error("storage down"));
+    expect(await digest(deps)).toEqual({ emailed: ["other"], failed: ["buyer"] });
+    log.mockRestore();
   });
 
   test("sends nothing when there is nothing to say", async () => {

@@ -27,11 +27,6 @@ export interface SurveyedPo {
   decision: ChaseDecision;
 }
 
-export const logFailure = (event: string, key: string, error: unknown) =>
-  console.error(
-    JSON.stringify({ event, key, message: error instanceof Error ? error.message : "unknown" }),
-  );
-
 /** Where one PO stands with its supplier, or null when it is not a Lucius PO. */
 export async function surveyPo(deps: SurveyDeps, poKey: IssueKey): Promise<SurveyedPo | null> {
   const loaded = await deps.loadPo(poKey);

@@ -1,18 +1,20 @@
 import { storageKey } from "@lucius/domain";
 import { adf } from "../jira/comment.ts";
+import { logFailure } from "../log.ts";
 import { ChaseTooSoonError, sendChase } from "./send.ts";
-import { logFailure, surveyPo, type SurveyDeps, type SurveyedPo } from "./survey.ts";
+import { surveyPo, type SurveyDeps, type SurveyedPo } from "./survey.ts";
 
 /** An internal note to the buyer, once per silence. */
 async function reportSilence(deps: SurveyDeps, found: SurveyedPo): Promise<boolean> {
   const { poKey, po, supplier, state } = found;
   const key = storageKey.gaveUp(poKey, state.lastChasedAt);
-  if (!(await deps.chase.claim(key, 90))) return false;
+  if (!(await deps.chase.claim(key))) return false;
   try {
     const owner = (await deps.owners([poKey])).get(poKey);
     const text = `${supplier?.name ?? po.supplierId} has not answered ${state.unanswered} chases. Lucius has stopped writing; a call may work better.`;
     const to = owner ? [{ mention: owner.accountId, name: owner.name }, " "] : [];
     await deps.chase.comment(poKey, adf([[...to, text]]), false);
+    await deps.chase.finish(key, 90);
     return true;
   } catch (error) {
     await deps.chase.release(key);

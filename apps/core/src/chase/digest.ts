@@ -1,5 +1,6 @@
 import { storageKey, tooSoon, type DueLine } from "@lucius/domain";
-import { logFailure, surveyPo, type SurveyDeps, type SurveyedPo } from "./survey.ts";
+import { logFailure } from "../log.ts";
+import { surveyPo, type SurveyDeps, type SurveyedPo } from "./survey.ts";
 
 export interface Email {
   subject: string;
@@ -26,7 +27,8 @@ const escapeHtml = (text: string) =>
 
 /** One buyer's day across their POs, or null when there is nothing to say. */
 function compose(pos: readonly SurveyedPo[], now: Date): Email | null {
-  const name = ({ poKey, po }: SurveyedPo) => `${poKey} (${po.poNumber})`;
+  const name = ({ poKey, po, supplier }: SurveyedPo) =>
+    `${poKey} (${[po.poNumber, supplier?.name].filter(Boolean).join(", ")})`;
   const sections: [string, string[]][] = [
     [
       "Review cards waiting for you",
@@ -97,12 +99,15 @@ export async function digest(deps: DigestDeps): Promise<{ emailed: string[]; fai
     const anchor = pos[0]?.poKey;
     if (!accountId || !anchor || !email) continue;
     const key = storageKey.digest(now.toISOString().slice(0, 10), accountId);
-    if (!(await deps.chase.claim(key, 2))) continue;
+    let claimed = false;
     try {
+      claimed = await deps.chase.claim(key);
+      if (!claimed) continue;
       await deps.notify(anchor, accountId, email);
       result.emailed.push(accountId);
+      await deps.chase.finish(key, 2);
     } catch (error) {
-      await deps.chase.release(key);
+      if (claimed) await deps.chase.release(key);
       result.failed.push(accountId);
       logFailure("digest.email_failed", anchor, error);
     }
