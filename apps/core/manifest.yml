@@ -103,9 +103,9 @@ modules:
       actionVerb: UPDATE
       description: |
         Record a buyer's decision on a review card: confirmed, corrected or
-        dismissed. A confirmed or corrected change is applied to its line, and
-        a later ship date moves the work it blocks.
-        Set confirmDecision only after the buyer stated the decision.
+        dismissed. Dates and quantities apply to the line; a later ship date
+        moves blocked work. Price and part swaps are only recorded.
+        Set confirmDecision only after the buyer decided.
       inputs:
         cardId:
           title: Review card id

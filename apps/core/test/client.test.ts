@@ -1,8 +1,8 @@
 import { expect, test, vi } from "vite-plus/test";
 
-const { requestJira } = vi.hoisted(() => ({ requestJira: vi.fn() }));
+const { asApp, asUser } = vi.hoisted(() => ({ asApp: vi.fn(), asUser: vi.fn() }));
 vi.mock("@forge/api", () => ({
-  default: { asApp: () => ({ requestJira }), asUser: () => ({ requestJira }) },
+  default: { asApp: () => ({ requestJira: asApp }), asUser: () => ({ requestJira: asUser }) },
   assumeTrustedRoute: (path: string) => path,
   authorize: () => ({ onJiraIssue: () => ({}) }),
 }));
@@ -15,20 +15,24 @@ const reply = (status: number, body: string) => ({
   text: async () => body,
 });
 
-test("a write that succeeds with an empty body returns undefined", async () => {
-  requestJira.mockResolvedValueOnce(reply(200, ""));
-  await expect(
-    request("/rest/api/3/issue/PRC-2/properties/lucius.line", {
-      method: "PUT",
-      body: {},
-      asApp: true,
-    }),
-  ).resolves.toBeUndefined();
+test("an app write that succeeds with an empty body returns undefined", async () => {
+  asApp.mockResolvedValueOnce(reply(200, ""));
+  const path = "/rest/api/3/issue/PRC-2/properties/lucius.line";
+  const result = await request(path, { method: "PUT", body: { status: "delayed" }, asApp: true });
+  expect(result).toBeUndefined();
+  expect(asApp).toHaveBeenCalledWith(
+    path,
+    expect.objectContaining({ method: "PUT", body: '{"status":"delayed"}' }),
+  );
+  expect(asUser).not.toHaveBeenCalled();
 });
 
-test("a JSON body is parsed", async () => {
-  requestJira.mockResolvedValueOnce(reply(201, '{"id":"10007"}'));
-  await expect(
-    request("/rest/api/3/issue/PRC-1/comment", { method: "POST", body: {} }),
-  ).resolves.toEqual({ id: "10007" });
+test("a user request parses its JSON body", async () => {
+  asUser.mockResolvedValueOnce(reply(201, '{"id":"10007"}'));
+  const path = "/rest/api/3/issue/PRC-1/comment";
+  await expect(request(path, { method: "POST", body: { a: 1 } })).resolves.toEqual({ id: "10007" });
+  expect(asUser).toHaveBeenCalledWith(
+    path,
+    expect.objectContaining({ method: "POST", body: '{"a":1}' }),
+  );
 });
