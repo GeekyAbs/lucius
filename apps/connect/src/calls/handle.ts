@@ -2,12 +2,14 @@ import { kvs } from "@forge/kvs";
 import {
   ConnectRequest,
   type LineSnapshot,
+  guessCarrier,
   normalizePhone,
   storageKey,
   withinCallWindow,
 } from "@lucius/domain";
 import { addComment, loadPo, textAdf, webTriggerUrl } from "../jira.ts";
 import { createPhoneCall } from "../providers/retell.ts";
+import { trackShipment } from "../providers/tracking.ts";
 import { claimRequest, releaseRequest, reserveContactCall } from "../requests.ts";
 import { getSettings } from "../settings.ts";
 
@@ -30,6 +32,7 @@ function callVariables(
   request: ConnectRequest,
   poNumber: string,
   lines: LineSnapshot[],
+  tracking: TrackingInfo["variables"],
 ): Record<string, string> {
   const details = lines
     .map(
@@ -43,6 +46,64 @@ function callVariables(
     contact_name: request.supplier?.contactName ?? "there",
     reason: request.reason,
     line_details: details,
+    ...tracking,
+  };
+}
+
+interface TrackingInfo {
+  /** Every number we could read is delivered. */
+  delivered: boolean;
+  summary: string | null;
+  variables: Record<string, string>;
+}
+
+/** Reads the request's tracking numbers so the agent can quote them, and knows when not to call at all. */
+async function readTracking(request: ConnectRequest): Promise<TrackingInfo> {
+  const refs = request.tracking ?? [];
+  const numbers: string[] = [];
+  const statuses: string[] = [];
+  const events: string[] = [];
+  const locations: string[] = [];
+  const updated: string[] = [];
+  let allDelivered = refs.length > 0;
+
+  for (const ref of refs) {
+    const carrier = ref.carrier ?? guessCarrier(ref.number);
+    if (!carrier) {
+      allDelivered = false;
+      continue;
+    }
+    try {
+      const result = await trackShipment(carrier, ref.number);
+      numbers.push(ref.number);
+      statuses.push(result.status ?? "unknown");
+      const latest = result.events.at(-1);
+      if (latest) {
+        events.push(latest.description);
+        if (latest.location) locations.push(latest.location);
+        updated.push(latest.timestamp);
+      }
+      if (result.status !== "delivered") allDelivered = false;
+    } catch (err) {
+      // Tracking is context, not a gate: a provider failure must not block the call.
+      allDelivered = false;
+      console.error(
+        JSON.stringify({ request: request.id, tracking: ref.number, error: message(err) }),
+      );
+    }
+  }
+
+  if (numbers.length === 0) return { delivered: false, summary: null, variables: {} };
+  return {
+    delivered: allDelivered,
+    summary: `Delivered (${locations.at(-1) ?? "carrier says delivered"}, ${updated.at(-1) ?? "today"}). No call needed.`,
+    variables: {
+      tracking_number: numbers.join(", "),
+      tracking_status: statuses.join(", "),
+      last_event: events.at(-1) ?? "",
+      last_location: locations.at(-1) ?? "",
+      last_updated: updated.at(-1) ?? "",
+    },
   };
 }
 
@@ -109,6 +170,13 @@ export async function handleCall(
   }
 
   if (!(await claimRequest(request.id))) return;
+
+  const tracking = await readTracking(request);
+  if (tracking.delivered) {
+    await addComment(poKey, textAdf(tracking.summary ?? "Delivered. No call needed."));
+    return;
+  }
+
   const slot = await reserveContactCall(phone, now, settings.perContactDailyCap);
   if (slot !== "ok") {
     await releaseRequest(request.id);
@@ -123,7 +191,7 @@ export async function handleCall(
       requestId: request.id,
       metadata: { poKey, requestId: request.id, source },
       variables: {
-        ...callVariables(request, loaded.po.poNumber, lines),
+        ...callVariables(request, loaded.po.poNumber, lines, tracking.variables),
         call_purpose:
           source === "quote"
             ? "Ask for a quote, availability and lead time for these parts"
