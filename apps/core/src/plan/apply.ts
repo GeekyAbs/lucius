@@ -1,5 +1,6 @@
 import {
   addDays,
+  daysBetween,
   applyChanges,
   decide,
   predictDate,
@@ -109,7 +110,7 @@ export async function applyToLines(
             from: line.promised,
             to: promised,
             at,
-            agreed: room?.offered === true && slipDays === 0,
+            agreed: room?.offered === true && daysBetween(promised, room.until) >= 0,
           }),
         )
         .catch((error: unknown) => logFailure("plan.history_failed", line.key, error));

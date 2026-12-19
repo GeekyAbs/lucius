@@ -234,7 +234,7 @@ describe("a push-out we offered", () => {
   test("does not move the build again when the supplier takes it", async () => {
     const writes = await take("2026-12-29");
     expect(Object.fromEntries(writes.due)).toEqual({ "PRC-2": "2026-12-29" });
-    expect(writes.lines[0]?.status).not.toBe("delayed");
+    expect(writes.lines[0]?.status).toBe("confirmed");
   });
 
   test("one nobody sent spares the build too, but stays the supplier's own delay", async () => {
@@ -242,8 +242,19 @@ describe("a push-out we offered", () => {
       writes.history.flatMap((e) => (e.kind === "promise" ? [e.promised] : []));
     const unsent = await take("2026-12-29", false);
     expect([...unsent.due.keys()]).toEqual(["PRC-2"]);
-    expect(promises(unsent)).toHaveLength(2);
+    expect(promises(unsent)).toEqual(["2026-12-22", "2026-12-29"]);
     expect(promises(await take("2026-12-29"))).toEqual(["2026-12-29"]);
+  });
+
+  test("a better date that is still past the offer keeps the supplier's record", async () => {
+    const fake = fakePlan(jira);
+    fake.writes.pushOuts.set("PRC-2", { until: IsoDate.parse("2026-12-29"), offered: true });
+    const late = { ...target, lines: [LineSnapshot.parse({ ...line, promised: "2026-12-31" })] };
+    await applyReply(fake.deps, late, "1", reply([change("ship_date", "2026-12-30", "ok")]));
+    expect(fake.writes.history).toMatchObject([
+      { promised: "2026-12-31" },
+      { promised: "2026-12-30" },
+    ]);
   });
 
   test("moves it only by the days beyond what we offered", async () => {
