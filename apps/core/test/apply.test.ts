@@ -250,5 +250,7 @@ describe("a push-out we offered", () => {
     const writes = await take("2026-12-31");
     expect(writes.due.get("K2-7")).toBe("2027-01-07");
     expect(writes.lines[0]?.status).toBe("delayed");
+    const note = writes.comments.find(({ key }) => key === "K2-7")!;
+    expect(adfText(note.body)).toContain("now ships 2026-12-31, not 2026-12-22");
   });
 });

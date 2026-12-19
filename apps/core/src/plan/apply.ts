@@ -71,9 +71,17 @@ export async function applyToLines(
     return [];
   });
   const drift = supplierDrift(history);
+  // Read before the first write, so a failed read moves nothing.
+  const redated = lines.filter(({ key }) =>
+    changes.some((c) => c.lineKey === key && c.kind === "ship_date"),
+  );
+  const rooms = new Map(
+    await Promise.all(
+      redated.map(async ({ key }) => [key, await deps.pushOut(poKey, key)] as const),
+    ),
+  );
   for (const line of lines) {
-    const redated = changes.some((c) => c.lineKey === line.key && c.kind === "ship_date");
-    const room = redated ? await deps.pushOut(poKey, line.key) : null;
+    const room = rooms.get(line.key);
     const { line: changed, slipDays } = applyChanges(line, changes, room?.until);
     if (changed === line) continue;
     const next = { ...changed, predicted: predictDate(changed.promised, drift, today) };
@@ -84,10 +92,10 @@ export async function applyToLines(
       const blocks = issue ? blockedIssueKeys(issue) : [];
       const graph = await loadBlockedItems(blocks, (keys) => deps.fetchIssues(keys));
       if (graph.truncated) cut.push(line.key);
-      slip = lineSlip(
-        { key: line.key, from: addDays(next.promised, -slipDays), to: next.promised, blocks },
-        graph.items,
-      );
+      const from = addDays(next.promised, -slipDays);
+      const moves = lineSlip({ key: line.key, from, to: next.promised, blocks }, graph.items);
+      // The work moves by the days past the room; people read the date the supplier had promised.
+      slip = moves && { ...moves, from: line.promised ?? from };
     }
 
     await deps.saveLine(next);

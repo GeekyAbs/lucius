@@ -49,7 +49,7 @@ When a person changes a due date, Lucius walks back over "blocks" links to the P
 - **Needed before the promised date**: Lucius drafts a request to ship by that day, and asks how many could ship by then if not all.
 - **Needed later**: Lucius drafts an offer of up to the same number of extra days, never past the day the part is now needed. A supplier who takes it doesn't move the build again, and it doesn't count as a slip in their history.
 
-The buyer gets an internal note on the PO and a line in the daily digest. Nothing goes to the supplier until they send it, unless that playbook is on `lead`. Moving the build back withdraws a request that wasn't sent.
+On `assist`, the buyer gets an internal note on the PO and a line in the daily digest, and nothing goes to the supplier until they send it. On `lead`, Lucius sends it right away, or leaves it to the buyer if that PO was already chased in the last 24 hours. Moving the build back withdraws a request that wasn't sent.
 
 Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. Lucius walks up to 50 linked items per line and says so when a chain is longer. A confirmed or corrected card goes through the reader's own `changeProblem` check again before it's applied.
 
@@ -59,7 +59,7 @@ The agent reads core's own records on the same site and keeps nothing of its own
 
 - **`lucius.po`** on the PO request (`PoProperty`): supplier id, currency, PO number
 - **`lucius.line`** on each line work item (`LineProperty`): quantities, price, status and predicted date; the promised date is the work item's due date
-- **Forge storage** through `storageKey`: `supplier:<id>`, `history:<id>` and `card:<id>`
+- **Forge storage** through `storageKey`: `supplier:<id>`, `history:<id>`, `card:<id>` and `ask:<poKey>:<lineKey>`
 
 The at-risk search filters on `luciusLineStatus`, the `status` field of `lucius.line` that the `jira:entityProperty` module indexes for JQL. Jira indexes a property only when it's written after the module is deployed, so lines created earlier need their `lucius.line` saved again.
 
@@ -69,7 +69,7 @@ Suppliers come from supplier setup or the demo loader. Review cards come from co
 
 Reads run as you (`api.asUser()`), so the agent only sees issues you can see, and a chase names only lines you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO. Applying a confirmed card runs as the app after Lucius checks you can edit the PO, the same way a supplier reply moves the plan, so it can re-date linked work in projects you can't edit.
 
-Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision or an autonomy change, and both leave an internal note saying who and when. The write actions also refuse to run unless their confirmation input (`confirmPublicComment`, `confirmDecision` or `confirmChange`) is `true`.
+Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision, a build request or an autonomy change, and those three leave an internal note saying who and when. The write actions also refuse to run unless their confirmation input (`confirmPublicComment`, `confirmDecision` or `confirmChange`) is `true`.
 
 ## Connect an MCP client
 

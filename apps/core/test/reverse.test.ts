@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { IsoDate, IssueKey, Supplier } from "@lucius/domain";
+import { IsoDate, IsoDateTime, IssueKey, NEW_CHASE, Supplier } from "@lucius/domain";
 import { planMoved, type ReverseDeps } from "../src/chase/reverse.ts";
 import type { JiraIssue } from "../src/jira/client.ts";
 import { adfText } from "./fake-plan.ts";
@@ -27,7 +27,12 @@ const link = (from: string, to: string) => ({
 });
 
 /** PRC-2 blocks K2-1, which blocks the EVT gate K2-3. */
-function setup(options: { due: Record<string, string>; promised?: string; playbooks?: object }) {
+function setup(options: {
+  due: Record<string, string>;
+  promised?: string;
+  playbooks?: object;
+  status?: string;
+}) {
   const links = [link("PRC-2", "K2-1"), link("K2-1", "K2-3")];
   const issue = (key: string): JiraIssue => ({
     id: key,
@@ -43,7 +48,7 @@ function setup(options: { due: Record<string, string>; promised?: string; playbo
   });
   const promised = options.promised ?? "2026-12-24";
   const { deps: survey, world } = fakeSurvey(
-    { "PRC-1": [line("PRC-1", "PRC-2", { promised, status: "confirmed" })] },
+    { "PRC-1": [line("PRC-1", "PRC-2", { promised, status: options.status ?? "confirmed" })] },
     { supplier: supplier(options.playbooks) },
   );
   const deps: ReverseDeps = { ...survey, fetchIssues: async (keys) => keys.map(issue) };
@@ -119,6 +124,28 @@ describe("planMoved", () => {
     due["K2-1"] = "2027-01-03";
     await move("K2-1", "2027-01-02", "2027-01-03", "2");
     expect(world.asks.get("PRC-2")?.askFor).toBe("2027-01-01");
+  });
+
+  test("a part that already arrived is left alone", async () => {
+    const due = { "K2-1": "2026-12-26", "K2-3": "2026-12-21" };
+    const { world, move } = setup({ due, status: "received" });
+    await move("K2-3", "2026-12-28", "2026-12-21");
+    expect(world.asks.size).toBe(0);
+    expect(world.comments).toEqual([]);
+  });
+
+  test("a supplier already chased today is left to the buyer, even on lead", async () => {
+    const { world, move } = setup({
+      due: { "K2-1": "2026-12-26", "K2-3": "2026-12-21" },
+      playbooks: { expedite: "lead" },
+    });
+    world.states.set("PRC-1", {
+      ...NEW_CHASE,
+      lastChasedAt: IsoDateTime.parse("2026-12-19T09:00:00Z"),
+    });
+    await move("K2-3", "2026-12-28", "2026-12-21");
+    expect(world.asks.get("PRC-2")?.status).toBe("open");
+    expect(world.comments).toMatchObject([{ isPublic: false }]);
   });
 
   test("the same Jira event twice asks once, and off asks never", async () => {

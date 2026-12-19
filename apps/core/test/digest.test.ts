@@ -157,17 +157,21 @@ describe("digest", () => {
         line("PRC-1", "PRC-91", { status: "confirmed", promised: "2026-12-29" }),
         line("PRC-1", "PRC-92", { status: "confirmed", promised: "2026-12-29" }),
         line("PRC-1", "PRC-93", { status: "received" }),
+        line("PRC-1", "PRC-94", { status: "confirmed", promised: "2026-12-29" }),
       ],
     });
     world.asks.set("PRC-91", ask("PRC-1", "PRC-91", "expedite", "2026-12-27"));
     world.asks.set("PRC-92", ask("PRC-1", "PRC-92", "push_out", "2027-01-05"));
     world.asks.set("PRC-93", ask("PRC-1", "PRC-93", "expedite", "2026-12-28"));
+    const sentAsk = ask("PRC-1", "PRC-94", "expedite", "2026-12-28");
+    world.asks.set("PRC-94", { ...sentAsk, status: "sent" });
     await digest(deps);
     const { text } = sent[0]!.email;
     expect(text).toContain("The build moved: send these requests?");
     expect(text).toContain("PRC-91, ship by 2026-12-27 instead, because K2-3 moved to 2026-12-27");
     expect(text).toContain("PRC-92, may ship as late as 2027-01-05, because K2-3 moved");
     expect(text).not.toContain("PRC-93");
+    expect(text).not.toContain("PRC-94");
   });
 
   test("sends nothing when there is nothing to say", async () => {

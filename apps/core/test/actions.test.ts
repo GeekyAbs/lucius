@@ -960,20 +960,23 @@ describe("decideBuildAsk", () => {
       ok: true,
       data: { openAsks: [{ lineKey: "PRC-12", askFor: "2026-12-21" }] },
     });
-    expect(await actions.decideBuildAsk(send)).toMatchObject({
+    const context = { principal: { accountId: "acc-1" } };
+    expect(await actions.decideBuildAsk(send, context)).toMatchObject({
       ok: true,
       data: { status: "sent" },
     });
     expect(fake.comments[0]).toMatchObject({ key: "PRC-1", isPublic: true });
     expect(fake.comments[0]?.body).toContain("Can you ship by 2026-12-21 instead");
     expect(fake.chase.asks.get("PRC-12")?.status).toBe("sent");
+    expect(fake.comments[1]).toMatchObject({ key: "PRC-1", isPublic: false });
+    expect(fake.comments[1]?.body).toContain("Request for PRC-12 sent by account acc-1");
     expect((await actions.decideBuildAsk(send)).ok).toBe(false);
   });
 
   test("dismissing sends nothing", async () => {
     const { fake, actions } = world();
     await actions.decideBuildAsk({ ...send, decision: "dismiss" });
-    expect(fake.comments).toEqual([]);
+    expect(fake.comments).toMatchObject([{ key: "PRC-1", isPublic: false }]);
     expect(fake.chase.asks.get("PRC-12")?.status).toBe("dismissed");
   });
 
@@ -988,6 +991,10 @@ describe("decideBuildAsk", () => {
       pos: { "PRC-1": { po, lines: [line("PRC-12", { status: "received" })] } },
     });
     expect((await arrived.actions.decideBuildAsk(send)).ok).toBe(false);
+    expect(await arrived.actions.explainSlip({ issueKey: "PRC-1" })).toMatchObject({
+      ok: true,
+      data: { openAsks: [] },
+    });
     expect(arrived.fake.comments).toEqual([]);
     const { fake, actions } = world();
     fake.chase.asks.clear();

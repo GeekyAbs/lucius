@@ -21,7 +21,7 @@ export interface ExpediterStore {
   openCards(poKey: string): Promise<ReviewCard[]>;
 }
 
-async function read<T>(
+export async function read<T>(
   schema: { safeParse(value: unknown): { success: boolean; data?: T } },
   key: string,
 ): Promise<T | undefined> {

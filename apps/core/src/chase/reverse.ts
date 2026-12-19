@@ -42,6 +42,7 @@ async function blockersOf(deps: ReverseDeps, key: IssueKey): Promise<JiraIssue[]
     for (const issue of found) seen.set(issue.key, issue);
     pending = [...new Set(found.flatMap(blockingIssueKeys))].filter((next) => !seen.has(next));
   }
+  if (pending.length > 0) logFailure("reverse.chain_too_long", key, new Error("walk cut short"));
   seen.delete(key);
   return [...seen.values()];
 }
@@ -92,7 +93,7 @@ async function askForLine(deps: ReverseDeps, move: PlanMove, issue: JiraIssue): 
   );
   // Without the whole chain the first need is a guess, and a guess must not reach a supplier.
   if (truncated) {
-    console.error(JSON.stringify({ event: "reverse.chain_too_long", key: line.key }));
+    logFailure("reverse.chain_too_long", line.key, new Error("no request drafted"));
     return;
   }
   const after = earliestDue(items.map(({ due }) => due));

@@ -23,7 +23,7 @@ import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.
 import { sendAsk } from "../chase/reverse.ts";
 import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
 import { logFailure } from "../log.ts";
-import { autonomyComment, reviewComment } from "./protocol.ts";
+import { askComment, autonomyComment, reviewComment } from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
 interface PayloadContext {
@@ -237,7 +237,8 @@ async function explainSlip(
 
   const openCards = (await Promise.all(poKeys.map((key) => deps.store.openCards(key)))).flat();
   const asks = (await Promise.all(poKeys.map((key) => deps.chase.getAsks(key)))).flat();
-  const openAsks = asks.filter(({ status }) => status === "open");
+  const waiting = new Set(lines.flatMap((l) => (l.status === "received" ? [] : [l.key])));
+  const openAsks = asks.filter((ask) => ask.status === "open" && waiting.has(ask.lineKey));
   return { slips, openCards, openAsks, truncated: chainCut || lines.length > MAX_LINES };
 }
 
@@ -417,7 +418,11 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
 }
 
 /** Sends or drops the request Lucius drafted for a line when the build moved. */
-async function decideBuildAsk(deps: ExpediterDeps, payload: ActionPayload): Promise<BuildAsk> {
+async function decideBuildAsk(
+  deps: ExpediterDeps,
+  payload: ActionPayload,
+  actor: string | undefined,
+): Promise<BuildAsk> {
   readConfirmation(payload, "confirmDecision");
   const lineKey = readIssueKey(payload, "lineKey", true);
   const { decision } = payload;
@@ -446,18 +451,19 @@ async function decideBuildAsk(deps: ExpediterDeps, payload: ActionPayload): Prom
   );
   if (!ask) throw new ActionInputError(`No open request for ${lineKey}.`);
 
-  if (decision === "dismiss") {
-    const dismissed: BuildAsk = { ...ask, status: "dismissed" };
-    await deps.chase.saveAsk(dismissed);
-    return dismissed;
-  }
+  const status = decision === "send" ? "sent" : "dismissed";
   try {
-    await sendAsk(deps.chase, ask, { po: loaded.po, line });
+    if (status === "sent") await sendAsk(deps.chase, ask, { po: loaded.po, line });
+    else await deps.chase.saveAsk({ ...ask, status });
   } catch (error) {
     if (error instanceof ChaseTooSoonError) throw new ActionInputError(error.message);
     throw error;
   }
-  return { ...ask, status: "sent" };
+  const note = askComment({ lineKey, status, actor, decidedAt: deps.now().toISOString() });
+  await deps
+    .addComment(poKey, note, false)
+    .catch((error: unknown) => logFailure("expediter.ask.comment_failed", lineKey, error));
+  return { ...ask, status };
 }
 
 /** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */
@@ -539,7 +545,7 @@ export function createExpediterActions(deps: ExpediterDeps) {
     chasePo: action((payload) => chasePo(deps, payload)),
     confirmReviewCard: action((payload, actor) => confirmReviewCard(deps, payload, actor)),
     supplierProfile: action((payload) => supplierProfile(deps, payload)),
-    decideBuildAsk: action((payload) => decideBuildAsk(deps, payload)),
+    decideBuildAsk: action((payload, actor) => decideBuildAsk(deps, payload, actor)),
     setChaseAutonomy: action((payload, actor) => setChaseAutonomy(deps, payload, actor)),
   };
 }

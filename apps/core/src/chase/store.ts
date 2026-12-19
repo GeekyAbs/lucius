@@ -7,7 +7,7 @@ import {
   storageKey,
   type IsoDate,
 } from "@lucius/domain";
-import { readAll } from "../agent/storage.ts";
+import { read, readAll } from "../agent/storage.ts";
 
 /** Longer than any function may run, so a claim this old belongs to a run that died. */
 const LEASE_MS = 15 * 60_000;
@@ -78,7 +78,7 @@ export async function pushOut(
   poKey: string,
   lineKey: string,
 ): Promise<{ until: IsoDate; offered: boolean } | null> {
-  const ask = BuildAsk.safeParse(await kvs.get(storageKey.ask(poKey, lineKey))).data;
+  const ask = await read(BuildAsk, storageKey.ask(poKey, lineKey));
   if (ask?.playbook !== "push_out" || ask.status === "dismissed") return null;
   return { until: ask.askFor, offered: ask.status === "sent" };
 }

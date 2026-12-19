@@ -14,6 +14,8 @@ modules:
         - avi:jira:updated:issue
       filter:
         ignoreSelf: true
+        expression: event.changelog.items.some(item => item.fieldId == 'duedate')
+        onError: RECEIVE_AND_LOG
   scheduledTrigger:
     - key: supplier-watch
       function: on-watch
