@@ -4,6 +4,7 @@ import {
   HistoryEvent,
   IsoDate,
   SeedState,
+  SimulatorReplyView,
   Supplier,
   type SupplierId,
   storageKey,
@@ -24,6 +25,7 @@ export interface CreateSeedIssue {
   dueDate?: IsoDate;
   labels?: string[];
   parentKey?: string;
+  fixVersions?: { id: string }[];
   properties?: { key: string; value: unknown }[];
 }
 
@@ -35,9 +37,15 @@ export interface SeedDeps {
   now(): Date;
   getSeedState(): Promise<SeedState | undefined>;
   saveSeedState(state: SeedState): Promise<void>;
+  /** Claims the single-writer lock for a load; false when another load holds it. */
+  claimSeedLock(): Promise<boolean>;
+  releaseSeedLock(): Promise<void>;
+  /** An existing issue with this exact summary, so a retry adopts a create whose save was lost. */
+  findIssue(projectKey: string, summary: string): Promise<string | null>;
   saveSupplier(supplier: Supplier): Promise<void>;
   saveHistory(supplierId: SupplierId, history: HistoryEvent[]): Promise<void>;
   saveTeams(teams: DemoTeam[]): Promise<void>;
+  saveReplies(replies: SimulatorReplyView[]): Promise<void>;
   findProject(key: string): Promise<{ id: string; key: string } | null>;
   createProject(input: {
     key: string;
@@ -54,6 +62,8 @@ export interface SeedDeps {
   createIssue(input: CreateSeedIssue): Promise<{ id: string; key: string }>;
   /** Creates a Jira "Blocks" link: the blocking issue blocks the blocked issue. */
   linkBlocks(blockingKey: string, blockedKey: string): Promise<void>;
+  /** Issues a "Blocks" link already points at, so a retry does not duplicate links. */
+  blockedKeys(blockingKey: string): Promise<string[]>;
   findServiceDesk(key: string): Promise<{ id: string; projectKey: string } | null>;
   requestTypes(serviceDeskId: string): Promise<{ id: string; name: string }[]>;
   createRequest(input: {
@@ -106,9 +116,42 @@ export const forgeSeedDeps: SeedDeps = {
     return undefined;
   },
   saveSeedState: (state) => kvs.set(storageKey.seedState(), state),
+
+  // FAIL_IF_EXISTS makes the claim atomic; the TTL lets a crashed run's lock expire.
+  async claimSeedLock() {
+    const key = storageKey.seedLock();
+    try {
+      await kvs.set(
+        key,
+        { at: new Date().toISOString() },
+        { keyPolicy: "FAIL_IF_EXISTS", ttl: { value: 10, unit: "MINUTES" } },
+      );
+      return true;
+    } catch (error) {
+      if ((await kvs.get(key)) !== undefined) return false;
+      throw error;
+    }
+  },
+  releaseSeedLock: () => kvs.delete(storageKey.seedLock()),
+
+  async findIssue(projectKey, summary) {
+    const escaped = summary.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+    const response = await request<{ issues?: { key: string }[] }>("/rest/api/3/search/jql", {
+      method: "POST",
+      body: {
+        jql: `project = "${projectKey}" AND summary ~ "${escaped}" ORDER BY created ASC`,
+        fields: ["summary"],
+        maxResults: 1,
+      },
+      asApp: true,
+    });
+    return response.issues?.[0]?.key ?? null;
+  },
+
   saveSupplier: (supplier) => kvs.set(storageKey.supplier(supplier.id), supplier),
   saveHistory: (supplierId, history) => kvs.set(storageKey.history(supplierId), history),
   saveTeams: (teams) => kvs.set(storageKey.demoTeams(), teams),
+  saveReplies: (replies) => kvs.set(storageKey.simulatorReplies(), replies),
 
   async findProject(key) {
     try {
@@ -183,6 +226,7 @@ export const forgeSeedDeps: SeedDeps = {
     dueDate,
     labels,
     parentKey,
+    fixVersions,
     properties,
   }) =>
     request<{ id: string; key: string }>("/rest/api/3/issue", {
@@ -196,6 +240,7 @@ export const forgeSeedDeps: SeedDeps = {
           ...(dueDate ? { duedate: dueDate } : {}),
           ...(labels && labels.length > 0 ? { labels } : {}),
           ...(parentKey ? { parent: { key: parentKey } } : {}),
+          ...(fixVersions && fixVersions.length > 0 ? { fixVersions } : {}),
         },
         ...(properties && properties.length > 0 ? { properties } : {}),
       },
@@ -209,6 +254,20 @@ export const forgeSeedDeps: SeedDeps = {
         inwardIssue: { key: blockedKey },
       },
     }),
+  async blockedKeys(blockingKey) {
+    const issue = await request<{
+      fields?: {
+        issuelinks?: { type?: { name?: string }; outwardIssue?: { key: string } }[];
+      };
+    }>(`/rest/api/3/issue/${encodeURIComponent(blockingKey)}?fields=issuelinks`, {
+      asApp: true,
+    });
+    return (issue.fields?.issuelinks ?? []).flatMap((link) =>
+      link.type?.name?.toLowerCase() === "blocks" && link.outwardIssue
+        ? [link.outwardIssue.key]
+        : [],
+    );
+  },
 
   async findServiceDesk(key) {
     try {

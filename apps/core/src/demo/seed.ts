@@ -9,6 +9,7 @@ import {
   PROPERTY,
   SeedState,
   type DemoTeam,
+  type SimulatorReplyView,
   planKindLabel,
   teamLabel,
 } from "@lucius/domain";
@@ -58,6 +59,14 @@ export function lineIssueType(types: readonly IssueType[]): IssueType | undefine
 const demoTeams = (world: World): DemoTeam[] =>
   DEMO_TEAMS.filter((team) => (world.teams as readonly string[]).includes(team.name));
 
+/** Links `from` to each target it blocks, skipping links a retry already made. */
+const linkMissing = async (deps: SeedDeps, from: string, targets: readonly string[]) => {
+  const already = new Set(await deps.blockedKeys(from));
+  for (const to of targets) {
+    if (!already.has(to)) await deps.linkBlocks(from, to);
+  }
+};
+
 const linkPlan = async (
   deps: SeedDeps,
   planKeys: Readonly<Record<string, string>>,
@@ -65,11 +74,22 @@ const linkPlan = async (
 ) => {
   const from = planKeys[item.ref];
   if (!from) return;
-  for (const ref of item.blocks) {
-    const to = planKeys[ref];
-    if (to) await deps.linkBlocks(from, to);
-  }
+  await linkMissing(
+    deps,
+    from,
+    item.blocks.flatMap((ref) => planKeys[ref] ?? []),
+  );
 };
+
+/** The demo replies as the admin page lists them, with each reply's PO key once it exists. */
+const repliesFor = (world: World, poKeys: Readonly<Record<string, string>>): SimulatorReplyView[] =>
+  world.replies.map((reply) => ({
+    beat: reply.beat,
+    poRef: reply.poRef,
+    poKey: IssueKey.safeParse(poKeys[reply.poRef]).data ?? null,
+    from: reply.from,
+    text: reply.text,
+  }));
 
 /**
  * Loads Kestrel Robotics into Jira, JSM and Forge storage, dated from the seeding day.
@@ -93,6 +113,7 @@ export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
   await deps.saveTeams(teams);
 
   if (existing?.complete) {
+    await deps.saveReplies(repliesFor(world, existing.poKeys));
     return {
       suppliers: world.suppliers.length,
       pos: world.pos.length,
@@ -101,6 +122,31 @@ export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
     };
   }
 
+  // One writer at a time: two admin clicks must not create the same demo world twice.
+  // The lock expires, so a crashed load can be retried after the TTL.
+  if (!(await deps.claimSeedLock())) {
+    throw new DemoSeedError(
+      "A demo load is already running. Wait for it to finish, then try again.",
+    );
+  }
+  try {
+    return await seedLocked(deps, world, teams, seededOn, existing, lineCount);
+  } finally {
+    await deps.releaseSeedLock();
+  }
+}
+
+/** The creating half of the loader; the caller holds the seed lock. */
+async function seedLocked(
+  deps: SeedDeps,
+  world: World,
+  teams: DemoTeam[],
+  seededOn: IsoDate,
+  existing: SeedState | undefined,
+  lineCount: number,
+): Promise<SeedResult> {
+  // A retry may have created an issue whose key was never saved; adopt by summary.
+  const reconcile = existing !== undefined;
   let state = existing;
   if (!state) {
     const desk = await deps.findServiceDesk(PROCUREMENT_SERVICE_DESK_KEY);
@@ -149,7 +195,8 @@ export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
     await deps.saveSeedState(next);
   };
 
-  if (!state.versionId) {
+  let versionId = state.versionId;
+  if (!versionId) {
     const version =
       (await deps.findVersion(state.projectId, world.release.name)) ??
       (await deps.createVersion({
@@ -157,7 +204,8 @@ export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
         name: world.release.name,
         releaseDate: world.release.releaseDate,
       }));
-    await save({ ...state, versionId: version.id });
+    versionId = version.id;
+    await save({ ...state, versionId });
   }
 
   const planType = planIssueType(await deps.issueTypes(state.projectKey));
@@ -169,17 +217,23 @@ export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
 
   for (const item of world.plan) {
     if (state.planKeys[item.ref]) continue;
-    const created = await deps.createIssue({
-      projectKey: state.projectKey,
-      issueTypeId: planType.id,
-      summary: item.summary,
-      description: `Kestrel Robotics demo ${item.kind} for the ${item.team} team.`,
-      dueDate: item.due,
-      labels: [PLAN_LABEL, planKindLabel(item.kind), teamLabel(item.team)],
-    });
+    const found = reconcile ? await deps.findIssue(state.projectKey, item.summary) : null;
+    const key =
+      found ??
+      (
+        await deps.createIssue({
+          projectKey: state.projectKey,
+          issueTypeId: planType.id,
+          summary: item.summary,
+          description: `Kestrel Robotics demo ${item.kind} for the ${item.team} team.`,
+          dueDate: item.due,
+          labels: [PLAN_LABEL, planKindLabel(item.kind), teamLabel(item.team)],
+          fixVersions: [{ id: versionId }],
+        })
+      ).key;
     await save({
       ...state,
-      planKeys: { ...state.planKeys, [item.ref]: IssueKey.parse(created.key) },
+      planKeys: { ...state.planKeys, [item.ref]: IssueKey.parse(key) },
     });
   }
   for (const item of world.plan) await linkPlan(deps, state.planKeys, item);
@@ -191,16 +245,24 @@ export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
     );
   }
 
+  // Plan keys are final by now; the snapshot keeps them readable through later saves.
+  const planKeys = state.planKeys;
   for (const po of world.pos) {
     let poKey = state.poKeys[po.ref];
     if (!poKey) {
-      const created = await deps.createRequest({
-        serviceDeskId: state.serviceDeskId,
-        requestTypeId: state.requestTypeId,
-        summary: `${po.property.poNumber} — ${po.summary}`,
-        description: `Demo purchase order ${po.property.poNumber} for ${po.summary}. Kestrel Robotics is a fictional company.`,
-      });
-      poKey = IssueKey.parse(created.issueKey);
+      const summary = `${po.property.poNumber} — ${po.summary}`;
+      const found = reconcile ? await deps.findIssue(PROCUREMENT_SERVICE_DESK_KEY, summary) : null;
+      const key =
+        found ??
+        (
+          await deps.createRequest({
+            serviceDeskId: state.serviceDeskId,
+            requestTypeId: state.requestTypeId,
+            summary,
+            description: `Demo purchase order ${po.property.poNumber} for ${po.summary}. Kestrel Robotics is a fictional company.`,
+          })
+        ).issueKey;
+      poKey = IssueKey.parse(key);
       await save({ ...state, poKeys: { ...state.poKeys, [po.ref]: poKey } });
     }
     // Repeatable: repairs the property after a partial run or a manual edit.
@@ -211,29 +273,39 @@ export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
       if (!lineKey) {
         const { ref: _, promised, blocks: __, ...rest } = line;
         const property = LineProperty.parse({ ...rest, poKey });
-        const created = await deps.createIssue({
-          projectKey: PROCUREMENT_SERVICE_DESK_KEY,
-          issueTypeId: procLineType.id,
-          parentKey: poKey,
-          summary: `${po.property.poNumber} line ${line.lineNo}: ${line.partNumber} — ${line.description}`,
-          description: `${line.description} (${line.partNumber}), ${line.qtyOrdered} ${line.uom}. Promised ${promised ?? "not set"}.`,
-          ...(promised ? { dueDate: promised } : {}),
-          labels: ["lucius-line"],
-          properties: [{ key: PROPERTY.line, value: property }],
-        });
-        lineKey = IssueKey.parse(created.key);
+        const summary = `${po.property.poNumber} line ${line.lineNo}: ${line.partNumber} — ${line.description}`;
+        const found = reconcile
+          ? await deps.findIssue(PROCUREMENT_SERVICE_DESK_KEY, summary)
+          : null;
+        const key =
+          found ??
+          (
+            await deps.createIssue({
+              projectKey: PROCUREMENT_SERVICE_DESK_KEY,
+              issueTypeId: procLineType.id,
+              parentKey: poKey,
+              summary,
+              description: `${line.description} (${line.partNumber}), ${line.qtyOrdered} ${line.uom}. Promised ${promised ?? "not set"}.`,
+              ...(promised ? { dueDate: promised } : {}),
+              labels: ["lucius-line"],
+              properties: [{ key: PROPERTY.line, value: property }],
+            })
+          ).key;
+        lineKey = IssueKey.parse(key);
         await save({
           ...state,
           lineKeys: { ...state.lineKeys, [line.ref]: lineKey },
         });
       }
-      for (const ref of line.blocks) {
-        const planKey = state.planKeys[ref];
-        if (planKey) await deps.linkBlocks(lineKey, planKey);
-      }
+      await linkMissing(
+        deps,
+        lineKey,
+        line.blocks.flatMap((ref) => planKeys[ref] ?? []),
+      );
     }
   }
 
+  await deps.saveReplies(repliesFor(world, state.poKeys));
   await save({ ...state, complete: true });
   return {
     suppliers: world.suppliers.length,

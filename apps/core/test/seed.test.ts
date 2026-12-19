@@ -21,6 +21,8 @@ interface FakeOptions {
   planTypes?: IssueType[];
   procTypes?: IssueType[];
   failRequestAtCall?: number | null;
+  failSaveStateAtCall?: number | null;
+  lockHeld?: boolean;
   existingVersion?: { id: string } | null;
 }
 
@@ -37,17 +39,36 @@ function fakeSeedDeps(options: FakeOptions = {}) {
   const requests: { key: string; summary: string; description: string }[] = [];
   const properties: { issueKey: string; key: string; value: unknown }[] = [];
   const links: { blocking: string; blocked: string }[] = [];
+  const replies: {
+    beat: string;
+    poRef: string;
+    poKey: string | null;
+    from: string;
+    text: string;
+  }[] = [];
   let planCounter = 0;
   let requestCounter = 0;
   let lineCounter = 0;
   let requestCalls = 0;
+  let saveCalls = 0;
   let now = new Date(`${today}T10:00:00Z`);
 
   const deps: SeedDeps = {
     now: () => now,
     getSeedState: async () => (state ? structuredClone(state) : undefined),
     saveSeedState: async (next) => {
+      saveCalls += 1;
+      if (options.failSaveStateAtCall === saveCalls) throw new Error("storage is unavailable");
       state = SeedState.parse(next);
+    },
+    claimSeedLock: async () => options.lockHeld !== true,
+    releaseSeedLock: async () => {},
+    findIssue: async (projectKey, summary) => {
+      for (const issue of issues.values()) {
+        if (issue.projectKey === projectKey && issue.summary === summary) return issue.key;
+      }
+      const request = requests.find((entry) => entry.summary === summary);
+      return request?.key ?? null;
     },
     saveSupplier: async (supplier) => {
       suppliers.set(supplier.id, supplier);
@@ -57,6 +78,9 @@ function fakeSeedDeps(options: FakeOptions = {}) {
     },
     saveTeams: async (next) => {
       teams = next;
+    },
+    saveReplies: async (next) => {
+      replies.splice(0, replies.length, ...next);
     },
     findProject: async (key) => (project?.key === key ? project : null),
     createProject: async (input) => {
@@ -98,6 +122,8 @@ function fakeSeedDeps(options: FakeOptions = {}) {
     linkBlocks: async (blocking, blocked) => {
       links.push({ blocking, blocked });
     },
+    blockedKeys: async (blocking) =>
+      links.filter((link) => link.blocking === blocking).map((link) => link.blocked),
     findServiceDesk: async (key) =>
       options.desk === false ? null : key === "PRC" ? { id: "55", projectKey: "PRC" } : null,
     requestTypes: async () => [
@@ -135,6 +161,7 @@ function fakeSeedDeps(options: FakeOptions = {}) {
     requests,
     properties,
     links,
+    replies,
     get state() {
       return state;
     },
@@ -183,6 +210,8 @@ describe("demo seeder", () => {
     expect(planIssues.find((i) => i.summary === "Thermal chamber run")?.labels).toContain(
       "lucius-kind-test",
     );
+    // Every plan item is in the release the loader created.
+    expect(planIssues.every((i) => i.fixVersions?.[0]?.id === "20001")).toBe(true);
 
     const lineIssues = [...fake.issues.values()].filter((i) => i.parentKey);
     expect(lineIssues).toHaveLength(30);
@@ -229,6 +258,35 @@ describe("demo seeder", () => {
     expect(fake.state?.serviceDeskId).toBe("55");
     expect(fake.state?.requestTypeId).toBe("77");
     expect(fake.state?.versionId).toBe("20001");
+
+    // The simulator library is stored with each reply's PO key.
+    expect(fake.replies).toHaveLength(world.replies.length);
+    expect(fake.replies.every((reply) => reply.poKey !== null)).toBe(true);
+  });
+
+  test("refuses a second load while one is running", async () => {
+    const fake = fakeSeedDeps({ lockHeld: true });
+    await expect(seedDemoWorld(fake.deps)).rejects.toThrow(/already running/);
+    expect(fake.issues.size).toBe(0);
+    expect(fake.requests).toHaveLength(0);
+    expect(fake.state).toBeUndefined();
+  });
+
+  test("a retry adopts an issue created before its key was saved", async () => {
+    // Third save: the first plan issue was created, but its key never reached SeedState.
+    const fake = fakeSeedDeps({ failSaveStateAtCall: 3 });
+    await expect(seedDemoWorld(fake.deps)).rejects.toThrow("storage is unavailable");
+    expect([...fake.issues.values()].filter((i) => i.projectKey === "K2")).toHaveLength(1);
+    expect(fake.state?.planKeys).toEqual({});
+
+    const result = await seedDemoWorld(fake.deps);
+    expect(result).toEqual({ suppliers: 6, pos: 14, lines: 30, seededOn: "2026-12-19" });
+    expect([...fake.issues.values()].filter((i) => i.projectKey === "K2")).toHaveLength(10);
+    expect(fake.state?.complete).toBe(true);
+
+    // A retry never replays a Blocks link it already made.
+    const pairs = fake.links.map((link) => `${link.blocking}->${link.blocked}`);
+    expect(new Set(pairs).size).toBe(pairs.length);
   });
 
   test("a completed seed is a no-op on a later day", async () => {
