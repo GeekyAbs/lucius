@@ -20,7 +20,7 @@ just check      # same, fixing what it can
 just test       # unit tests
 just build      # bundle both Forge apps
 just knip       # unused files, exports, dependencies
-just forge-lint # Forge manifest rules for both apps (CI runs it too)
+just forge-lint # Forge manifest rules for both apps, same CLI version as CI
 ```
 
 ## Forge

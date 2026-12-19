@@ -1,5 +1,8 @@
 set shell := ["bash", "-cu"]
 
+# Forge CLI version CI lints with
+forge_cli := "16.2.0"
+
 # list recipes
 default:
     @just --list
@@ -31,8 +34,8 @@ build:
 
 # Forge manifest and code rules for both apps
 forge-lint:
-    cd apps/core && forge lint --non-interactive
-    cd apps/connect && forge lint --non-interactive
+    cd apps/core && npx --yes @forge/cli@{{forge_cli}} lint --non-interactive
+    cd apps/connect && npx --yes @forge/cli@{{forge_cli}} lint --non-interactive
 
 # unused files, exports and dependencies
 knip:
