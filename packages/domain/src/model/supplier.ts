@@ -36,6 +36,10 @@ export type Contact = z.infer<typeof Contact>;
 export const Autonomy = z.enum(["lead", "assist", "off"]);
 export type Autonomy = z.infer<typeof Autonomy>;
 
+/** What a chase is for. A supplier can give each its own autonomy. */
+export const Playbook = z.enum(["confirm", "check_date", "late", "expedite", "push_out"]);
+export type Playbook = z.infer<typeof Playbook>;
+
 export const Supplier = z.object({
   id: SupplierId,
   name: z.string().min(1),
@@ -45,7 +49,20 @@ export const Supplier = z.object({
   contacts: z.array(Contact).min(1),
   toneNotes: z.string(),
   autonomy: Autonomy,
+  /** Exceptions to `autonomy`, by playbook. */
+  playbooks: z.partialRecord(Playbook, Autonomy).default({}),
   planOn: z.enum(["promised", "predicted"]),
   typicalReplyHours: z.number().positive(),
 });
 export type Supplier = z.infer<typeof Supplier>;
+
+/** Asking for parts sooner, later or split changes the deal, so a buyer approves it unless told otherwise. */
+const ASK_FIRST = new Set<Playbook>(["expedite", "push_out"]);
+
+/** Who runs this playbook with this supplier: `lead` Lucius, `assist` a buyer, `off` nobody. */
+export function autonomyFor(supplier: Supplier | null, playbook: Playbook): Autonomy {
+  const base = supplier?.autonomy ?? "assist";
+  return (
+    supplier?.playbooks[playbook] ?? (base === "lead" && ASK_FIRST.has(playbook) ? "assist" : base)
+  );
+}

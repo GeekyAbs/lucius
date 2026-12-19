@@ -350,7 +350,7 @@ async function confirmReviewCard(
     ({ moved } = await applyToLines(deps.plan, { poKey: card.poKey, ...loaded }, [change]));
     const chase = await deps.chase.getState(card.poKey);
     // Only the check-backs: the buyer decided, the supplier did not write.
-    const { checkBack } = afterReply(chase, [change]);
+    const { checkBack } = afterReply(chase, [change], deps.now());
     await deps.chase.saveState(card.poKey, { ...chase, checkBack });
   }
 

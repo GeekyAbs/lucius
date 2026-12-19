@@ -8,6 +8,7 @@ import {
   Supplier,
   afterChase,
   afterReply,
+  autonomyFor,
   chaseDecision,
   dueLines,
   tooSoon,
@@ -34,7 +35,7 @@ const line = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   });
 
-const supplier = (autonomy: string) =>
+const supplier = (autonomy: string, playbooks = {}) =>
   Supplier.parse({
     id: "sup_jadecrest",
     name: "Jadecrest",
@@ -44,6 +45,7 @@ const supplier = (autonomy: string) =>
     contacts: [{ name: "Mei", email: "mei@example.com", phone: null, role: "Sales" }],
     toneNotes: "",
     autonomy,
+    playbooks,
     planOn: "promised",
     typicalReplyHours: 30,
   });
@@ -51,8 +53,8 @@ const supplier = (autonomy: string) =>
 const state = (overrides: Record<string, unknown> = {}) =>
   ChaseState.parse({ ...NEW_CHASE, ...overrides });
 
-const reasons = (lines: LineSnapshot[], checkBack = {}) =>
-  dueLines(lines, state({ checkBack }).checkBack, today).map((due) => due.reason);
+const reasons = (lines: LineSnapshot[], checkBack = {}, lastHeardAt: string | null = null) =>
+  dueLines(lines, state({ checkBack, lastHeardAt }), now).map((due) => due.reason);
 
 describe("dueLines", () => {
   test("past dates and unconfirmed lines are due, confirmed future ones are not", () => {
@@ -62,8 +64,16 @@ describe("dueLines", () => {
     expect(reasons([line({ status: "confirmed" })])).toEqual([]);
   });
 
+  test("a confirmed date five days out is checked, unless the supplier wrote in the last three", () => {
+    const soon = line({ status: "confirmed", promised: "2026-12-24" });
+    expect(reasons([soon])).toEqual(["due_soon"]);
+    expect(reasons([line({ status: "confirmed", promised: "2026-12-25" })])).toEqual([]);
+    expect(reasons([soon], {}, "2026-12-17T10:00:00Z")).toEqual([]);
+    expect(reasons([soon], {}, "2026-12-16T09:00:00Z")).toEqual(["due_soon"]);
+  });
+
   test("a line due today is not late yet", () => {
-    expect(reasons([line({ status: "confirmed", promised: "2026-12-19" })])).toEqual([]);
+    expect(reasons([line({ status: "confirmed", promised: "2026-12-19" })])).toEqual(["due_soon"]);
   });
 
   test("received lines are never due", () => {
@@ -91,9 +101,26 @@ describe("chaseDecision", () => {
 
   test("autonomy decides who is chased without a person", () => {
     expect(decide()).toBe("send");
-    expect(decide({ supplier: supplier("assist") })).toBe("list");
-    expect(decide({ supplier: null })).toBe("list");
+    expect(decide({ supplier: supplier("assist") })).toBe("none");
+    expect(decide({ supplier: null })).toBe("none");
     expect(decide({ supplier: supplier("off") })).toBe("none");
+  });
+
+  test("a playbook can be stricter or freer than the supplier", () => {
+    const late = line({ key: "PRC-3", status: "confirmed", promised: "2026-12-10" });
+    const result = chaseDecision({
+      lines: [line(), late],
+      state: state(),
+      supplier: supplier("lead", { late: "assist" }),
+      orderedOn,
+      heldLines: new Set(),
+      now,
+    });
+    expect(result.action).toBe("send");
+    expect(result.due.map((due) => due.line.key)).toEqual(["PRC-2"]);
+    expect(result.forBuyer.map((due) => due.line.key)).toEqual(["PRC-3"]);
+    expect(decide({ supplier: supplier("assist", { confirm: "lead" }) })).toBe("send");
+    expect(decide({ supplier: supplier("lead", { confirm: "off" }) })).toBe("none");
   });
 
   test("a line waiting on a buyer is not chased", () => {
@@ -108,7 +135,7 @@ describe("chaseDecision", () => {
   test("waits 48 hours when the supplier has no record", () => {
     const at = (lastChasedAt: string) => decide({ supplier: null, state: state({ lastChasedAt }) });
     expect(at("2026-12-17T11:00:00Z")).toBe("wait");
-    expect(at("2026-12-17T09:00:00Z")).toBe("list");
+    expect(at("2026-12-17T09:00:00Z")).toBe("none");
   });
 
   test("a fresh order gets its reply time before the first chase", () => {
@@ -142,6 +169,7 @@ test("a chase counts as unanswered and uses up the check-backs it covers", () =>
   expect(afterChase(before, ["PRC-2"], now)).toEqual({
     lastChasedAt: "2026-12-19T10:00:00.000Z",
     unanswered: 2,
+    lastHeardAt: null,
     checkBack: { "PRC-3": "2026-12-25" },
   });
 });
@@ -154,13 +182,28 @@ test("a reply resets the count, keeps new check-backs and drops ones a new date 
     unanswered: 3,
     checkBack: { "PRC-2": "2026-12-20", "PRC-4": "2026-12-22" },
   });
-  const after = afterReply(before, [
-    change("PRC-2", "ship_date", "2026-12-30"),
-    change("PRC-3", "check_back", "2026-12-24"),
-  ]);
+  const after = afterReply(
+    before,
+    [change("PRC-2", "ship_date", "2026-12-30"), change("PRC-3", "check_back", "2026-12-24")],
+    now,
+  );
   expect(after).toEqual({
     lastChasedAt: "2026-12-18T10:00:00Z",
     unanswered: 0,
+    lastHeardAt: "2026-12-19T10:00:00.000Z",
     checkBack: { "PRC-3": "2026-12-24", "PRC-4": "2026-12-22" },
   });
+});
+
+test("asking for less or sooner needs a buyer unless that playbook is set to lead", () => {
+  expect(autonomyFor(supplier("lead"), "late")).toBe("lead");
+  expect(autonomyFor(supplier("lead"), "expedite")).toBe("assist");
+  expect(autonomyFor(supplier("lead"), "push_out")).toBe("assist");
+  expect(autonomyFor(supplier("lead", { push_out: "lead" }), "push_out")).toBe("lead");
+  expect(autonomyFor(supplier("off"), "expedite")).toBe("off");
+  expect(autonomyFor(null, "late")).toBe("assist");
+});
+
+test("chase state saved before lastHeardAt existed still loads", () => {
+  expect(ChaseState.parse({ lastChasedAt: null, unanswered: 0, checkBack: {} })).toEqual(NEW_CHASE);
 });
