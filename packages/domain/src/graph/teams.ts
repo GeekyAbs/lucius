@@ -2,32 +2,40 @@ import { z } from "zod";
 import { GraphSpace, type WorkTeam } from "../model/team.ts";
 
 /** Curated Teamwork Graph query: Atlassian teams linked to a Jira project space. */
-export const TEAMS_BY_SPACE_QUERY = `query LuciusTeamsBySpace($spaceAri: ID!) {
-  atlassianTeamsBySpace(spaceAri: $spaceAri, first: 25) {
+export const TEAMS_BY_SPACE_QUERY = `query LuciusTeamsBySpace($spaceAri: ID!, $after: String) {
+  atlassianTeamsBySpace(spaceAri: $spaceAri, first: 25, after: $after) {
     edges {
       node {
         id
         displayName
       }
     }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
   }
 }`;
 
 /** Curated Teamwork Graph query: Jira and Confluence spaces linked from a team. */
-export const SPACES_BY_TEAM_QUERY = `query LuciusSpacesByTeam($teamAri: ID!) {
-  spacesByAtlassianTeam(teamAri: $teamAri, first: 25) {
+export const SPACES_BY_TEAM_QUERY = `query LuciusSpacesByTeam($teamAri: ID!, $after: String) {
+  spacesByAtlassianTeam(teamAri: $teamAri, first: 25, after: $after) {
     edges {
       node {
         __typename
         ... on JiraSpace {
           id
-          displayName
+          name
         }
         ... on ConfluenceSpace {
           id
-          displayName
+          name
         }
       }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
     }
   }
 }`;
@@ -56,6 +64,19 @@ function connectionNodes(payload: unknown, field: string): Record<string, unknow
 const text = (value: unknown): string | null =>
   typeof value === "string" && value.length > 0 ? value : null;
 
+/** Cursor of a GraphQL connection, so the caller can follow pages until the graph runs out. */
+export function connectionPageInfo(
+  payload: unknown,
+  field: string,
+): { hasNextPage: boolean; endCursor: string | null } {
+  const data = (payload as { data?: Record<string, unknown> } | null)?.data;
+  const connection = data?.[field] as { pageInfo?: Record<string, unknown> } | undefined;
+  return {
+    hasNextPage: connection?.pageInfo?.["hasNextPage"] === true,
+    endCursor: text(connection?.pageInfo?.["endCursor"]),
+  };
+}
+
 export function parseTeamsBySpace(payload: unknown): GraphTeam[] {
   return connectionNodes(payload, "atlassianTeamsBySpace").flatMap((node) => {
     const ari = text(node["id"]);
@@ -71,7 +92,8 @@ export function parseSpacesByTeam(payload: unknown): GraphSpace[] {
     const typename = text(node["__typename"]);
     const kind =
       typename === "JiraSpace" ? "jira" : typename === "ConfluenceSpace" ? "confluence" : "unknown";
-    return [{ ari, name: text(node["displayName"]), kind }];
+    // JiraSpace and ConfluenceSpace expose their name as `name`, unlike AtlassianTeam's displayName.
+    return [{ ari, name: text(node["name"]), kind }];
   });
 }
 

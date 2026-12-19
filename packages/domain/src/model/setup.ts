@@ -72,8 +72,8 @@ export function buildSetupChecklist(input: SetupCheckInput): SetupChecklist {
         title: "Weekly supplier scorecard in Confluence",
         status: input.scorecardPage ? "done" : "todo",
         detail: input.scorecardPage
-          ? "The scorecard page exists and updates weekly on the scheduled trigger."
-          : "Refresh the scorecard to create the Confluence page for this week.",
+          ? "The scorecard page exists and can be refreshed from the admin page."
+          : "Refresh the scorecard from the admin page to create the Confluence page for this week.",
       },
     ],
   };

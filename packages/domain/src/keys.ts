@@ -36,6 +36,10 @@ export const storageKey = {
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
   demoTeams: () => "demo:teams",
   seedState: () => "seed:state",
+  /** Claimed with a short expiry while a demo load runs, so two clicks cannot seed twice. */
+  seedLock: () => "seed:lock",
+  /** The demo world's simulator replies, with each reply's PO key once seeded. */
+  simulatorReplies: () => "simulator:replies",
   scorecard: () => "scorecard:latest",
   scorecardPage: () => "scorecard:page",
   graphConnection: () => "graph:connection",

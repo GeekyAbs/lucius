@@ -63,8 +63,11 @@ export const resolvers = {
   getSetupChecklist: { input: z.object({}), output: SetupChecklist },
   /** Simulator reply library, with the request key of each reply's PO when the demo is seeded. */
   listSimulatorReplies: { input: z.object({}), output: z.array(SimulatorReplyView) },
-  /** Builds the weekly scorecard and creates or updates its Confluence page. */
-  refreshScorecard: { input: z.object({}), output: ScorecardResult },
+  /** Builds the weekly scorecard and creates or updates its Confluence page in `spaceKey`. */
+  refreshScorecard: {
+    input: z.object({ spaceKey: z.string().min(1) }),
+    output: ScorecardResult,
+  },
   /** Teams behind the build work blocked by one PO's lines, enriched with their Teamwork Graph spaces. */
   getTeamsForPo: { input: z.object({ poKey: IssueKey }), output: z.array(WorkTeam) },
 } as const;

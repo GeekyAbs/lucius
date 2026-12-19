@@ -3,6 +3,7 @@ import {
   IsoDate,
   TEAMS_BY_SPACE_QUERY,
   buildSetupChecklist,
+  connectionPageInfo,
   parseSpacesByTeam,
   parseTeamsBySpace,
   teamFromLabels,
@@ -43,14 +44,14 @@ test("curated query parsers keep teams and spaces, tolerating broken nodes", () 
               node: {
                 __typename: "JiraSpace",
                 id: "ari:cloud:jira:cloud:project/1",
-                displayName: "K2",
+                name: "K2",
               },
             },
             {
               node: {
                 __typename: "ConfluenceSpace",
                 id: "ari:cloud:confluence:cloud:space/2",
-                displayName: "Kestrel",
+                name: "Kestrel",
               },
             },
           ],
@@ -61,6 +62,26 @@ test("curated query parsers keep teams and spaces, tolerating broken nodes", () 
     { ari: "ari:cloud:jira:cloud:project/1", name: "K2", kind: "jira" },
     { ari: "ari:cloud:confluence:cloud:space/2", name: "Kestrel", kind: "confluence" },
   ]);
+});
+
+test("connection page info lets a caller follow every page", () => {
+  expect(
+    connectionPageInfo(
+      {
+        data: {
+          atlassianTeamsBySpace: {
+            edges: [],
+            pageInfo: { hasNextPage: true, endCursor: "cursor-2" },
+          },
+        },
+      },
+      "atlassianTeamsBySpace",
+    ),
+  ).toEqual({ hasNextPage: true, endCursor: "cursor-2" });
+  expect(connectionPageInfo({ data: {} }, "atlassianTeamsBySpace")).toEqual({
+    hasNextPage: false,
+    endCursor: null,
+  });
 });
 
 test("work teams pair plan team names with graph teams and their spaces", () => {

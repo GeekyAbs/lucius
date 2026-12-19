@@ -92,6 +92,7 @@ export {
   GraphTeam,
   SPACES_BY_TEAM_QUERY,
   TEAMS_BY_SPACE_QUERY,
+  connectionPageInfo,
   jiraSpaceAri,
   jiraWorkItemAri,
   parseSpacesByTeam,
