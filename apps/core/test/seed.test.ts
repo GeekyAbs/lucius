@@ -23,6 +23,7 @@ interface FakeOptions {
   failRequestAtCall?: number | null;
   failSaveStateAtCall?: number | null;
   lockHeld?: boolean;
+  releaseFails?: boolean;
   existingVersion?: { id: string } | null;
 }
 
@@ -62,13 +63,15 @@ function fakeSeedDeps(options: FakeOptions = {}) {
       state = SeedState.parse(next);
     },
     claimSeedLock: async () => options.lockHeld !== true,
-    releaseSeedLock: async () => {},
+    releaseSeedLock: async () => {
+      if (options.releaseFails) throw new Error("delete failed");
+    },
     findIssue: async (projectKey, summary) => {
       for (const issue of issues.values()) {
         if (issue.projectKey === projectKey && issue.summary === summary) return issue.key;
       }
-      const request = requests.find((entry) => entry.summary === summary);
-      return request?.key ?? null;
+      if (projectKey !== "PRC") return null;
+      return requests.find((entry) => entry.summary === summary)?.key ?? null;
     },
     saveSupplier: async (supplier) => {
       suppliers.set(supplier.id, supplier);
@@ -259,9 +262,12 @@ describe("demo seeder", () => {
     expect(fake.state?.requestTypeId).toBe("77");
     expect(fake.state?.versionId).toBe("20001");
 
-    // The simulator library is stored with each reply's PO key.
+    // The simulator library is stored with each reply's own PO key.
     expect(fake.replies).toHaveLength(world.replies.length);
-    expect(fake.replies.every((reply) => reply.poKey !== null)).toBe(true);
+    for (const reply of fake.replies) {
+      expect(reply.poKey).toBe(fake.state?.poKeys[reply.poRef]);
+      expect(reply.poKey).not.toBeNull();
+    }
   });
 
   test("refuses a second load while one is running", async () => {
@@ -320,6 +326,13 @@ describe("demo seeder", () => {
     expect(fake.state?.planKeys).toEqual(planKeys);
     expect([...fake.issues.values()].filter((i) => i.projectKey === "K2")).toHaveLength(10);
     expect([...fake.issues.values()].filter((i) => i.parentKey)).toHaveLength(30);
+    expect(fake.state?.complete).toBe(true);
+  });
+
+  test("a failed lock cleanup does not fail a finished seed", async () => {
+    const fake = fakeSeedDeps({ releaseFails: true });
+    const result = await seedDemoWorld(fake.deps);
+    expect(result).toEqual({ suppliers: 6, pos: 14, lines: 30, seededOn: "2026-12-19" });
     expect(fake.state?.complete).toBe(true);
   });
 

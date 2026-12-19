@@ -135,17 +135,21 @@ export const forgeSeedDeps: SeedDeps = {
   releaseSeedLock: () => kvs.delete(storageKey.seedLock()),
 
   async findIssue(projectKey, summary) {
+    // JQL text search is fuzzy, so only an exact summary match is adopted.
     const escaped = summary.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
-    const response = await request<{ issues?: { key: string }[] }>("/rest/api/3/search/jql", {
-      method: "POST",
-      body: {
-        jql: `project = "${projectKey}" AND summary ~ "${escaped}" ORDER BY created ASC`,
-        fields: ["summary"],
-        maxResults: 1,
+    const response = await request<{ issues?: { key: string; fields?: { summary?: string } }[] }>(
+      "/rest/api/3/search/jql",
+      {
+        method: "POST",
+        body: {
+          jql: `project = "${projectKey}" AND summary ~ "${escaped}" ORDER BY created ASC`,
+          fields: ["summary"],
+          maxResults: 5,
+        },
+        asApp: true,
       },
-      asApp: true,
-    });
-    return response.issues?.[0]?.key ?? null;
+    );
+    return response.issues?.find((issue) => issue.fields?.summary === summary)?.key ?? null;
   },
 
   saveSupplier: (supplier) => kvs.set(storageKey.supplier(supplier.id), supplier),

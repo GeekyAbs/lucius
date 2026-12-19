@@ -61,6 +61,7 @@ const demoTeams = (world: World): DemoTeam[] =>
 
 /** Links `from` to each target it blocks, skipping links a retry already made. */
 const linkMissing = async (deps: SeedDeps, from: string, targets: readonly string[]) => {
+  if (targets.length === 0) return;
   const already = new Set(await deps.blockedKeys(from));
   for (const to of targets) {
     if (!already.has(to)) await deps.linkBlocks(from, to);
@@ -132,7 +133,15 @@ export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
   try {
     return await seedLocked(deps, world, teams, seededOn, existing, lineCount);
   } finally {
-    await deps.releaseSeedLock();
+    // A failed cleanup must not turn a successful seed into an error; the lock expires anyway.
+    await deps.releaseSeedLock().catch((error: unknown) => {
+      console.error(
+        JSON.stringify({
+          event: "demo.lock.release_failed",
+          message: error instanceof Error ? error.message : "unknown error",
+        }),
+      );
+    });
   }
 }
 
