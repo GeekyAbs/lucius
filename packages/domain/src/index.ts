@@ -37,6 +37,8 @@ export {
 } from "./model/chase.ts";
 export type { ChaseDecision, DueLine } from "./model/chase.ts";
 export { CONFIDENT, applyChanges, decide } from "./model/decide.ts";
+export { predictDate, recordPromise, recordReceipt, supplierDrift } from "./model/predict.ts";
+export type { Drift, OrderLine } from "./model/predict.ts";
 export { AffectedItem, HistoryEvent, ReviewCard, SlipResult, lineSlip } from "./model/plan.ts";
 export type { BlockedItem } from "./model/plan.ts";
 export {
