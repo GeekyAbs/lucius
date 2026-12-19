@@ -118,20 +118,24 @@ function readDecision(payload: ActionPayload): ReviewDecision {
   throw new ActionInputError(`"decision" must be confirmed, corrected or dismissed.`);
 }
 
-/** One late PO line as a slip over the work it blocks; null when on time or received. */
-async function slipForLine(deps: ExpediterDeps, line: LineSnapshot): Promise<SlipResult | null> {
+/** One late PO line as a slip over the work it blocks; null when on time or received. `truncated` when the chain hit the cap. */
+async function slipForLine(
+  deps: ExpediterDeps,
+  line: LineSnapshot,
+): Promise<{ slip: SlipResult; truncated: boolean } | null> {
   if (line.status === "received") return null;
   if (!line.promised || !line.predicted || daysBetween(line.promised, line.predicted) <= 0) {
     return null;
   }
 
   const blocks = await deps.blockedBuildKeys(line.key);
-  const items = await loadBlockedItems(
+  const { items, truncated } = await loadBlockedItems(
     blocks,
     async (keys) => (await deps.searchIssues(issuesByKeysJql(keys), keys.length)).issues,
     MAX_LISTED,
   );
-  return lineSlip({ key: line.key, from: line.promised, to: line.predicted, blocks }, items);
+  const slip = lineSlip({ key: line.key, from: line.promised, to: line.predicted, blocks }, items);
+  return slip && { slip, truncated };
 }
 
 async function listAtRiskBuilds(
@@ -145,12 +149,14 @@ async function listAtRiskBuilds(
   const lineKeys = new Set(search.issues.map((line) => line.key));
 
   const slips: SlipResult[] = [];
+  let chainCut = false;
   for (const poKey of poKeys.slice(0, MAX_POS)) {
     const loaded = await deps.loadPo(poKey);
     for (const line of loaded?.lines ?? []) {
       if (!lineKeys.has(line.key)) continue;
-      const slip = await slipForLine(deps, line);
-      if (slip) slips.push(slip);
+      const found = await slipForLine(deps, line);
+      if (found) slips.push(found.slip);
+      chainCut ||= found?.truncated ?? false;
     }
   }
 
@@ -161,7 +167,7 @@ async function listAtRiskBuilds(
 
   return {
     slips: slips.slice(0, MAX_LISTED),
-    truncated: search.truncated || poKeys.length > MAX_POS || slips.length > MAX_LISTED,
+    truncated: search.truncated || chainCut || poKeys.length > MAX_POS || slips.length > MAX_LISTED,
   };
 }
 
@@ -197,12 +203,14 @@ async function explainSlip(
   const lines = await linesFor(deps, issueKey);
 
   const slips: SlipResult[] = [];
+  let chainCut = false;
   for (const line of lines.slice(0, MAX_LINES)) {
-    const slip = await slipForLine(deps, line);
-    if (slip) slips.push(slip);
+    const found = await slipForLine(deps, line);
+    if (found) slips.push(found.slip);
+    chainCut ||= found?.truncated ?? false;
   }
 
-  return { slips, truncated: lines.length > MAX_LINES };
+  return { slips, truncated: chainCut || lines.length > MAX_LINES };
 }
 
 async function chasePo(

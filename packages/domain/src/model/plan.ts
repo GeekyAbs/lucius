@@ -63,8 +63,9 @@ export function lineSlip(
     seen.add(item.key);
     const { due, blocks, ...rest } = item;
     if (due) affected.push({ ...rest, via: next.via, oldDue: due, newDue: addDays(due, days) });
-    const via = IssueKey.parse(item.key);
-    queue.push(...blocks.map((key) => ({ key, via })));
+    // A release is keyed by version id and blocks nothing further.
+    const via = IssueKey.safeParse(item.key).data;
+    if (via) queue.push(...blocks.map((key) => ({ key, via })));
   }
   return { lineKey: line.key, from, to, affected };
 }

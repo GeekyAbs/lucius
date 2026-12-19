@@ -19,13 +19,20 @@ export async function loadBlockedItems(
   roots: readonly string[],
   fetch: (keys: string[]) => Promise<JiraIssue[]>,
   max = 50,
-): Promise<BlockedItem[]> {
+): Promise<{ items: BlockedItem[]; truncated: boolean }> {
   const items = new Map<string, BlockedItem>();
-  let frontier = [...new Set(roots)];
-  while (frontier.length > 0 && items.size < max) {
-    const found = await fetch(frontier.slice(0, max - items.size));
-    for (const issue of found) items.set(issue.key, toBlockedItem(issue));
-    frontier = [...new Set(found.flatMap(blockedIssueKeys))].filter((key) => !items.has(key));
+  const asked = new Set<string>();
+  let pending = [...new Set(roots)];
+  while (pending.length > 0 && asked.size < max) {
+    const batch = pending.slice(0, max - asked.size);
+    pending = pending.slice(batch.length);
+    for (const key of batch) asked.add(key);
+    for (const issue of await fetch(batch)) {
+      items.set(issue.key, toBlockedItem(issue));
+      for (const key of blockedIssueKeys(issue)) {
+        if (!asked.has(key) && !pending.includes(key)) pending.push(key);
+      }
+    }
   }
-  return [...items.values()];
+  return { items: [...items.values()], truncated: pending.length > 0 };
 }

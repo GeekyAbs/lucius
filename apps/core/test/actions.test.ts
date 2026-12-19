@@ -312,6 +312,25 @@ describe("explainSlip", () => {
       issues: [poIssue, lineIssue, issue("K2-7", { issuelinks: [blockedBy("PRC-12")] })],
     });
 
+  test("follows a build that blocks another build", async () => {
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [
+        poIssue,
+        issue("PRC-12", { parent: { key: "PRC-1" }, issuelinks: [blocks("K2-7")] }),
+        issue("K2-7", { duedate: "2026-12-15", issuelinks: [blocks("K2-9")] }),
+        issue("K2-9", { duedate: "2026-12-20" }),
+      ],
+    });
+    const result = await createExpediterActions(fake.deps).explainSlip({ issueKey: "PRC-12" });
+    expect(
+      result.ok && result.data.slips[0]?.affected.map((a) => [a.key, a.via, a.newDue]),
+    ).toEqual([
+      ["K2-7", "PRC-12", "2026-12-25"],
+      ["K2-9", "K2-7", "2026-12-30"],
+    ]);
+  });
+
   test("explains a PO from all of its lines", async () => {
     const actions = createExpediterActions(world().deps);
     const result = await actions.explainSlip({ issueKey: "PRC-1" });

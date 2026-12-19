@@ -6,7 +6,7 @@ const key = IssueKey.parse("PRC-2");
 const item = (k: string, due: string | null, blocks: string[] = []): BlockedItem => ({
   key: k,
   kind: "task",
-  summary: k,
+  summary: `Build step ${k}`,
   ownerAccountId: "acc-1",
   due: due === null ? null : d(due),
   blocks,
@@ -22,7 +22,7 @@ test("a late line shifts each blocked item by the days it slipped", () => {
       {
         key: "K2-7",
         kind: "task",
-        summary: "K2-7",
+        summary: "Build step K2-7",
         ownerAccountId: "acc-1",
         via: "PRC-2",
         oldDue: "2027-01-10",
@@ -61,9 +61,17 @@ test("on time, early or undated lines are no slip", () => {
 
 test("undated items are left out but still pass the slip on", () => {
   const slip = lineSlip(late, [item("K2-7", null, ["K2-8"]), item("K2-8", "2027-01-12")]);
-  expect(slip?.affected.map((a) => [a.key, a.via])).toEqual([["K2-8", "K2-7"]]);
+  expect(slip?.affected.map((a) => [a.key, a.via, a.oldDue, a.newDue])).toEqual([
+    ["K2-8", "K2-7", "2027-01-12", "2027-01-19"],
+  ]);
 });
 
 test("items not loaded are skipped", () => {
   expect(lineSlip(late, [])?.affected).toEqual([]);
+});
+
+test("a release keyed by version id is moved but not walked past", () => {
+  const release = { ...item("10020", "2027-02-01", ["K2-9"]), kind: "release" as const };
+  const slip = lineSlip({ ...late, blocks: ["10020"] }, [release, item("K2-9", "2027-02-10")]);
+  expect(slip?.affected.map((a) => [a.key, a.newDue])).toEqual([["10020", "2027-02-08"]]);
 });

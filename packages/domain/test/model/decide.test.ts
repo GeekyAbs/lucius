@@ -54,6 +54,8 @@ test("a short quantity or a backorder makes the line partial", () => {
   });
   const held = change("backorder", { qty: 20, until: "2027-01-05" });
   expect(applyChanges(line(), [held]).line).toMatchObject({ qtyConfirmed: 40, status: "partial" });
+  const most = change("backorder", { qty: 50, until: null });
+  expect(applyChanges(line(), [most, most]).line.qtyConfirmed).toBe(0);
 });
 
 test("a confirmation confirms the full order unless a quantity says otherwise", () => {
@@ -61,6 +63,9 @@ test("a confirmation confirms the full order unless a quantity says otherwise", 
     qtyConfirmed: 60,
     status: "confirmed",
   });
+  expect(
+    applyChanges(line({ qtyConfirmed: 40 }), [change("confirmation", null)]).line.qtyConfirmed,
+  ).toBe(60);
   const both = [change("confirmation", null), change("quantity", 50)];
   expect(applyChanges(line(), both).line.qtyConfirmed).toBe(50);
 });

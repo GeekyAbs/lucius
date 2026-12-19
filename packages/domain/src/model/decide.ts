@@ -34,6 +34,7 @@ export function decide(changes: readonly Change[]): {
  * A line after the changes meant for it. Ship dates move the promise (the due date);
  * quantities, backorders and confirmations set what the supplier commits to. Notes like
  * tracking numbers and check-back dates leave the line as it is. Received lines never change.
+ * Status reflects the latest reply: a line confirmed on its new date is confirmed, not delayed.
  */
 export function applyChanges(
   line: LineSnapshot,
@@ -58,7 +59,7 @@ export function applyChanges(
         held = (held ?? 0) + change.value.qty;
         break;
       case "confirmation":
-        qtyConfirmed ??= line.qtyOrdered;
+        qtyConfirmed = line.qtyOrdered;
         break;
       default:
         continue;
@@ -68,7 +69,7 @@ export function applyChanges(
   if (!touched) return { line, slipDays: 0 };
 
   if (quantity !== null) qtyConfirmed = quantity;
-  else if (held !== null) qtyConfirmed = line.qtyOrdered - held;
+  else if (held !== null) qtyConfirmed = Math.max(0, line.qtyOrdered - held);
 
   const slipDays =
     line.promised && promised ? Math.max(0, daysBetween(line.promised, promised)) : 0;
