@@ -29,6 +29,11 @@ test:
 build:
     vp run -r build
 
+# Forge manifest and code rules for both apps
+forge-lint:
+    cd apps/core && forge lint --non-interactive
+    cd apps/connect && forge lint --non-interactive
+
 # unused files, exports and dependencies
 knip:
     vp exec knip
