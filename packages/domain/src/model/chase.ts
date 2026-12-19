@@ -16,8 +16,6 @@ export const ChaseState = z.object({
   unanswered: z.int().nonnegative(),
   /** Lines the supplier asked to be left alone until a date. */
   checkBack: z.record(IssueKey, IsoDate),
-  /** The buyer has been told the supplier went quiet. */
-  gaveUp: z.boolean(),
 });
 export type ChaseState = z.infer<typeof ChaseState>;
 
@@ -25,7 +23,6 @@ export const NEW_CHASE: ChaseState = {
   lastChasedAt: null,
   unanswered: 0,
   checkBack: {},
-  gaveUp: false,
 };
 
 /** What a confirm link stands for. Storage expiry is lazy, so the link carries its own. */
@@ -121,5 +118,5 @@ export function afterReply(state: ChaseState, changes: readonly Change[]): Chase
   for (const change of changes) {
     if (change.kind === "check_back") checkBack[change.lineKey] = change.value;
   }
-  return { ...state, unanswered: 0, gaveUp: false, checkBack };
+  return { ...state, unanswered: 0, checkBack };
 }

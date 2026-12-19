@@ -62,7 +62,6 @@ describe("onComment", () => {
       lastChasedAt: "2026-12-18T10:00:00Z",
       unanswered: 3,
       checkBack: {},
-      gaveUp: true,
     });
     const back = {
       lineKey: "PRC-2",
@@ -80,7 +79,6 @@ describe("onComment", () => {
       lastChasedAt: "2026-12-18T10:00:00Z",
       unanswered: 0,
       checkBack: { "PRC-2": "2026-12-24" },
-      gaveUp: false,
     });
   });
 

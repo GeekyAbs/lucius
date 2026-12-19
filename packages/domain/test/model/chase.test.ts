@@ -143,7 +143,6 @@ test("a chase counts as unanswered and uses up the check-backs it covers", () =>
     lastChasedAt: "2026-12-19T10:00:00.000Z",
     unanswered: 2,
     checkBack: { "PRC-3": "2026-12-25" },
-    gaveUp: false,
   });
 });
 
@@ -153,7 +152,6 @@ test("a reply resets the count, keeps new check-backs and drops ones a new date 
   const before = state({
     lastChasedAt: "2026-12-18T10:00:00Z",
     unanswered: 3,
-    gaveUp: true,
     checkBack: { "PRC-2": "2026-12-20", "PRC-4": "2026-12-22" },
   });
   const after = afterReply(before, [
@@ -163,7 +161,6 @@ test("a reply resets the count, keeps new check-backs and drops ones a new date 
   expect(after).toEqual({
     lastChasedAt: "2026-12-18T10:00:00Z",
     unanswered: 0,
-    gaveUp: false,
     checkBack: { "PRC-3": "2026-12-24", "PRC-4": "2026-12-22" },
   });
 });
