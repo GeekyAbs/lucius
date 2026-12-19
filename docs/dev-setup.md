@@ -20,7 +20,7 @@ just check      # same, fixing what it can
 just test       # unit tests
 just build      # bundle both Forge apps
 just knip       # unused files, exports, dependencies
-just forge-lint # Forge manifest rules for both apps (needs forge login; run before you push a manifest change)
+just forge-lint # Forge manifest and code rules for both apps (needs forge login; run before you push)
 ```
 
 ## Forge
