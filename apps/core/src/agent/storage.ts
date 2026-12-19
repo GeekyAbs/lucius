@@ -8,6 +8,7 @@ import { HistoryEvent, ReviewCard, Supplier, storageKey, type SupplierId } from 
  */
 export interface ExpediterStore {
   getSupplier(id: SupplierId): Promise<Supplier | undefined>;
+  saveSupplier(supplier: Supplier): Promise<void>;
   getHistory(id: SupplierId): Promise<HistoryEvent[]>;
   /** Reads the latest history and writes it back changed, or not at all when `change` returns it as is. */
   updateHistory(
@@ -48,6 +49,9 @@ export const expediterStore: ExpediterStore = {
       console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
     }
     return events;
+  },
+  async saveSupplier(supplier) {
+    await kvs.set(storageKey.supplier(supplier.id), supplier);
   },
   // Forge storage has no compare-and-set on a value; reading right before the write keeps the gap small.
   async updateHistory(id, change) {

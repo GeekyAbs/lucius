@@ -1,14 +1,18 @@
 import {
+  Autonomy,
   Change,
   IsoDate,
   IssueKey,
+  Playbook,
   afterReply,
+  autonomyFor,
   changeProblem,
   daysBetween,
   lineSlip,
   supplierDrift,
   type LineSnapshot,
   type ReviewCard,
+  type Supplier,
   type SlipResult,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
@@ -402,6 +406,47 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
   };
 }
 
+/** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */
+async function setChaseAutonomy(
+  deps: ExpediterDeps,
+  payload: ActionPayload,
+): Promise<{ supplier: string; autonomy: Record<Playbook, Autonomy> }> {
+  readConfirmation(payload, "confirmChange");
+  const poKey = readIssueKey(payload, "poKey", true);
+  const autonomy = Autonomy.safeParse(payload.autonomy).data;
+  if (!autonomy) throw new ActionInputError(`"autonomy" must be ${Autonomy.options.join(", ")}.`);
+  const named = readOptionalString(payload, "playbook", 50);
+  const playbook = Playbook.safeParse(named).data;
+  if (named && !playbook) {
+    throw new ActionInputError(`"playbook" must be one of ${Playbook.options.join(", ")}.`);
+  }
+
+  const loaded = await deps.loadPo(poKey);
+  if (!loaded) throw new ActionInputError(`${poKey} is not a Lucius purchase order.`);
+  const poIssue = await deps.getIssue(poKey);
+  if (!(await deps.canEditIssue(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to change how this supplier is chased.");
+  }
+  const supplier = await deps.store.getSupplier(loaded.po.supplierId);
+  if (!supplier) throw new ActionInputError(`No supplier record for ${loaded.po.supplierId}.`);
+
+  const updated: Supplier = playbook
+    ? { ...supplier, playbooks: { ...supplier.playbooks, [playbook]: autonomy } }
+    : { ...supplier, autonomy, playbooks: {} };
+  await deps.store.saveSupplier(updated);
+  const of = (name: Playbook) => autonomyFor(updated, name);
+  return {
+    supplier: updated.name,
+    autonomy: {
+      confirm: of("confirm"),
+      check_date: of("check_date"),
+      late: of("late"),
+      expedite: of("expedite"),
+      push_out: of("push_out"),
+    },
+  };
+}
+
 function action<T>(
   run: (payload: ActionPayload, actor: string | undefined) => Promise<T>,
 ): (payload?: ActionPayload, context?: InvocationContext) => Promise<ActionResult<T>> {
@@ -420,7 +465,7 @@ function action<T>(
   };
 }
 
-/** The five actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
+/** The six actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
 export function createExpediterActions(deps: ExpediterDeps) {
   return {
     listAtRiskBuilds: action((payload) => listAtRiskBuilds(deps, payload)),
@@ -428,5 +473,6 @@ export function createExpediterActions(deps: ExpediterDeps) {
     chasePo: action((payload) => chasePo(deps, payload)),
     confirmReviewCard: action((payload, actor) => confirmReviewCard(deps, payload, actor)),
     supplierProfile: action((payload) => supplierProfile(deps, payload)),
+    setChaseAutonomy: action((payload) => setChaseAutonomy(deps, payload)),
   };
 }

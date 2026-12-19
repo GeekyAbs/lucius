@@ -5,7 +5,7 @@ description: Answer what hardware parts are late, why a build or release slipped
 
 # Lucius Expediter (MCP)
 
-Lucius is a Forge app for Jira that chases late hardware suppliers. Its five MCP tools let you ask what's late, why a build slipped, and chase the supplier, all from an MCP client without opening Jira.
+Lucius is a Forge app for Jira that chases late hardware suppliers. Its six MCP tools let you ask what's late, why a build slipped, and chase the supplier, all from an MCP client without opening Jira.
 
 ## Connect
 
@@ -26,6 +26,7 @@ Each question maps to one tool:
 - **"Who is this supplier?"**: `supplier-profile` with the PO key
 - **"Chase them"**: `explain-slip` first so you can name the late lines, then `chase-po`
 - **"That change is right / wrong"**: `confirm-review-card` with the card id the user gave you and their decision
+- **"Let Lucius chase them" or "ask me first"**: `set-chase-autonomy` with the PO key, `autonomy` (`lead`, `assist` or `off`), `confirmChange: true`, and `playbook` for just one kind of chase
 
 ## Rules
 
