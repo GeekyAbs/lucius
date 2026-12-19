@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@forge/api": "catalog:",
+    "@forge/bridge": "catalog:",
     "@forge/kvs": "catalog:",
     "@forge/llm": "catalog:",
     "@forge/react": "catalog:",
@@ -17,7 +18,6 @@
     "@lucius/domain": "workspace:*",
     "@types/node": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }

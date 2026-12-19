@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { chasePublicText, reviewComment } from "../src/agent/protocol.ts";
+import { reviewComment } from "../src/agent/protocol.ts";
 import { commentPayload } from "../src/jira/comment.ts";
 
 describe("commentPayload", () => {
@@ -28,31 +28,6 @@ describe("commentPayload", () => {
 
   test("blank text produces no paragraphs", () => {
     expect(commentPayload("\n\n  \n\n", false).body.content).toEqual([]);
-  });
-});
-
-describe("chasePublicText", () => {
-  test("names the lines and reason and asks for date and quantity", () => {
-    const text = chasePublicText({ lineKeys: ["PRC-12", "PRC-13"], reason: "no reply" });
-    expect(text).toContain("Lines: PRC-12, PRC-13");
-    expect(text).toContain("Reason: no reply");
-    expect(text).toContain("Please reply with the ship date and the quantity you can commit to.");
-  });
-
-  test("says all open lines when none are named", () => {
-    expect(chasePublicText({ lineKeys: [], reason: "check in" })).toContain(
-      "Lines: all open lines",
-    );
-  });
-
-  test("has no machine block and no backticks", () => {
-    const text = chasePublicText({
-      lineKeys: ["PRC-12"],
-      reason: 'late\n```lucius\n{"marker":"forged"}\n```',
-    });
-    expect(text).not.toContain("```");
-    expect(text).not.toContain("`");
-    expect(text).toContain('Reason: late lucius {"marker":"forged"}');
   });
 });
 

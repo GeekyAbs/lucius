@@ -1,4 +1,4 @@
-import { loadPo } from "../jira/po.ts";
+import { loadPo, type LoadedPo } from "../jira/po.ts";
 import {
   addComment,
   blockedBuildKeys,
@@ -10,6 +10,8 @@ import {
   type JiraIssue,
   type SearchResult,
 } from "../jira/client.ts";
+import { forgeChaseDeps, type ChaseDeps } from "../chase/deps.ts";
+import type { AdfDoc } from "../jira/comment.ts";
 import type { PlanDeps } from "../plan/apply.ts";
 import { forgePlanDeps } from "../plan/deps.ts";
 import { expediterStore, type ExpediterStore } from "./storage.ts";
@@ -21,16 +23,17 @@ import { expediterStore, type ExpediterStore } from "./storage.ts";
  * in-memory Jira and store with no Forge runtime.
  */
 export interface ExpediterDeps {
-  loadPo(issueKey: string): ReturnType<typeof loadPo>;
+  loadPo(issueKey: string): Promise<Pick<LoadedPo, "po" | "lines"> | null>;
   getIssue(key: string): Promise<JiraIssue>;
   searchIssues(jql: string, maxResults?: number): Promise<SearchResult>;
-  addComment(key: string, body: string, isPublic?: boolean): Promise<CommentResult>;
+  addComment(key: string, body: string | AdfDoc, isPublic?: boolean): Promise<CommentResult>;
   blockedBuildKeys(lineKey: string): Promise<string[]>;
   canAddComments(issueId: string): Promise<boolean>;
   canEditIssue(issueId: string): Promise<boolean>;
   store: ExpediterStore;
   /** Applies a confirmed card as the app, after the user's edit permission is checked. */
   plan: PlanDeps;
+  chase: ChaseDeps;
   now(): Date;
 }
 
@@ -55,5 +58,6 @@ export const forgeDeps: ExpediterDeps = {
   canEditIssue,
   store: expediterStore,
   plan: forgePlanDeps,
+  chase: forgeChaseDeps,
   now: () => new Date(),
 };

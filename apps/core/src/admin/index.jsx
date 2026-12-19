@@ -1,6 +1,6 @@
-import { UI } from "@forge/ui";
-import { useState, useEffect } from "react";
-import { useBridge } from "@forge/bridge";
+import { useEffect, useState } from "react";
+import ForgeReconciler, { Box, Button, Heading, Stack, Text, Textfield } from "@forge/react";
+import { invoke } from "@forge/bridge";
 
 export default function AdminPage() {
   const [status, setStatus] = useState("ready");
@@ -9,130 +9,123 @@ export default function AdminPage() {
   const [scorecard, setScorecard] = useState(null);
   const [teams, setTeams] = useState([]);
   const [poKey, setPoKey] = useState("");
-  const bridge = useBridge();
+
+  const refreshChecklist = () =>
+    invoke("demo-admin", { action: "getSetupChecklist" }).then((resp) =>
+      setChecklist(resp.checklist),
+    );
 
   useEffect(() => {
-    // Refresh checklist on mount
-    bridge.invoke("demo-admin", { action: "getSetupChecklist" }).then((resp) => {
-      setChecklist(resp.checklist);
-    });
-    bridge.invoke("demo-admin", { action: "listSimulatorReplies" }).then((resp) => {
-      setReplies(resp.replies);
-    });
+    refreshChecklist().catch(() => setChecklist(null));
+    invoke("demo-admin", { action: "listSimulatorReplies" })
+      .then((resp) => setReplies(resp.replies))
+      .catch(() => setReplies([]));
   }, []);
 
   const handleLoadDemo = async () => {
-    setStatus("loading...");
-    const resp = await bridge.invoke("demo-admin", { action: "loadDemoData" });
+    setStatus("Loading the demo world...");
+    const resp = await invoke("demo-admin", { action: "loadDemoData" });
     if (resp.success) {
       setStatus(
-        `seeded on ${resp.seededOn} — ${resp.suppliers} suppliers, ${resp.pos} POs, ${resp.lines} lines`,
+        `Seeded on ${resp.seededOn}: ${resp.suppliers} suppliers, ${resp.pos} POs, ${resp.lines} lines.`,
       );
-      // Refresh checklist after load
-      const cl = await bridge.invoke("demo-admin", { action: "getSetupChecklist" });
-      setChecklist(cl.checklist);
+      await refreshChecklist();
     } else {
-      setStatus(`error: ${resp.error}`);
+      setStatus(`Error: ${resp.error}`);
     }
   };
 
   const handleRefreshScorecard = async () => {
-    setStatus("refreshing scorecard...");
-    const resp = await bridge.invoke("demo-admin", { action: "refreshScorecard" });
+    setStatus("Refreshing the scorecard...");
+    const resp = await invoke("demo-admin", { action: "refreshScorecard" });
     if (resp.success) {
       setScorecard(resp.scorecard);
-      setStatus("scorecard refreshed");
+      setStatus("Scorecard refreshed.");
     } else {
-      setStatus(`error: ${resp.error}`);
+      setStatus(`Error: ${resp.error}`);
     }
   };
 
   const handleGetTeamsForPo = async () => {
     if (!poKey) return;
-    const resp = await bridge.invoke("demo-admin", { action: "getTeamsForPo", poKey });
+    const resp = await invoke("demo-admin", { action: "getTeamsForPo", poKey });
     setTeams(resp.teams);
-    setStatus(`teams for ${poKey}: ${resp.teams.length} teams`);
+    setStatus(`Teams for ${poKey}: ${resp.teams.length}.`);
   };
 
   return (
-    <UI>
-      <h1>Demo Admin</h1>
+    <Stack space="space.200">
+      <Heading size="large">Lucius demo admin</Heading>
 
-      <section>
-        <h2>Load Demo Data</h2>
-        <p>One-click loader for Kestrel Robotics demo world into Jira, JSM and Forge storage.</p>
-        <button onClick={handleLoadDemo}>Load demo data</button>
-        {status !== "ready" && <p>{status}</p>}
-      </section>
+      <Box>
+        <Stack space="space.100">
+          <Heading size="medium">Load demo data</Heading>
+          <Text>
+            Loads Kestrel Robotics into Jira, JSM and Forge storage: the K2 build plan, six
+            fictional suppliers, POs, lines, history and teams, all dated from today.
+          </Text>
+          <Button onClick={handleLoadDemo}>Load demo data</Button>
+          {status !== "ready" && <Text>{status}</Text>}
+        </Stack>
+      </Box>
 
-      <section>
-        <h2>Setup Checklist</h2>
-        <p>Verify which demo setup steps are complete on this site.</p>
-        {checklist ? (
-          <ul>
-            {checklist.checks.map((check) => (
-              <li
-                key={check.id}
-                style={{ textDecoration: check.status === "done" ? "line-through" : "none" }}
-              >
-                <strong>{check.title}</strong>: {check.status}
-                {check.detail && <div style={{ fontSize: 12, marginTop: 4 }}>{check.detail}</div>}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>Loading...</p>
-        )}
-      </section>
+      <Box>
+        <Stack space="space.100">
+          <Heading size="medium">Setup checklist</Heading>
+          {checklist ? (
+            checklist.checks.map((check) => (
+              <Text key={check.id}>
+                {check.status === "done" ? "✓" : check.status === "manual" ? "✋" : "☐"}{" "}
+                {check.title}: {check.detail}
+              </Text>
+            ))
+          ) : (
+            <Text>Loading...</Text>
+          )}
+        </Stack>
+      </Box>
 
-      <section>
-        <h2>Simulator Reply Library</h2>
-        <p>View and manage simulator replies associated with the seeded demo world.</p>
-        {replies.length > 0 ? (
-          <ul>
-            {replies.map((reply) => (
-              <li key={reply.poRef}>
-                <strong>Beat:</strong> {reply.beat} | <strong>PO ref:</strong> {reply.poRef}
-                <br />
-                <strong>From:</strong> {reply.from}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>No replies yet. Load demo data first.</p>
-        )}
-      </section>
+      <Box>
+        <Stack space="space.100">
+          <Heading size="medium">Simulator replies</Heading>
+          {replies.length > 0 ? (
+            replies.map((reply) => (
+              <Text key={reply.poRef}>
+                {reply.beat} ({reply.poRef}, from {reply.from})
+              </Text>
+            ))
+          ) : (
+            <Text>No replies yet. Load demo data first.</Text>
+          )}
+        </Stack>
+      </Box>
 
-      <section>
-        <h2>Weekly Supplier Scorecard</h2>
-        <p>Generate and refresh the weekly supplier scorecard in Confluence.</p>
-        <button onClick={handleRefreshScorecard}>Refresh scorecard</button>
-        {scorecard && (
-          <div>
-            <h3>Scorecard week of {scorecard.weekOf}</h3>
-            <pre>{JSON.stringify(scorecard, null, 2)}</pre>
-          </div>
-        )}
-      </section>
+      <Box>
+        <Stack space="space.100">
+          <Heading size="medium">Weekly supplier scorecard</Heading>
+          <Text>Builds this week's scorecard and creates or updates its Confluence page.</Text>
+          <Button onClick={handleRefreshScorecard}>Refresh scorecard</Button>
+          {scorecard && <Text>Scorecard for the week of {scorecard.weekOf} is ready.</Text>}
+        </Stack>
+      </Box>
 
-      <section>
-        <h2>Teams Behind PO</h2>
-        <p>Show teams behind affected work for a purchase order.</p>
-        <input
-          type="text"
-          placeholder="PO key (e.g. PRC-1)"
-          value={poKey}
-          onChange={(e) => setPoKey(e.target.value)}
-        />
-        <button onClick={handleGetTeamsForPo}>Show teams</button>
-        {teams.length > 0 && (
-          <ul>
-            {teams.map((team) => (
-              <li key={team.name}>{team.name}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </UI>
+      <Box>
+        <Stack space="space.100">
+          <Heading size="medium">Teams behind a PO</Heading>
+          <Textfield
+            label="Purchase order key"
+            placeholder="PRC-1"
+            value={poKey}
+            onChange={(event) => setPoKey(event.target.value)}
+          />
+          <Button onClick={handleGetTeamsForPo}>Show teams</Button>
+          {teams.map((team) => (
+            <Text key={team.name}>{team.name}</Text>
+          ))}
+        </Stack>
+      </Box>
+    </Stack>
   );
 }
+
+ForgeReconciler.render(<AdminPage />);

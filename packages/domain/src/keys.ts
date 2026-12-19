@@ -17,6 +17,22 @@ export const storageKey = {
   reviewCardsOf: (poKey: string) => `card:${poKey}:`,
   /** Set once a supplier reply has been decided, so a retried trigger does not apply it twice. */
   replyHandled: (commentId: string) => `reply-handled:${commentId}`,
+  /** `ChaseState` of one PO. */
+  chase: (poKey: string) => `chase:${poKey}`,
+  /** Claimed before a chase goes out, named by the chase before it, so two runs cannot both send. */
+  chaseSlot: (poKey: string, previous: string | null) =>
+    `chase-slot:${poKey}:${previous ?? "first"}`,
+  /** Claimed when the buyer is told a supplier went quiet, named by the last chase. */
+  gaveUp: (poKey: string, lastChasedAt: string | null) => `gave-up:${poKey}:${lastChasedAt}`,
+  digest: (date: string, accountId: string) => `digest:${date}:${accountId}`,
+  /** `BuildAsk` for one line; a newer move of the build replaces it. */
+  ask: (poKey: string, lineKey: string) => `ask:${poKey}:${lineKey}`,
+  asksOf: (poKey: string) => `ask:${poKey}:`,
+  /** Claimed per Jira changelog entry, so a repeated event asks once. */
+  planChange: (changelogId: string) => `plan-change:${changelogId}`,
+  /** The line behind a confirm link. */
+  confirm: (token: string) => `confirm:${token}`,
+  confirmUsed: (token: string) => `confirm-used:${token}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
   demoTeams: () => "demo:teams",
   seedState: () => "seed:state",

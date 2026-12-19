@@ -1,7 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["just"],
+  "ignoreDependencies": ["@forge/react"],
   "workspaces": {
-    "apps/*": { "project": ["src/**/*.{ts,tsx,jsx}"] },
-    "packages/*": { "project": ["src/**/*.{ts,tsx,jsx}"] }
+    "apps/*": {
+      "entry": ["src/admin/index.jsx", "src/admin/resolver.jsx"],
+      "project": ["src/**/*.{ts,tsx,jsx}"]
+    },
+    "packages/*": { "project": ["src/**/*.{ts,tsx,jsx}"] },
+    "eval": { "entry": ["src/{collect,deploy,report,run}.ts"], "project": ["src/**/*.ts"] }
   }
 }

@@ -1,6 +1,6 @@
 import api, { assumeTrustedRoute, authorize } from "@forge/api";
 import { blockedIssueKeys } from "./links.ts";
-import { commentPayload } from "./comment.ts";
+import { commentPayload, type AdfDoc } from "./comment.ts";
 
 /**
  * The slice of the Jira Cloud REST API core needs.
@@ -152,7 +152,7 @@ export async function getIssue(
 /** A comment on an issue. Visibility is always explicit: JSM defaults vary by site. */
 export async function addComment(
   key: string,
-  body: string,
+  body: string | AdfDoc,
   isPublic = false,
 ): Promise<CommentResult> {
   const result = await request<CommentResult>(

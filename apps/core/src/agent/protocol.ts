@@ -10,22 +10,6 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim().replace(/`/g, "");
 }
 
-export interface ChasePublicInput {
-  lineKeys: string[];
-  reason: string;
-}
-
-/** What the supplier reads. No internal markers, no machine block. */
-export function chasePublicText(input: ChasePublicInput): string {
-  const lines = input.lineKeys.length > 0 ? input.lineKeys.join(", ") : "all open lines";
-  return [
-    "Lucius is chasing an update on this purchase order.",
-    `Lines: ${lines}`,
-    `Reason: ${oneLine(input.reason)}`,
-    "Please reply with the ship date and the quantity you can commit to.",
-  ].join("\n\n");
-}
-
 export interface ReviewCommentInput {
   cardId: string;
   decision: "confirmed" | "corrected" | "dismissed";
@@ -35,10 +19,32 @@ export interface ReviewCommentInput {
   decidedAt: string;
 }
 
+const byAccount = (actor: string | undefined) =>
+  actor ? `account ${oneLine(actor)}` : "an unknown account";
+
+/** The internal note that records who changed how a supplier is chased. */
+export const autonomyComment = (input: {
+  supplier: string;
+  playbook?: string;
+  autonomy: string;
+  actor?: string;
+  decidedAt: string;
+}): string =>
+  `${input.playbook ? `${input.playbook} chases` : "The default for chases"} to ${oneLine(input.supplier)} set to ${input.autonomy} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
+
+/** The internal note that records who settled a build request. */
+export const askComment = (input: {
+  lineKey: string;
+  status: "sent" | "dismissed";
+  actor?: string;
+  decidedAt: string;
+}): string =>
+  `Request for ${input.lineKey} ${input.status} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
+
 /** The internal note that mirrors a review-card decision. */
 export function reviewComment(input: ReviewCommentInput): string {
   return [
-    `Review card ${input.cardId} ${input.decision} by ${input.actor ? `account ${oneLine(input.actor)}` : "an unknown account"} at ${input.decidedAt}.`,
+    `Review card ${input.cardId} ${input.decision} by ${byAccount(input.actor)} at ${input.decidedAt}.`,
     input.note ? `Note: ${oneLine(input.note)}` : "",
   ]
     .filter((part) => part.length > 0)

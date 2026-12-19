@@ -33,7 +33,12 @@ export function ownerNote(item: AffectedItem, slip: SlipResult, cause: SlipCause
 }
 
 export interface ReplySummary {
-  applied: { lineKey: string; status: string; slip: SlipResult | null }[];
+  applied: {
+    lineKey: string;
+    status: string;
+    slip: SlipResult | null;
+    predicted: string | null;
+  }[];
   /** Keys whose due date Lucius changed. */
   moved: string[];
   /** Lines whose blocked chain was longer than Lucius walks; the rest needs a person. */
@@ -44,13 +49,17 @@ export interface ReplySummary {
 }
 
 /** The internal note on the PO after a reply: what changed, what moved, what waits for a buyer. */
-export function poNote(summary: ReplySummary): AdfDoc | null {
+export function poNote(
+  summary: ReplySummary,
+  heading = "Lucius read the supplier's reply.",
+): AdfDoc | null {
   const rows: Inline[][] = [];
-  for (const { lineKey, status, slip } of summary.applied) {
+  for (const { lineKey, status, slip, predicted } of summary.applied) {
     const moved = slip
       ? `, ${slip.from} to ${slip.to}, moving ${plural(slip.affected.length, "item")}`
       : "";
-    rows.push([`${lineKey} is now ${status}${moved}.`]);
+    const likely = predicted ? ` Going by past deliveries, more likely ${predicted}.` : "";
+    rows.push([`${lineKey} is now ${status}${moved}.${likely}`]);
   }
   for (const card of summary.cards) {
     rows.push([
@@ -64,5 +73,5 @@ export function poNote(summary: ReplySummary): AdfDoc | null {
       `${lineKey} blocks more work than Lucius walks at once; check the rest of its chain.`,
     ]);
   }
-  return rows.length > 0 ? adf([["Lucius read the supplier's reply."], ...rows]) : null;
+  return rows.length > 0 ? adf([[heading], ...rows]) : null;
 }

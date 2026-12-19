@@ -1,19 +1,29 @@
 import {
+  Autonomy,
   Change,
   IsoDate,
   IssueKey,
+  Playbook,
+  afterReply,
+  autonomyFor,
   changeProblem,
   daysBetween,
   lineSlip,
+  supplierDrift,
+  type BuildAsk,
   type LineSnapshot,
   type ReviewCard,
+  type Supplier,
   type SlipResult,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
 import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
-import { chasePublicText, reviewComment } from "./protocol.ts";
+import { sendAsk } from "../chase/reverse.ts";
+import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
+import { logFailure } from "../log.ts";
+import { askComment, autonomyComment, reviewComment } from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
 interface PayloadContext {
@@ -208,7 +218,12 @@ async function linesFor(
 async function explainSlip(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{ slips: SlipResult[]; openCards: ReviewCard[]; truncated: boolean }> {
+): Promise<{
+  slips: SlipResult[];
+  openCards: ReviewCard[];
+  openAsks: BuildAsk[];
+  truncated: boolean;
+}> {
   const issueKey = readIssueKey(payload, "issueKey", true);
   const { lines, poKeys } = await linesFor(deps, issueKey);
 
@@ -221,7 +236,10 @@ async function explainSlip(
   }
 
   const openCards = (await Promise.all(poKeys.map((key) => deps.store.openCards(key)))).flat();
-  return { slips, openCards, truncated: chainCut || lines.length > MAX_LINES };
+  const asks = (await Promise.all(poKeys.map((key) => deps.chase.getAsks(key)))).flat();
+  const waiting = new Set(lines.flatMap((l) => (l.status === "received" ? [] : [l.key])));
+  const openAsks = asks.filter((ask) => ask.status === "open" && waiting.has(ask.lineKey));
+  return { slips, openCards, openAsks, truncated: chainCut || lines.length > MAX_LINES };
 }
 
 async function chasePo(
@@ -274,13 +292,20 @@ async function chasePo(
     throw new ActionInputError("You do not have permission to comment on this purchase order.");
   }
 
-  const reason =
-    readOptionalString(payload, "reason", 200) ?? "buyer asked from the Expediter agent";
-
-  // shortcut: no cadence or per-supplier cap here, only the buyer's explicit confirmation;
-  // route through core's chase sender once it lands (#1).
-  const comment = await deps.addComment(poKey, chasePublicText({ lineKeys, reason }), true);
-  return { poKey, lineKeys, commentId: comment.id };
+  const reason = readOptionalString(payload, "reason", 200);
+  const chosen = new Set(lineKeys);
+  try {
+    const { commentId } = await sendChase(deps.chase, {
+      poKey: IssueKey.parse(poKey),
+      po: loaded.po,
+      lines: loaded.lines.filter((line) => chosen.has(line.key)),
+      ...(reason ? { reason } : {}),
+    });
+    return { poKey, lineKeys, commentId };
+  } catch (error) {
+    if (error instanceof ChaseTooSoonError) throw new ActionInputError(error.message);
+    throw error;
+  }
 }
 
 /** A corrected value as the agent sends it: JSON for numbers and objects, else the raw text (dates). */
@@ -338,6 +363,10 @@ async function confirmReviewCard(
       throw new ActionInputError(`The ${what} is rejected: ${problem}.`);
     }
     ({ moved } = await applyToLines(deps.plan, { poKey: card.poKey, ...loaded }, [change]));
+    const chase = await deps.chase.getState(card.poKey);
+    // Only the check-backs: the buyer decided, the supplier did not write.
+    const { checkBack } = afterReply(chase, [change], deps.now());
+    await deps.chase.saveState(card.poKey, { ...chase, checkBack });
   }
 
   const updated: ReviewCard = { ...card, change, status: decision };
@@ -383,7 +412,110 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
   return {
     supplier,
     history,
+    reliability: supplierDrift(history),
     openLines: loaded.lines.filter((line) => line.status !== "received").length,
+  };
+}
+
+/** Sends or drops the request Lucius drafted for a line when the build moved. */
+async function decideBuildAsk(
+  deps: ExpediterDeps,
+  payload: ActionPayload,
+  actor: string | undefined,
+): Promise<BuildAsk> {
+  readConfirmation(payload, "confirmDecision");
+  const lineKey = readIssueKey(payload, "lineKey", true);
+  const { decision } = payload;
+  if (decision !== "send" && decision !== "dismiss") {
+    throw new ActionInputError(`"decision" must be send or dismiss.`);
+  }
+
+  const poKey = (await deps.getIssue(lineKey)).fields.parent?.key;
+  const loaded = poKey ? await deps.loadPo(poKey) : null;
+  const line = loaded?.lines.find(({ key }) => key === lineKey);
+  if (!poKey || !loaded || !line) {
+    throw new ActionInputError(`${lineKey} is not a line on a Lucius purchase order.`);
+  }
+  if (line.status === "received" && decision === "send") {
+    throw new ActionInputError(`${lineKey} has already arrived.`);
+  }
+  const poIssue = await deps.getIssue(poKey);
+  if (!(await deps.canEditIssue(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to decide this request.");
+  }
+  if (decision === "send" && !(await deps.canAddComments(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to comment on this purchase order.");
+  }
+  const ask = (await deps.chase.getAsks(poKey)).find(
+    (entry) => entry.lineKey === lineKey && entry.status === "open",
+  );
+  if (!ask) throw new ActionInputError(`No open request for ${lineKey}.`);
+
+  const status = decision === "send" ? "sent" : "dismissed";
+  try {
+    if (status === "sent") await sendAsk(deps.chase, ask, { po: loaded.po, line });
+    else await deps.chase.saveAsk({ ...ask, status });
+  } catch (error) {
+    if (error instanceof ChaseTooSoonError) throw new ActionInputError(error.message);
+    throw error;
+  }
+  const note = askComment({ lineKey, status, actor, decidedAt: deps.now().toISOString() });
+  await deps
+    .addComment(poKey, note, false)
+    .catch((error: unknown) => logFailure("expediter.ask.comment_failed", lineKey, error));
+  return { ...ask, status };
+}
+
+/** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */
+async function setChaseAutonomy(
+  deps: ExpediterDeps,
+  payload: ActionPayload,
+  actor: string | undefined,
+): Promise<{ supplier: string; autonomy: Record<Playbook, Autonomy> }> {
+  readConfirmation(payload, "confirmChange");
+  const poKey = readIssueKey(payload, "poKey", true);
+  const autonomy = Autonomy.safeParse(payload.autonomy).data;
+  if (!autonomy) throw new ActionInputError(`"autonomy" must be ${Autonomy.options.join(", ")}.`);
+  const named = readOptionalString(payload, "playbook", 50);
+  const playbook = Playbook.safeParse(named).data;
+  // Blank is not "left out": that would reset every playbook.
+  if (payload.playbook !== undefined && payload.playbook !== null && !playbook) {
+    throw new ActionInputError(`"playbook" must be one of ${Playbook.options.join(", ")}.`);
+  }
+
+  const loaded = await deps.loadPo(poKey);
+  if (!loaded) throw new ActionInputError(`${poKey} is not a Lucius purchase order.`);
+  const poIssue = await deps.getIssue(poKey);
+  if (!(await deps.canEditIssue(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to change how this supplier is chased.");
+  }
+  const supplier = await deps.store.getSupplier(loaded.po.supplierId);
+  if (!supplier) throw new ActionInputError(`No supplier record for ${loaded.po.supplierId}.`);
+
+  const updated: Supplier = playbook
+    ? { ...supplier, playbooks: { ...supplier.playbooks, [playbook]: autonomy } }
+    : { ...supplier, autonomy, playbooks: {} };
+  await deps.store.saveSupplier(updated);
+  const note = autonomyComment({
+    supplier: updated.name,
+    playbook,
+    autonomy,
+    actor,
+    decidedAt: deps.now().toISOString(),
+  });
+  await deps
+    .addComment(poKey, note, false)
+    .catch((error: unknown) => logFailure("expediter.autonomy.comment_failed", poKey, error));
+  const of = (name: Playbook) => autonomyFor(updated, name);
+  return {
+    supplier: updated.name,
+    autonomy: {
+      confirm: of("confirm"),
+      check_date: of("check_date"),
+      late: of("late"),
+      expedite: of("expedite"),
+      push_out: of("push_out"),
+    },
   };
 }
 
@@ -405,7 +537,7 @@ function action<T>(
   };
 }
 
-/** The five actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
+/** The seven actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
 export function createExpediterActions(deps: ExpediterDeps) {
   return {
     listAtRiskBuilds: action((payload) => listAtRiskBuilds(deps, payload)),
@@ -413,5 +545,7 @@ export function createExpediterActions(deps: ExpediterDeps) {
     chasePo: action((payload) => chasePo(deps, payload)),
     confirmReviewCard: action((payload, actor) => confirmReviewCard(deps, payload, actor)),
     supplierProfile: action((payload) => supplierProfile(deps, payload)),
+    decideBuildAsk: action((payload, actor) => decideBuildAsk(deps, payload, actor)),
+    setChaseAutonomy: action((payload, actor) => setChaseAutonomy(deps, payload, actor)),
   };
 }

@@ -20,6 +20,9 @@ export function openLinesJql(projectKey?: string): string {
   return `${clauses.join(" AND ")} ORDER BY duedate ASC`;
 }
 
+/** Every PO line still to arrive, dated or not. */
+export const unreceivedLinesJql = () => 'luciusLineStatus != "received" ORDER BY duedate ASC';
+
 export function issuesByKeysJql(keys: readonly string[]): string {
   return `key in (${keys.join(", ")})`;
 }
