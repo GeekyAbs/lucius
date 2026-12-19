@@ -21,3 +21,7 @@ catalog:
   zod: ^4.6.7
 overrides:
   vite@*: "catalog:"
+# UI Kit pulls iframe-resizer, whose postinstall is optional. Ruling on it here
+# stops `vp install` from failing in CI with ERR_PNPM_IGNORED_BUILDS.
+allowBuilds:
+  iframe-resizer: false
