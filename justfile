@@ -1,6 +1,6 @@
 set shell := ["bash", "-cu"]
 
-# Forge CLI version CI lints with
+# Forge CLI version for forge-lint
 forge_cli := "16.2.0"
 
 # list recipes
@@ -32,7 +32,7 @@ test:
 build:
     vp run -r build
 
-# Forge manifest and code rules for both apps
+# Forge manifest and code rules for both apps; needs a Forge login, so not in CI
 forge-lint:
     cd apps/core && npx --yes @forge/cli@{{forge_cli}} lint --non-interactive
     cd apps/connect && npx --yes @forge/cli@{{forge_cli}} lint --non-interactive
