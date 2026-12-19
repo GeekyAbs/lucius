@@ -15,15 +15,30 @@ modules:
       response:
         type: static
         outputs:
+          - key: form
+            statusCode: 200
+            contentType: text/html
+            body: '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Is the ship date in our email still right?</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#172b4d}button,input{font:inherit;padding:.5rem 1rem;margin:.25rem 0}button{background:#0c66e4;color:#fff;border:0;border-radius:3px}</style><h1>Is the ship date in our email still right?</h1><form method="post"><input type="hidden" name="answer" value="holds"><button>Yes, the full quantity ships on that date</button></form><p>Or give us a new one:</p><form method="post"><input type="hidden" name="answer" value="date"><label>New ship date<br><input type="date" name="date" required></label><br><button>Send the new date</button></form><p>For anything else, reply to the email.</p></html>'
+          - key: form-date
+            statusCode: 200
+            contentType: text/html
+            body: '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>When will this line ship?</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#172b4d}button,input{font:inherit;padding:.5rem 1rem;margin:.25rem 0}button{background:#0c66e4;color:#fff;border:0;border-radius:3px}</style><h1>When will this line ship?</h1><p>The date in our email has passed or has changed since.</p><form method="post"><input type="hidden" name="answer" value="date"><label>New ship date<br><input type="date" name="date" required></label><br><button>Send the new date</button></form><p>For anything else, reply to the email.</p></html>'
+          - key: bad-date
+            statusCode: 400
+            contentType: text/html
+            body: '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Please pick a date from today on</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#172b4d}button,input{font:inherit;padding:.5rem 1rem;margin:.25rem 0}button{background:#0c66e4;color:#fff;border:0;border-radius:3px}</style><h1>Please pick a date from today on</h1><form method="post"><input type="hidden" name="answer" value="date"><label>New ship date<br><input type="date" name="date" required></label><br><button>Send the new date</button></form><p>For anything else, reply to the email.</p></html>'
           - key: recorded
             statusCode: 200
             contentType: text/html
-            body: "<!doctype html><title>Lucius</title><p>Thanks, your date is
-              recorded.</p>"
+            body: '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Thank you, your answer is recorded</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#172b4d}button,input{font:inherit;padding:.5rem 1rem;margin:.25rem 0}button{background:#0c66e4;color:#fff;border:0;border-radius:3px}</style><h1>Thank you, your answer is recorded</h1><p>You can close this page.</p></html>'
+          - key: answered
+            statusCode: 200
+            contentType: text/html
+            body: '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>We already have an answer from this link</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#172b4d}button,input{font:inherit;padding:.5rem 1rem;margin:.25rem 0}button{background:#0c66e4;color:#fff;border:0;border-radius:3px}</style><h1>We already have an answer from this link</h1><p>To change it, reply to the email.</p></html>'
           - key: rejected
             statusCode: 400
             contentType: text/html
-            body: "<!doctype html><title>Lucius</title><p>This link is no longer valid.</p>"
+            body: '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>This link is no longer valid</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#172b4d}button,input{font:inherit;padding:.5rem 1rem;margin:.25rem 0}button{background:#0c66e4;color:#fff;border:0;border-radius:3px}</style><h1>This link is no longer valid</h1><p>Please reply to the email instead.</p></html>'
   function:
     - key: on-comment
       handler: index.onComment

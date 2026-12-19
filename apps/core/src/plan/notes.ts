@@ -44,7 +44,10 @@ export interface ReplySummary {
 }
 
 /** The internal note on the PO after a reply: what changed, what moved, what waits for a buyer. */
-export function poNote(summary: ReplySummary): AdfDoc | null {
+export function poNote(
+  summary: ReplySummary,
+  heading = "Lucius read the supplier's reply.",
+): AdfDoc | null {
   const rows: Inline[][] = [];
   for (const { lineKey, status, slip } of summary.applied) {
     const moved = slip
@@ -64,5 +67,5 @@ export function poNote(summary: ReplySummary): AdfDoc | null {
       `${lineKey} blocks more work than Lucius walks at once; check the rest of its chain.`,
     ]);
   }
-  return rows.length > 0 ? adf([["Lucius read the supplier's reply."], ...rows]) : null;
+  return rows.length > 0 ? adf([[heading], ...rows]) : null;
 }
