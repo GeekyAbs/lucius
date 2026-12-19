@@ -13,10 +13,11 @@ export default function AdminPage() {
   const [poKey, setPoKey] = useState("");
   const [spaceKey, setSpaceKey] = useState("");
 
+  // Each invoke name is one resolver key defined in src/admin/resolver.ts.
   const refreshChecklist = async () => {
     try {
       // The resolver returns the checklist itself, not a wrapper.
-      setChecklist(await invoke("demo-admin", { action: "getSetupChecklist" }));
+      setChecklist(await invoke("getSetupChecklist"));
     } catch (error) {
       setChecklist(null);
       setStatus(`Could not load the checklist: ${message(error)}`);
@@ -25,7 +26,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     void refreshChecklist();
-    invoke("demo-admin", { action: "listSimulatorReplies" })
+    invoke("listSimulatorReplies")
       .then((result) => setReplies(Array.isArray(result) ? result : []))
       .catch(() => setReplies([]));
   }, []);
@@ -33,7 +34,7 @@ export default function AdminPage() {
   const handleLoadDemo = async () => {
     setStatus("Loading the demo world...");
     try {
-      const resp = await invoke("demo-admin", { action: "loadDemoData" });
+      const resp = await invoke("loadDemoData");
       if (resp.success) {
         setStatus(
           `Seeded on ${resp.seededOn}: ${resp.suppliers} suppliers, ${resp.pos} POs, ${resp.lines} lines.`,
@@ -54,7 +55,7 @@ export default function AdminPage() {
     }
     setStatus("Refreshing the scorecard...");
     try {
-      const result = await invoke("demo-admin", { action: "refreshScorecard", spaceKey });
+      const result = await invoke("refreshScorecard", { spaceKey });
       setScorecard(result);
       setStatus("Scorecard refreshed.");
     } catch (error) {
@@ -65,7 +66,7 @@ export default function AdminPage() {
   const handleGetTeamsForPo = async () => {
     if (!poKey) return;
     try {
-      const result = await invoke("demo-admin", { action: "getTeamsForPo", poKey });
+      const result = await invoke("getTeamsForPo", { poKey });
       const list = Array.isArray(result) ? result : [];
       setTeams(list);
       setStatus(`Teams for ${poKey}: ${list.length}.`);
