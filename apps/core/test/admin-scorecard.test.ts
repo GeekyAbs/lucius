@@ -93,7 +93,7 @@ function fakeScorecardDeps(
       created.push(input);
       return {
         pageId: "page-1",
-        pageUrl: "/wiki/spaces/SUP/pages/page-1",
+        pageUrl: `/wiki/spaces/${input.spaceKey}/pages/page-1`,
         spaceKey: input.spaceKey,
       };
     },
@@ -106,7 +106,7 @@ function fakeScorecardDeps(
       });
       return {
         pageId: input.pageId,
-        pageUrl: "/wiki/spaces/SUP/pages/page-1",
+        pageUrl: `/wiki/spaces/${input.spaceKey}/pages/page-1`,
         spaceKey: input.spaceKey,
       };
     },

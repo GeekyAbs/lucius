@@ -24,19 +24,27 @@ export interface TeamsDeps {
 }
 
 const MAX_ITEMS = 50;
-const MAX_PAGES = 20;
+/** At most this many teams are enriched, and this many graph calls made, per PO. */
+const MAX_GRAPH_TEAMS = 25;
+export const MAX_GRAPH_REQUESTS = 60;
 
-/** Follows a curated query's connection until the graph says there is no next page. */
+interface Budget {
+  requests: number;
+}
+
+/** Follows a curated query's connection while the shared request budget lasts. */
 async function allPages<T>(
   deps: TeamsDeps,
   query: string,
   field: string,
   variables: Record<string, unknown>,
   parse: (payload: unknown) => T[],
+  budget: Budget,
 ): Promise<T[]> {
   const items: T[] = [];
   let after: string | null = null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
+  while (budget.requests > 0) {
+    budget.requests -= 1;
     const payload = await deps.requestTeamworkGraph(query, { ...variables, after });
     items.push(...parse(payload));
     const info = connectionPageInfo(payload, field);
@@ -64,6 +72,10 @@ export async function teamsForPo(deps: TeamsDeps, poKey: string): Promise<WorkTe
 
   const names = issues.flatMap((issue) => teamFromLabels(issue.fields.labels) ?? []);
 
+  // One budget across every project and enrichment call, so a large cross-project
+  // PO cannot make the resolver time out or hammer the graph.
+  const budget: Budget = { requests: MAX_GRAPH_REQUESTS };
+
   // Blocked work can span projects, so ask each distinct project's space and merge.
   const projectKeys = [
     ...new Set(issues.flatMap((issue) => issue.fields.project?.key ?? [])),
@@ -71,6 +83,7 @@ export async function teamsForPo(deps: TeamsDeps, poKey: string): Promise<WorkTe
   const graphTeams: GraphTeam[] = [];
   const seenTeams = new Set<string>();
   for (const key of projectKeys) {
+    if (graphTeams.length >= MAX_GRAPH_TEAMS || budget.requests <= 0) break;
     const project = await deps.findProject(key);
     if (!project) continue;
     const found = await allPages(
@@ -79,8 +92,10 @@ export async function teamsForPo(deps: TeamsDeps, poKey: string): Promise<WorkTe
       "atlassianTeamsBySpace",
       { spaceAri: jiraSpaceAri(deps.cloudId, project.id) },
       parseTeamsBySpace,
+      budget,
     );
     for (const team of found) {
+      if (graphTeams.length >= MAX_GRAPH_TEAMS) break;
       if (seenTeams.has(team.ari)) continue;
       seenTeams.add(team.ari);
       graphTeams.push(team);
@@ -89,6 +104,7 @@ export async function teamsForPo(deps: TeamsDeps, poKey: string): Promise<WorkTe
 
   const spacesByTeam = new Map<string, GraphSpace[]>();
   for (const team of graphTeams) {
+    if (budget.requests <= 0) break;
     spacesByTeam.set(
       team.ari,
       await allPages(
@@ -97,6 +113,7 @@ export async function teamsForPo(deps: TeamsDeps, poKey: string): Promise<WorkTe
         "spacesByAtlassianTeam",
         { teamAri: team.ari },
         parseSpacesByTeam,
+        budget,
       ),
     );
   }

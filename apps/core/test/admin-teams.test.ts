@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { teamLabel } from "@lucius/domain";
-import { teamsForPo, type TeamsDeps } from "../src/admin/teams.ts";
+import { MAX_GRAPH_REQUESTS, teamsForPo, type TeamsDeps } from "../src/admin/teams.ts";
 import type { JiraIssue } from "../src/jira/client.ts";
 
 const issue = (key: string, labels: string[], projectKey: string): JiraIssue => ({
@@ -111,6 +111,32 @@ describe("teams behind a PO", () => {
       "team/1",
       "team/2",
       "team/3",
+    ]);
+  });
+
+  test("stops querying once the graph request budget is spent", async () => {
+    let calls = 0;
+    const { deps } = fakeTeamsDeps({
+      requestTeamworkGraph: async () => {
+        calls += 1;
+        return {
+          data: {
+            atlassianTeamsBySpace: {
+              edges: [{ node: { id: "team/1", displayName: "Electrical" } }],
+              pageInfo: { hasNextPage: true, endCursor: "more" },
+            },
+          },
+        };
+      },
+    });
+
+    const teams = await teamsForPo(deps, "PRC-1");
+    expect(calls).toBe(MAX_GRAPH_REQUESTS);
+    // Only the team the graph returned is linked; enrichment ran out of budget.
+    expect(teams).toEqual([
+      { name: "Electrical", ari: "team/1", spaces: [] },
+      { name: "Mechanical", ari: null, spaces: [] },
+      { name: "Supply", ari: null, spaces: [] },
     ]);
   });
 
