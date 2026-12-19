@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["just"],
   "workspaces": {
     "apps/*": { "project": ["src/**/*.ts"] },
     "packages/*": { "project": ["src/**/*.ts"] },
