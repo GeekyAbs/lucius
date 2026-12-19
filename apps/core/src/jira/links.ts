@@ -1,5 +1,5 @@
 import type { AffectedItem } from "@lucius/domain";
-import type { JiraIssue } from "./jira.ts";
+import type { JiraIssue } from "./client.ts";
 
 /**
  * JQL builders and issue-link walking for the Expediter.

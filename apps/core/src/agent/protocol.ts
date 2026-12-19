@@ -5,50 +5,6 @@
  * comments themselves, so nothing here needs a machine-readable block.
  */
 
-interface AdfTextNode {
-  type: "text";
-  text: string;
-}
-
-interface AdfParagraph {
-  type: "paragraph";
-  content: AdfTextNode[];
-}
-
-export interface AdfDoc {
-  type: "doc";
-  version: 1;
-  content: AdfParagraph[];
-}
-
-/** Plain text to Atlassian Document Format, one paragraph per blank-line group. */
-function textToAdf(text: string): AdfDoc {
-  const paragraphs = text
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph.length > 0)
-    .map((paragraph): AdfParagraph => ({
-      type: "paragraph",
-      content: [{ type: "text", text: paragraph }],
-    }));
-
-  return { type: "doc", version: 1, content: paragraphs };
-}
-
-/** Comment body plus explicit JSM visibility; the site default is never relied on. */
-export function commentPayload(
-  body: string,
-  isPublic: boolean,
-): {
-  body: AdfDoc;
-  properties: { key: string; value: { internal: boolean } }[];
-} {
-  return {
-    body: textToAdf(body),
-    properties: [{ key: "sd.public.comment", value: { internal: !isPublic } }],
-  };
-}
-
 /** Free text for prose: one line, no backticks, so it cannot open a fence. */
 function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim().replace(/`/g, "");

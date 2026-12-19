@@ -1,4 +1,4 @@
-import { loadPo } from "../reader/jira.ts";
+import { loadPo } from "../jira/po.ts";
 import {
   addComment,
   blockedBuildKeys,
@@ -9,7 +9,7 @@ import {
   type CommentResult,
   type JiraIssue,
   type SearchResult,
-} from "./jira.ts";
+} from "../jira/client.ts";
 import { expediterStore, type ExpediterStore } from "./storage.ts";
 
 /**

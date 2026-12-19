@@ -11,7 +11,7 @@ import {
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
-import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "./links.ts";
+import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
 import { chasePublicText, reviewComment } from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */

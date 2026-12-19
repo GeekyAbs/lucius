@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { chasePublicText, commentPayload, reviewComment } from "../src/agent/protocol.ts";
+import { chasePublicText, reviewComment } from "../src/agent/protocol.ts";
+import { commentPayload } from "../src/jira/comment.ts";
 
 describe("commentPayload", () => {
   test("a public comment is explicitly public", () => {

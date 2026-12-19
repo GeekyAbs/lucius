@@ -1,6 +1,6 @@
 import { IsoDate, parseLuciusBlock } from "@lucius/domain";
 import { isQuotaError, readReply } from "../reader/extract.ts";
-import { commentText, connectAccountId, loadPo } from "../reader/jira.ts";
+import { commentText, connectAccountId, loadPo } from "../jira/po.ts";
 
 interface CommentEvent {
   issue: { key: string };

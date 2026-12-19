@@ -9,8 +9,8 @@ import {
 } from "@lucius/domain";
 import { createExpediterActions } from "../src/agent/actions.ts";
 import type { ExpediterDeps } from "../src/agent/deps.ts";
-import type { JiraIssue, JiraIssueLink, SearchResult } from "../src/agent/jira.ts";
-import { blockedIssueKeys } from "../src/agent/links.ts";
+import type { JiraIssue, JiraIssueLink, SearchResult } from "../src/jira/client.ts";
+import { blockedIssueKeys } from "../src/jira/links.ts";
 
 const NOW = "2026-12-18T10:00:00.000Z";
 

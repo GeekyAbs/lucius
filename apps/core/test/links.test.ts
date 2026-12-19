@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { JiraIssue } from "../src/agent/jira.ts";
+import type { JiraIssue } from "../src/jira/client.ts";
 import {
   affectedKind,
   blockedIssueKeys,
   blockingIssueKeys,
   issuesByKeysJql,
   openLinesJql,
-} from "../src/agent/links.ts";
+} from "../src/jira/links.ts";
 
 const issue = (key: string, fields: Partial<JiraIssue["fields"]> = {}): JiraIssue => ({
   id: `id-${key}`,

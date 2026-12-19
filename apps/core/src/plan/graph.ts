@@ -1,6 +1,6 @@
 import { IsoDate, type BlockedItem } from "@lucius/domain";
-import type { JiraIssue } from "../agent/jira.ts";
-import { affectedKind, blockedIssueKeys } from "../agent/links.ts";
+import type { JiraIssue } from "../jira/client.ts";
+import { affectedKind, blockedIssueKeys } from "../jira/links.ts";
 
 /** A Jira issue as a plan item for `lineSlip`. */
 function toBlockedItem(issue: JiraIssue): BlockedItem {

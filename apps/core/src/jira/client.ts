@@ -1,6 +1,6 @@
 import api, { assumeTrustedRoute, authorize } from "@forge/api";
 import { blockedIssueKeys } from "./links.ts";
-import { commentPayload } from "./protocol.ts";
+import { commentPayload } from "./comment.ts";
 
 /**
  * The slice of the Jira Cloud REST API the Expediter needs.
