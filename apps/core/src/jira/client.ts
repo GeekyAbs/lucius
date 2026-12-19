@@ -70,7 +70,7 @@ interface ForgeRequestInit {
   body?: string;
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const init: ForgeRequestInit = {
     method: options.method ?? "GET",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -101,7 +101,11 @@ export interface SearchResult {
 }
 
 /** JQL results up to `maxResults`, following continuation tokens. */
-export async function searchIssues(jql: string, maxResults = 50): Promise<SearchResult> {
+export async function searchIssues(
+  jql: string,
+  maxResults = 50,
+  asApp = false,
+): Promise<SearchResult> {
   const issues: JiraIssue[] = [];
   let nextPageToken: string | undefined;
   let isLast = false;
@@ -119,6 +123,7 @@ export async function searchIssues(jql: string, maxResults = 50): Promise<Search
         maxResults: Math.min(100, maxResults - issues.length),
         ...(nextPageToken ? { nextPageToken } : {}),
       },
+      asApp,
     });
 
     issues.push(...(response.issues ?? []));

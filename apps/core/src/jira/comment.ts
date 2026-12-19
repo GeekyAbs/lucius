@@ -30,7 +30,7 @@ export function adf(paragraphs: readonly (readonly Inline[])[]): AdfDoc {
 }
 
 /** Plain text to ADF, one paragraph per blank-line group. */
-export const textToAdf = (text: string): AdfDoc =>
+const textToAdf = (text: string): AdfDoc =>
   adf(text.split(/\n{2,}/).map((paragraph) => [paragraph.trim()]));
 
 /** Comment body plus explicit JSM visibility; the site default is never relied on. */

@@ -1,4 +1,7 @@
-import { IsoDate, parseLuciusBlock } from "@lucius/domain";
+import { kvs } from "@forge/kvs";
+import { IsoDate, IssueKey, parseLuciusBlock, storageKey } from "@lucius/domain";
+import { applyReply } from "../plan/apply.ts";
+import { forgePlanDeps } from "../plan/deps.ts";
 import { isQuotaError, readReply } from "../reader/extract.ts";
 import { commentText, connectAccountId, loadPo } from "../jira/po.ts";
 
@@ -26,10 +29,19 @@ export async function onComment(event: CommentEvent): Promise<void> {
     return;
   }
 
+  // A retried event must not read or apply the same reply twice.
+  const handled = storageKey.replyHandled(event.comment.id);
+  if ((await kvs.get(handled)) !== undefined) return;
+
   const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
   try {
     const { checked, model } = await readReply(text, loaded.lines, today);
     console.log(JSON.stringify({ issue: key, comment: event.comment.id, model, checked }));
+    if (checked) {
+      const target = { poKey: IssueKey.parse(key), ...loaded };
+      await applyReply(forgePlanDeps, target, event.comment.id, checked);
+    }
+    await kvs.set(handled, new Date().toISOString());
   } catch (err) {
     if (!isQuotaError(err)) throw err;
     console.warn(
