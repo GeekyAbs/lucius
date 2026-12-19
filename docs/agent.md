@@ -36,8 +36,8 @@ Every chase has a playbook, and each supplier sets who runs it: `lead` (Lucius w
 | `confirm`    | The line has never been confirmed                                                                                        |
 | `check_date` | A confirmed date is five days away or less, or a check-back day has come. Quiet for 3 days after the supplier last wrote |
 | `late`       | The promised date has passed                                                                                             |
-| `expedite`   | The build needs the part sooner; `assist` unless set to `lead` itself                                                    |
-| `push_out`   | The build needs it later; `assist` unless set to `lead` itself                                                           |
+| `expedite`   | The build needs the part sooner. `lead` on the supplier means `assist` here; only its own setting makes it `lead`        |
+| `push_out`   | The build needs it later. Same rule as `expedite`                                                                        |
 
 A supplier with no record is treated as `assist`.
 

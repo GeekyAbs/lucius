@@ -908,16 +908,19 @@ describe("setChaseAutonomy", () => {
     const actions = createExpediterActions(fake.deps);
     await actions.setChaseAutonomy(input);
     expect(fake.suppliers.get("sup_motor")).toMatchObject({ autonomy: "lead", playbooks: {} });
+    expect(fake.comments[0]?.body).toContain("The default for chases to Motor Co set to lead");
   });
 
   test("refuses without confirmation, permission, a known value or a supplier record", async () => {
-    const run = (overrides: Record<string, unknown>, options?: WorldOptions) =>
-      createExpediterActions(world(options).deps).setChaseAutonomy({ ...input, ...overrides });
+    const run = (overrides: Record<string, unknown>) =>
+      createExpediterActions(world().deps).setChaseAutonomy({ ...input, ...overrides });
     expect((await run({ confirmChange: false })).ok).toBe(false);
     expect((await run({ autonomy: "always" })).ok).toBe(false);
     expect((await run({ playbook: "nag" })).ok).toBe(false);
     expect((await run({ playbook: " " })).ok).toBe(false);
-    expect((await run({}, { canEdit: false })).ok).toBe(false);
+    const locked = world({ canEdit: false });
+    expect((await createExpediterActions(locked.deps).setChaseAutonomy(input)).ok).toBe(false);
+    expect(locked.suppliers.get("sup_motor")).toEqual(supplier);
     const fake = world();
     fake.suppliers.clear();
     expect(await createExpediterActions(fake.deps).setChaseAutonomy(input)).toEqual({

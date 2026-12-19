@@ -30,7 +30,7 @@ export const autonomyComment = (input: {
   actor?: string;
   decidedAt: string;
 }): string =>
-  `${input.playbook ? `${input.playbook} chases` : "All chases"} to ${oneLine(input.supplier)} set to ${input.autonomy} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
+  `${input.playbook ? `${input.playbook} chases` : "The default for chases"} to ${oneLine(input.supplier)} set to ${input.autonomy} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
 
 /** The internal note that mirrors a review-card decision. */
 export function reviewComment(input: ReviewCommentInput): string {
