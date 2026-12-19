@@ -15,6 +15,8 @@ export async function pollRequests(): Promise<void> {
   const project = settings.procurementProjectKey;
   if (!project) return;
 
+  const MAX_PAGES = 10; // keep a poll inside its 60s budget on a large project
+  let pages = 0;
   let nextPageToken: string | undefined;
   do {
     const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
@@ -67,9 +69,12 @@ export async function pollRequests(): Promise<void> {
           ),
         );
       } else {
-        console.log(JSON.stringify({ po: issue.key, request }));
+        // Never log the supplier contact or phone: this runs every five minutes.
+        console.log(JSON.stringify({ po: issue.key, request: request.id, kind: request.kind }));
       }
     }
     nextPageToken = page.nextPageToken;
-  } while (nextPageToken);
+    pages += 1;
+  } while (nextPageToken && pages < MAX_PAGES);
+  if (nextPageToken) console.log(JSON.stringify({ poll: "page cap reached", project, pages }));
 }

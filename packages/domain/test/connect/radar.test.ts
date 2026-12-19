@@ -13,4 +13,9 @@ describe("looksRisky", () => {
     expect(looksRisky(["Company announces a new product line"])).toBe(false);
     expect(looksRisky(["Quarterly earnings beat expectations"])).toBe(false);
   });
+
+  test("matches whole words, not fragments", () => {
+    expect(looksRisky(["New warehouse software for award-winning teams"])).toBe(false);
+    expect(looksRisky(["Upgraded firewall and forward logistics"])).toBe(false);
+  });
 });

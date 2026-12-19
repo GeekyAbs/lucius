@@ -46,6 +46,7 @@ export async function createPhoneCall(input: CallInput): Promise<{ callId: strin
       agent_override: { agent: { webhook_url: input.webhookUrl } },
       honor_internal_dnc: true,
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`retell create call: ${res.status} ${await res.text()}`);
   const body = (await res.json()) as { call_id?: string };

@@ -25,7 +25,7 @@ export const ConnectSettings = z.object({
   }),
   callWindow: CallWindow,
   perContactDailyCap: z.int().positive(),
-  /** Overrides the supplier number while testing the call flow. */
+  /** Used as the fallback number when a request names none. */
   testPhone: z.string().nullable().default(null),
 });
 export type ConnectSettings = z.infer<typeof ConnectSettings>;

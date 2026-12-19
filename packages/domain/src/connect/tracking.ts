@@ -20,7 +20,7 @@ export type TrackingStatus = z.infer<typeof TrackingStatus>;
 
 /** Best guess from the number's shape, or null when it is ambiguous. */
 export function guessCarrier(number: string): TrackingCarrier | null {
-  const n = number.trim().toUpperCase();
+  const n = number.replace(/[\s-]/g, "").toUpperCase();
   if (/^1Z[0-9A-Z]{16}$/.test(n)) return "ups";
   if (/^(94|92|93|95)\d{20}$/.test(n) || /^\d{20,22}$/.test(n)) return "usps";
   if (/^\d{12}$/.test(n) || /^\d{15}$/.test(n)) return "fedex";

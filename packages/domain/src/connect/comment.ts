@@ -4,7 +4,7 @@ import type { ConnectResult } from "./protocol.ts";
  * A Connect comment: the human summary, then the machine block core parses.
  * ADF so it lands in Jira as readable text plus a ```lucius code block.
  */
-export function connectComment(summary: string, result: ConnectResult): object {
+export function connectComment(summary: string, result: ConnectResult) {
   return {
     type: "doc",
     version: 1,

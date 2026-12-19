@@ -2,41 +2,28 @@ import { kvs } from "@forge/kvs";
 import {
   ConnectRequest,
   type LineSnapshot,
-  capAllows,
   normalizePhone,
   storageKey,
   withinCallWindow,
 } from "@lucius/domain";
 import { addComment, loadPo, textAdf, webTriggerUrl } from "../jira.ts";
 import { createPhoneCall } from "../providers/retell.ts";
-import { claimRequest } from "../requests.ts";
+import { claimRequest, releaseRequest, reserveContactCall } from "../requests.ts";
 import { getSettings } from "../settings.ts";
 
 const CALL_TTL = { ttl: { unit: "DAYS", value: 14 } } as const;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** An IANA zone we can format in, or UTC when the request's zone is missing or bad. */
-function safeZone(zone: string | null | undefined): string {
-  const wanted = zone ?? "UTC";
+/** An IANA zone we can format in, or null when it is missing or not a zone. */
+function ianaZone(zone: string | null | undefined): string | null {
+  if (!zone) return null;
   try {
-    new Intl.DateTimeFormat("en", { timeZone: wanted });
-    return wanted;
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return zone;
   } catch {
-    return "UTC";
+    return null;
   }
-}
-
-async function contactCallTimes(phone: string): Promise<string[]> {
-  const stored = await kvs.get(storageKey.contactCalls(phone));
-  return Array.isArray(stored) ? stored.filter((at): at is string => typeof at === "string") : [];
-}
-
-async function recordContactCall(phone: string, at: Date): Promise<void> {
-  const cutoff = at.getTime() - DAY_MS;
-  const recent = (await contactCallTimes(phone)).filter((iso) => Date.parse(iso) > cutoff);
-  await kvs.set(storageKey.contactCalls(phone), [...recent, at.toISOString()]);
 }
 
 function callVariables(
@@ -44,8 +31,7 @@ function callVariables(
   poNumber: string,
   lines: LineSnapshot[],
 ): Record<string, string> {
-  const wanted = lines.filter((line) => request.lineKeys.includes(line.key));
-  const details = (wanted.length > 0 ? wanted : lines)
+  const details = lines
     .map(
       (line) =>
         `line ${line.lineNo}: ${line.partNumber} "${line.description}", ${line.qtyOrdered} ${line.uom}, promised ${line.promised ?? "no date"}`,
@@ -82,29 +68,62 @@ export async function handleCall(
     return;
   }
 
-  const timezone = safeZone(request.supplier?.timezone);
+  // Never silently assume UTC: that could dial the supplier in the middle of their night.
+  const timezone = ianaZone(request.supplier?.timezone);
+  if (!timezone) {
+    console.log(
+      JSON.stringify({ po: poKey, request: request.id, skipped: "no supplier time zone" }),
+    );
+    return;
+  }
   if (!withinCallWindow(now, timezone, settings.callWindow)) {
     console.log(
       JSON.stringify({ po: poKey, request: request.id, skipped: "outside call hours", timezone }),
     );
     return;
   }
-  if (!capAllows(await contactCallTimes(phone), now, settings.perContactDailyCap)) {
-    console.log(JSON.stringify({ po: poKey, request: request.id, skipped: "contact cap" }));
+
+  const loaded = await loadPo(poKey);
+  if (!loaded) {
+    if (await claimRequest(request.id)) {
+      await addComment(
+        poKey,
+        textAdf(
+          `I could not place the call for ${request.id}: the PO data is missing on this request.`,
+        ),
+      );
+    }
     return;
   }
+  const lines = loaded.lines.filter((line) => request.lineKeys.includes(line.key));
+  if (lines.length === 0) {
+    if (await claimRequest(request.id)) {
+      await addComment(
+        poKey,
+        textAdf(
+          `I could not place the call for ${request.id}: none of the requested lines exist on this PO.`,
+        ),
+      );
+    }
+    return;
+  }
+
   if (!(await claimRequest(request.id))) return;
+  const slot = await reserveContactCall(phone, now, settings.perContactDailyCap);
+  if (slot !== "ok") {
+    await releaseRequest(request.id);
+    console.log(JSON.stringify({ po: poKey, request: request.id, skipped: slot }));
+    return;
+  }
 
   try {
-    const loaded = await loadPo(poKey);
-    if (!loaded) throw new Error("the PO data is missing on this request");
     const { callId } = await createPhoneCall({
       toNumber: phone,
       webhookUrl: await webTriggerUrl("provider-callback"),
       requestId: request.id,
       metadata: { poKey, requestId: request.id, source },
       variables: {
-        ...callVariables(request, loaded.po.poNumber, loaded.lines),
+        ...callVariables(request, loaded.po.poNumber, lines),
         call_purpose:
           source === "quote"
             ? "Ask for a quote, availability and lead time for these parts"
@@ -117,7 +136,6 @@ export async function handleCall(
         { requestId: request.id, poKey, lineKeys: request.lineKeys, contactPhone: phone, source },
         CALL_TTL,
       );
-      await recordContactCall(phone, now);
     } catch (err) {
       // The call is already out; say so instead of pretending it failed.
       console.error(

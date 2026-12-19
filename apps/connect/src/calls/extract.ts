@@ -1,6 +1,7 @@
 import { chat } from "@forge/llm";
 import {
   type CheckedReply,
+  CONFIDENT,
   type IsoDate,
   type LineSnapshot,
   ReaderOutput,
@@ -10,7 +11,6 @@ import {
 
 const FIRST_MODEL = "claude-haiku-5-5";
 const SECOND_MODEL = "claude-sonnet-5-5";
-const CONFIDENT = 0.75;
 const TOOL = "report_changes";
 
 const SYSTEM = `You read one phone call transcript between a Lucius AI assistant calling for the buyer and a supplier, about a purchase order, and report what the supplier said changes, by calling ${TOOL} exactly once.
@@ -110,6 +110,12 @@ export async function readCall(
 
   const first = check(await extract(ask, FIRST_MODEL, transcript, lines, today));
   if (!shaky(first)) return first;
-  const second = check(await extract(ask, SECOND_MODEL, transcript, lines, today));
-  return second ?? first;
+  try {
+    const second = check(await extract(ask, SECOND_MODEL, transcript, lines, today));
+    return second ?? first;
+  } catch (err) {
+    // A quota error on the retry must not throw away the read we already have.
+    if (!isQuotaError(err)) throw err;
+    return first;
+  }
 }

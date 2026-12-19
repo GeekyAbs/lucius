@@ -32,6 +32,7 @@ interface CallContext {
 interface Seen {
   state?: string;
   at?: string;
+  lease?: string;
 }
 
 /** Processes one verified Retell webhook. Safe to call twice for the same event. */
@@ -44,18 +45,24 @@ export async function handleRetellEvent(rawBody: string): Promise<void> {
     if (event === "call_analyzed") await analyze(call);
     await kvs.set(dedupe, { state: "done", at: new Date().toISOString() }, TTL);
   } catch (err) {
-    await kvs.delete(dedupe);
+    // Keep a failed marker: a retry may redo it, but it is never silently lost.
+    await kvs.set(
+      dedupe,
+      { state: "failed", at: new Date().toISOString(), error: String(err).slice(0, 500) },
+      TTL,
+    );
     throw err;
   }
 }
 
 /**
- * Claims one event atomically. A delivery that finds a fresh `processing` marker
- * returns false; a stale one (a crashed invocation) is taken over.
+ * Claims one event. A fresh `processing` marker means another invocation is on it;
+ * a stale one (a crashed run) or a `failed` one is taken over under a new lease.
  */
 async function claimEvent(dedupe: string): Promise<boolean> {
   const now = Date.now();
-  const marker = { state: "processing", at: new Date(now).toISOString() };
+  const lease = crypto.randomUUID();
+  const marker = { state: "processing", at: new Date(now).toISOString(), lease };
   try {
     await kvs.set(dedupe, marker, { ...TTL, keyPolicy: "FAIL_IF_EXISTS" });
     return true;
@@ -66,7 +73,9 @@ async function claimEvent(dedupe: string): Promise<boolean> {
       return false;
     }
     await kvs.set(dedupe, marker, TTL);
-    return true;
+    // Last writer wins, so only the writer whose lease survived may proceed.
+    const confirmed = (await kvs.get(dedupe)) as Seen | undefined;
+    return confirmed?.lease === lease;
   }
 }
 
@@ -82,6 +91,8 @@ async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
     console.warn(JSON.stringify({ call: call.call_id, po: context.poKey, skipped: "no PO" }));
     return;
   }
+  // Only the lines the request was about: a call for one line must not move others.
+  const lines = loaded.lines.filter((line) => context.lineKeys.includes(line.key));
 
   const transcript = call.transcript ?? "";
   const transcriptUrl =
@@ -93,7 +104,7 @@ async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
   if (transcript) {
     const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
     try {
-      const checked = await readCall(transcript, loaded.lines, today);
+      const checked = await readCall(transcript, lines, today);
       if (checked) {
         changes = checked.result.changes;
       } else {

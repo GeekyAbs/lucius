@@ -6,7 +6,7 @@ import {
   type TrackingStatus,
 } from "@lucius/domain";
 import { addComment, textAdf } from "../jira.ts";
-import { trackShipment, type TrackResult } from "../providers/tracking.ts";
+import { trackShipment, errorText, type TrackResult } from "../providers/tracking.ts";
 import { claimRequest, markRequestDone } from "../requests.ts";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -24,7 +24,9 @@ const STATUS_WORDS: Record<TrackingStatus, string> = {
 };
 
 function describe(number: string, result: TrackResult): string {
-  if (result.error) return `Tracking ${number}: the carrier could not find it (${result.error}).`;
+  if (result.error !== undefined) {
+    return `Tracking ${number}: the carrier could not find it (${errorText(result.error)}).`;
+  }
   const status = result.status ?? "unknown";
   const latest = result.events.at(-1);
   const scan = latest
@@ -54,8 +56,8 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
   if (!(await claimRequest(request.id))) return;
 
   const lines: string[] = [];
-  try {
-    for (const ref of refs) {
+  for (const ref of refs) {
+    try {
       const carrier = ref.carrier ?? guessCarrier(ref.number);
       if (!carrier) {
         lines.push(`Tracking ${ref.number} for ${ref.lineKey}: I cannot tell the carrier.`);
@@ -63,7 +65,12 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
       }
       const result = await trackShipment(carrier, ref.number);
       lines.push(`${ref.lineKey}: ${describe(ref.number, result)}`);
+    } catch (err) {
+      // One bad number must not throw away the others.
+      lines.push(`${ref.lineKey}: tracking ${ref.number} failed: ${message(err)}`);
     }
+  }
+  try {
     const result = ConnectResult.parse({
       requestId: request.id,
       source: "track",

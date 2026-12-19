@@ -5,6 +5,7 @@ import {
   appAccountId,
   deleteMarker,
   listProjects,
+  projectExists,
   readMarker,
   webTriggerUrl,
   writeMarker,
@@ -42,28 +43,30 @@ export const adminResolver = makeResolver({
   saveSettings: async ({ payload }: Request<{ settings: unknown }>) => {
     const settings = ConnectSettings.parse(payload.settings);
     const previous = await getSettings();
+    const project = settings.procurementProjectKey;
     let marker: ConnectMarker | null = null;
 
-    if (settings.procurementProjectKey) {
-      const existing = await readMarker(settings.procurementProjectKey);
+    if (project) {
+      if (!(await projectExists(project))) {
+        throw new Error(`Project ${project} was not found, or you cannot see it`);
+      }
+      const existing = await readMarker(project);
       marker = ConnectMarker.parse({
         accountId: await appAccountId(),
         installedAt: existing?.installedAt ?? new Date().toISOString(),
         capabilities: capabilitiesFor(settings),
       });
-      // Write the marker first: if the admin lacks project permission, nothing is saved.
-      await writeMarker(settings.procurementProjectKey, marker);
     }
 
-    // A marker left behind on a project Connect no longer serves would make core trust it.
-    if (
-      previous.procurementProjectKey &&
-      previous.procurementProjectKey !== settings.procurementProjectKey
-    ) {
+    // Settings first: if a marker write fails after this, the page reloads the new
+    // project and the admin can simply save again (no half-marked pair of projects).
+    await saveSettings(settings);
+
+    if (previous.procurementProjectKey && previous.procurementProjectKey !== project) {
       await deleteMarker(previous.procurementProjectKey);
     }
+    if (project && marker) await writeMarker(project, marker);
 
-    await saveSettings(settings);
     return { settings, marker };
   },
   testCall: async ({ payload }: Request<{ phone: unknown }>) => {

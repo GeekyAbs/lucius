@@ -36,7 +36,6 @@ export const ConnectRequest = z.object({
         number: z.string().min(1),
       }),
     )
-    .min(1)
     .optional(),
   /** Alternate suppliers to ask for a quote, when core knows them. */
   alternates: z
@@ -48,7 +47,6 @@ export const ConnectRequest = z.object({
         phone: z.string().min(6),
       }),
     )
-    .min(1)
     .optional(),
 });
 export type ConnectRequest = z.infer<typeof ConnectRequest>;

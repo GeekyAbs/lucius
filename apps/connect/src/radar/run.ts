@@ -4,7 +4,9 @@ import { addComment, listPos, readSupplierDirectory } from "../jira.ts";
 import { searchExa } from "../providers/exa.ts";
 import { getSettings } from "../settings.ts";
 
-const TTL = { ttl: { unit: "DAYS", value: 2 } } as const;
+const DONE_TTL = { ttl: { unit: "DAYS", value: 2 } } as const;
+const LOCK_TTL = { ttl: { unit: "HOURS", value: 1 } } as const;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Hourly: searches near each supplier's country and comments on the POs it
@@ -32,36 +34,57 @@ export async function runRadar(): Promise<void> {
   }
 
   const today = new Date().toISOString().slice(0, 10);
+  const since = new Date(Date.now() - WEEK_MS).toISOString();
+
   for (const supplier of suppliers) {
     const poKeys = bySupplier.get(supplier.id) ?? [];
     if (poKeys.length === 0) continue;
 
     const seenKey = storageKey.radar(supplier.id, today);
     if ((await kvs.get(seenKey)) !== undefined) continue;
+    try {
+      // Claim the day before searching, so overlapping runs do not both alert.
+      await kvs.set(
+        seenKey,
+        { state: "running", at: new Date().toISOString() },
+        {
+          keyPolicy: "FAIL_IF_EXISTS",
+          ...LOCK_TTL,
+        },
+      );
+    } catch {
+      continue;
+    }
 
-    const query = `news today: port congestion, customs delays, strikes or factory shutdowns affecting suppliers in ${supplier.country}`;
-    const results = await searchExa(query, supplier.country).catch((err: unknown) => {
+    try {
+      const query = `news this week: port congestion, customs delays, strikes or factory shutdowns affecting suppliers in ${supplier.country}`;
+      const results = await searchExa(query, supplier.country, since);
+      const texts = results.flatMap((r) => [r.title ?? "", ...(r.highlights ?? []), r.text ?? ""]);
+
+      if (results.length > 0 && looksRisky(texts)) {
+        const summary = `Risk radar near ${supplier.name} (${supplier.country}): ${results
+          .slice(0, 3)
+          .map((r) => (r.title ? `${r.title} (${r.url})` : r.url))
+          .join("; ")}`;
+        const result = ConnectResult.parse({
+          requestId: null,
+          source: "radar",
+          changes: [],
+          transcriptUrl: null,
+        });
+        for (const poKey of poKeys) {
+          await addComment(poKey, connectComment(summary, result));
+        }
+      }
+      await kvs.set(
+        seenKey,
+        { state: "done", at: new Date().toISOString(), urls: results.map((r) => r.url) },
+        DONE_TTL,
+      );
+    } catch (err) {
+      // Do not suppress tomorrow's alert because today's search or comment failed.
+      await kvs.delete(seenKey);
       console.error(JSON.stringify({ radar: supplier.id, error: String(err) }));
-      return [];
-    });
-    await kvs.set(seenKey, { at: new Date().toISOString(), urls: results.map((r) => r.url) }, TTL);
-    if (results.length === 0) continue;
-
-    const texts = results.flatMap((r) => [r.title ?? "", ...(r.highlights ?? []), r.text ?? ""]);
-    if (!looksRisky(texts)) continue;
-
-    const summary = `Risk radar near ${supplier.name} (${supplier.country}): ${results
-      .slice(0, 3)
-      .map((r) => r.title ?? r.url)
-      .join("; ")}`;
-    const result = ConnectResult.parse({
-      requestId: null,
-      source: "radar",
-      changes: [],
-      transcriptUrl: null,
-    });
-    for (const poKey of poKeys) {
-      await addComment(poKey, connectComment(summary, result));
     }
   }
 }

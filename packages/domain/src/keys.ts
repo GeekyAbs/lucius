@@ -34,7 +34,7 @@ export const storageKey = {
   call: (callId: string) => `call:${callId}`,
   contactCalls: (phone: string) => `contact-calls:${phone}`,
   webhook: (event: string, callId: string) => `webhook:${event}:${callId}`,
-  radar: (supplierId: string, day: string) => `radar:${supplierId}:${day}`,
+  radar: (supplierId: SupplierId, day: string) => `radar:${supplierId}:${day}`,
 } as const;
 
 /** Review card ids name the PO and the reply they came from, so cards list by PO. */

@@ -14,7 +14,12 @@ import {
 } from "@forge/react";
 import ForgeReconciler from "@forge/react";
 import { invoke } from "@forge/bridge";
-import { ConnectSettings, DEFAULT_CONNECT_SETTINGS, type ConnectMarker } from "@lucius/domain";
+import {
+  ConnectSettings,
+  DEFAULT_CONNECT_SETTINGS,
+  normalizePhone,
+  type ConnectMarker,
+} from "@lucius/domain";
 
 interface AdminState {
   settings: ConnectSettings;
@@ -66,6 +71,7 @@ const AdminPage = () => {
   const [projects, setProjects] = useState<{ key: string; name: string }[]>([]);
   const [marker, setMarker] = useState<ConnectMarker | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -87,13 +93,22 @@ const AdminPage = () => {
   useEffect(() => {
     invoke<AdminState>("getState")
       .then((result) => apply("projects" in result ? result : result.body))
-      .catch((err: unknown) =>
-        setNotice({ appearance: "error", title: "Could not load settings", body: message(err) }),
-      )
+      .catch((err: unknown) => {
+        setLoadError(message(err));
+        setNotice({ appearance: "error", title: "Could not load settings", body: message(err) });
+      })
       .finally(() => setLoaded(true));
   }, []);
 
   const save = async () => {
+    if (testPhone.trim() && !normalizePhone(testPhone)) {
+      setNotice({
+        appearance: "error",
+        title: "Check the test phone",
+        body: "Use E.164, for example +13125550142.",
+      });
+      return;
+    }
     const candidate = {
       procurementProjectKey: projectKey,
       features,
@@ -161,6 +176,18 @@ const AdminPage = () => {
       <Box>
         <Spinner label="Loading Lucius Connect settings" />
       </Box>
+    );
+  }
+
+  if (loadError) {
+    // Never show a default-valued form here: saving it would overwrite the real config.
+    return (
+      <Stack space="space.300">
+        <Heading as="h1">Lucius Connect</Heading>
+        <SectionMessage appearance="error" title="Could not load settings">
+          <Text>{loadError}</Text>
+        </SectionMessage>
+      </Stack>
     );
   }
 

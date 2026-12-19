@@ -13,7 +13,11 @@ export type ExaResult = z.infer<typeof ExaResult>;
 const ExaResponse = z.object({ results: z.array(ExaResult).default([]) });
 
 /** Web search that reads like a question, localized to the supplier's country when known. */
-export async function searchExa(query: string, country?: string): Promise<ExaResult[]> {
+export async function searchExa(
+  query: string,
+  country?: string,
+  since?: string,
+): Promise<ExaResult[]> {
   const key = process.env.EXA_API_KEY;
   if (!key) throw new Error("EXA_API_KEY is not set");
 
@@ -26,7 +30,9 @@ export async function searchExa(query: string, country?: string): Promise<ExaRes
       numResults: 5,
       contents: { highlights: true },
       ...(country ? { userLocation: country } : {}),
+      ...(since ? { startPublishedDate: since } : {}),
     }),
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`exa search: ${res.status} ${await res.text()}`);
   return ExaResponse.parse(await res.json()).results;

@@ -58,6 +58,7 @@ export async function deleteMarker(projectKey: string): Promise<void> {
 
 /** Projects the acting admin can see, for the admin page's picker. Pages until Jira says it is the last page. */
 export async function listProjects(): Promise<{ key: string; name: string }[]> {
+  const MAX_PROJECTS = 500;
   const projects: { key: string; name: string }[] = [];
   let startAt = 0;
   for (;;) {
@@ -70,10 +71,16 @@ export async function listProjects(): Promise<{ key: string; name: string }[]> {
     };
     const page = body.values ?? [];
     projects.push(...page.map(({ key, name }) => ({ key, name })));
-    if (body.isLast !== false || page.length === 0) break;
+    if (body.isLast !== false || page.length === 0 || projects.length >= MAX_PROJECTS) break;
     startAt += page.length;
   }
   return projects;
+}
+
+/** Whether the acting admin can see this project at all. Used before writing the marker. */
+export async function projectExists(projectKey: string): Promise<boolean> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}`);
+  return res.ok;
 }
 
 /** The PO behind an issue, or null when it is not a Lucius PO. Same shape core loads. */
@@ -156,8 +163,12 @@ export async function readSupplierDirectory(projectKey: string): Promise<Supplie
     .requestJira(route`/rest/api/3/project/${projectKey}/properties/${PROPERTY.suppliers}`);
   if (res.status === 404) return [];
   const { value } = (await json(res, "supplier directory")) as { value: unknown };
-  const parsed = Supplier.array().safeParse(value);
-  return parsed.success ? parsed.data : [];
+  // One malformed supplier must not blind the radar for all the others.
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const supplier = Supplier.safeParse(entry);
+    return supplier.success ? [supplier.data] : [];
+  });
 }
 
 /** Open POs in a project with their parsed `lucius.po` property. */

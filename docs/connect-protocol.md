@@ -42,7 +42,7 @@ Beyond the common fields, each kind carries what Connect cannot read from Jira (
 - **track**: `tracking: [{ lineKey, carrier, number }]` (`carrier` may be null; Connect guesses from the number).
 - **quote**: `alternates: [{ name, timezone, contactName, phone }]`; Connect calls the first one.
 
-Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing.
+Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing, with two stated fallbacks: a call with no supplier phone uses the admin page's test phone, and a call whose supplier time zone is missing or invalid is skipped rather than dialled at an assumed hour. A quote calls the first alternate that has a usable phone number, not strictly the first entry.
 
 ## Supplier directory
 
