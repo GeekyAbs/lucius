@@ -89,8 +89,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw error;
   }
 
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  // Some writes (entity properties, issue edits) succeed with an empty body.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export interface SearchResult {
