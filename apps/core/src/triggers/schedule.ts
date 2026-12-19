@@ -1,6 +1,7 @@
 import { IssueKey } from "@lucius/domain";
 import { forgeChaseDeps } from "../chase/deps.ts";
 import { digest, type DigestDeps } from "../chase/digest.ts";
+import type { SurveyDeps } from "../chase/survey.ts";
 import { watch } from "../chase/watch.ts";
 import { request, searchIssues } from "../jira/client.ts";
 import { unreceivedLinesJql } from "../jira/links.ts";
@@ -11,7 +12,7 @@ import { refreshLines } from "../plan/refresh.ts";
 
 const MAX_LINES = 1000;
 
-const deps: DigestDeps = {
+export const surveyDeps: SurveyDeps = {
   chase: forgeChaseDeps,
   async loadPo(poKey) {
     const loaded = await loadPo(poKey);
@@ -26,6 +27,10 @@ const deps: DigestDeps = {
     );
     return [...new Set(keys)];
   },
+};
+
+const digestDeps: DigestDeps = {
+  ...surveyDeps,
   // https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-notify-post
   notify: (issueKey, accountId, { subject, text, html }) =>
     request(`/rest/api/3/issue/${encodeURIComponent(issueKey)}/notify`, {
@@ -36,10 +41,10 @@ const deps: DigestDeps = {
 };
 
 export async function onWatch(): Promise<void> {
-  console.log(JSON.stringify({ event: "watch.done", ...(await watch(deps)) }));
+  console.log(JSON.stringify({ event: "watch.done", ...(await watch(surveyDeps)) }));
 }
 
 export async function onDigest(): Promise<void> {
-  const { emailed, failed } = await digest(deps);
+  const { emailed, failed } = await digest(digestDeps);
   console.log(JSON.stringify({ event: "digest.done", emailed: emailed.length, failed }));
 }

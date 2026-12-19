@@ -16,6 +16,7 @@ export function fakePlan(
     comments: [] as { key: string; body: AdfDoc; internal?: boolean }[],
     cards: [] as ReviewCard[],
     history: past,
+    agreed: new Map<string, IsoDate>(),
   };
   const deps: PlanDeps = {
     fetchIssues: async (keys) => keys.flatMap((key) => byKey.get(key) ?? []),
@@ -32,6 +33,7 @@ export function fakePlan(
     saveCard: async (card) => {
       writes.cards.push(card);
     },
+    agreedDate: async (_poKey, lineKey) => writes.agreed.get(lineKey) ?? null,
     getHistory: async () => [...writes.history],
     updateHistory: async (_supplier, change) => {
       writes.history = change([...writes.history]);

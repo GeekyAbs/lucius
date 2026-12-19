@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { Change, LineSnapshot, applyChanges, decide } from "../../src/index.ts";
+import { Change, IsoDate, LineSnapshot, applyChanges, decide } from "../../src/index.ts";
 
 const line = (overrides: Record<string, unknown> = {}) =>
   LineSnapshot.parse({
@@ -33,6 +33,14 @@ test("confident dates and quantities apply; price, swaps and unsure reads go to 
     { change: swap, reasons: ["substitutions need a buyer"] },
     { change: unsure, reasons: ["confidence 0.5 is below 0.75"] },
   ]);
+});
+
+test("a date inside the push-out we offered is no slip, beyond it only the extra days are", () => {
+  const agreed = IsoDate.parse("2026-12-29");
+  const on = applyChanges(line(), [change("ship_date", "2026-12-29")], agreed);
+  expect(on).toMatchObject({ slipDays: 0, line: { status: "confirmed", promised: "2026-12-29" } });
+  const beyond = applyChanges(line(), [change("ship_date", "2026-12-31")], agreed);
+  expect(beyond).toMatchObject({ slipDays: 2, line: { status: "delayed" } });
 });
 
 test("a later ship date moves the promise and marks the line delayed", () => {

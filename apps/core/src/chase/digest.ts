@@ -41,6 +41,15 @@ function compose(pos: readonly SurveyedPo[], now: Date): Email | null {
       ),
     ],
     [
+      "The build moved: ask the supplier?",
+      pos.flatMap((found) =>
+        found.asks.map(
+          ({ lineKey, askFor, because }) =>
+            `${name(found)}: ${lineKey} by ${askFor}, because ${because.key} moved to ${because.to}`,
+        ),
+      ),
+    ],
+    [
       "Suppliers gone quiet",
       pos
         .filter(({ decision }) => decision.action === "give_up")

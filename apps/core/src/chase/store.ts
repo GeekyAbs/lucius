@@ -1,5 +1,12 @@
-import { kvs } from "@forge/kvs";
-import { ChaseState, ConfirmLink, NEW_CHASE, storageKey } from "@lucius/domain";
+import { WhereConditions, kvs } from "@forge/kvs";
+import {
+  BuildAsk,
+  ChaseState,
+  ConfirmLink,
+  NEW_CHASE,
+  storageKey,
+  type IsoDate,
+} from "@lucius/domain";
 
 /** Longer than any function may run, so a claim this old belongs to a run that died. */
 const LEASE_MS = 15 * 60_000;
@@ -57,3 +64,22 @@ export const getLink = async (token: string): Promise<ConfirmLink | undefined> =
 
 export const saveLink = (token: string, link: ConfirmLink, days: number): Promise<void> =>
   kvs.set(storageKey.confirm(token), link, { ttl: { unit: "DAYS", value: days } });
+
+/** Requests raised on one PO because the build moved, one per line. */
+export async function getAsks(poKey: string): Promise<BuildAsk[]> {
+  const { results } = await kvs
+    .query()
+    .where("key", WhereConditions.beginsWith(storageKey.asksOf(poKey)))
+    .limit(100)
+    .getMany<unknown>();
+  return results.flatMap(({ value }) => BuildAsk.safeParse(value).data ?? []);
+}
+
+export const saveAsk = (ask: BuildAsk): Promise<void> =>
+  kvs.set(storageKey.ask(ask.poKey, ask.lineKey), ask);
+
+/** The date a supplier may ship by because we offered it, or null. */
+export async function agreedDate(poKey: string, lineKey: string): Promise<IsoDate | null> {
+  const ask = BuildAsk.safeParse(await kvs.get(storageKey.ask(poKey, lineKey))).data;
+  return ask?.playbook === "push_out" && ask.status === "sent" ? ask.askFor : null;
+}

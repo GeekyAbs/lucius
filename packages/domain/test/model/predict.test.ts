@@ -104,6 +104,17 @@ describe("recording history", () => {
     ]);
   });
 
+  test("a delay we asked for replaces the old promise, so it is not held against them", () => {
+    const before = recordPromise([], line, { from: null, to: date("2026-12-20"), at });
+    const after = recordPromise(before, line, {
+      from: date("2026-12-20"),
+      to: date("2026-12-29"),
+      at,
+      agreed: true,
+    });
+    expect(after.map((e) => (e.kind === "promise" ? e.promised : null))).toEqual(["2026-12-29"]);
+  });
+
   test("a receipt is recorded once, with the promise it answers", () => {
     const once = recordReceipt([], line, {
       promised: date("2026-12-20"),

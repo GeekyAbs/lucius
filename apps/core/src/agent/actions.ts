@@ -10,6 +10,7 @@ import {
   daysBetween,
   lineSlip,
   supplierDrift,
+  type BuildAsk,
   type LineSnapshot,
   type ReviewCard,
   type Supplier,
@@ -19,6 +20,7 @@ import type { ExpediterDeps } from "./deps.ts";
 import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
+import { sendAsk } from "../chase/reverse.ts";
 import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
 import { logFailure } from "../log.ts";
 import { autonomyComment, reviewComment } from "./protocol.ts";
@@ -216,7 +218,12 @@ async function linesFor(
 async function explainSlip(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{ slips: SlipResult[]; openCards: ReviewCard[]; truncated: boolean }> {
+): Promise<{
+  slips: SlipResult[];
+  openCards: ReviewCard[];
+  openAsks: BuildAsk[];
+  truncated: boolean;
+}> {
   const issueKey = readIssueKey(payload, "issueKey", true);
   const { lines, poKeys } = await linesFor(deps, issueKey);
 
@@ -229,7 +236,9 @@ async function explainSlip(
   }
 
   const openCards = (await Promise.all(poKeys.map((key) => deps.store.openCards(key)))).flat();
-  return { slips, openCards, truncated: chainCut || lines.length > MAX_LINES };
+  const asks = (await Promise.all(poKeys.map((key) => deps.chase.getAsks(key)))).flat();
+  const openAsks = asks.filter(({ status }) => status === "open");
+  return { slips, openCards, openAsks, truncated: chainCut || lines.length > MAX_LINES };
 }
 
 async function chasePo(
@@ -407,6 +416,44 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
   };
 }
 
+/** Sends or drops the request Lucius drafted for a line when the build moved. */
+async function decideBuildAsk(deps: ExpediterDeps, payload: ActionPayload): Promise<BuildAsk> {
+  readConfirmation(payload, "confirmDecision");
+  const lineKey = readIssueKey(payload, "lineKey", true);
+  const { decision } = payload;
+  if (decision !== "send" && decision !== "dismiss") {
+    throw new ActionInputError(`"decision" must be send or dismiss.`);
+  }
+
+  const poKey = (await deps.getIssue(lineKey)).fields.parent?.key;
+  const loaded = poKey ? await deps.loadPo(poKey) : null;
+  const line = loaded?.lines.find(({ key }) => key === lineKey);
+  if (!poKey || !loaded || !line) {
+    throw new ActionInputError(`${lineKey} is not a line on a Lucius purchase order.`);
+  }
+  const poIssue = await deps.getIssue(poKey);
+  if (!(await deps.canEditIssue(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to decide this request.");
+  }
+  const ask = (await deps.chase.getAsks(poKey)).find(
+    (entry) => entry.lineKey === lineKey && entry.status === "open",
+  );
+  if (!ask) throw new ActionInputError(`No open request for ${lineKey}.`);
+
+  if (decision === "dismiss") {
+    const dismissed: BuildAsk = { ...ask, status: "dismissed" };
+    await deps.chase.saveAsk(dismissed);
+    return dismissed;
+  }
+  try {
+    await sendAsk(deps.chase, ask, { po: loaded.po, line });
+  } catch (error) {
+    if (error instanceof ChaseTooSoonError) throw new ActionInputError(error.message);
+    throw error;
+  }
+  return { ...ask, status: "sent" };
+}
+
 /** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */
 async function setChaseAutonomy(
   deps: ExpediterDeps,
@@ -478,7 +525,7 @@ function action<T>(
   };
 }
 
-/** The six actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
+/** The seven actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
 export function createExpediterActions(deps: ExpediterDeps) {
   return {
     listAtRiskBuilds: action((payload) => listAtRiskBuilds(deps, payload)),
@@ -486,6 +533,7 @@ export function createExpediterActions(deps: ExpediterDeps) {
     chasePo: action((payload) => chasePo(deps, payload)),
     confirmReviewCard: action((payload, actor) => confirmReviewCard(deps, payload, actor)),
     supplierProfile: action((payload) => supplierProfile(deps, payload)),
+    decideBuildAsk: action((payload) => decideBuildAsk(deps, payload)),
     setChaseAutonomy: action((payload, actor) => setChaseAutonomy(deps, payload, actor)),
   };
 }

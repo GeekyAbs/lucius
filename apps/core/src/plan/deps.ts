@@ -3,6 +3,7 @@ import { request, searchIssues } from "../jira/client.ts";
 import { commentPayload } from "../jira/comment.ts";
 import { issuesByKeysJql } from "../jira/links.ts";
 import { expediterStore } from "../agent/storage.ts";
+import { agreedDate } from "../chase/store.ts";
 import type { PlanDeps } from "./apply.ts";
 
 const issuePath = (key: string) => `/rest/api/3/issue/${encodeURIComponent(key)}`;
@@ -30,6 +31,7 @@ export const forgePlanDeps: PlanDeps = {
       asApp: true,
     }),
   saveCard: (card) => expediterStore.saveReviewCard(card),
+  agreedDate,
   getHistory: (supplierId) => expediterStore.getHistory(supplierId),
   updateHistory: (supplierId, change) => expediterStore.updateHistory(supplierId, change),
   supplierName: async (po) =>

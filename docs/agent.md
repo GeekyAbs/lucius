@@ -1,21 +1,21 @@
 # Expediter agent and MCP tools
 
-Expediter is the Rovo agent in Lucius core. It answers "what's late and why", chases a supplier when you ask, and records your decision on a review card. The same six actions are exposed as MCP tools, so Claude Code, Cursor or any MCP client can do what the agent does in Rovo chat.
+Expediter is the Rovo agent in Lucius core. It answers "what's late and why", chases a supplier when you ask, and records your decision on a review card. The same seven actions are exposed as MCP tools, so Claude Code, Cursor or any MCP client can do what the agent does in Rovo chat.
 
 ## How the agent and MCP share one set of actions
 
-Both the `rovo:agent` and the `rovo:mcp` module list the same six `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
+Both the `rovo:agent` and the `rovo:mcp` module list the same seven `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
 
 | Manifest module | Key                    | What it holds                                              |
 | --------------- | ---------------------- | ---------------------------------------------------------- |
 | `rovo:agent`    | `expediter`            | Prompt, conversation starters, the actions, the skill      |
 | `rovo:skill`    | `chase-and-confirm`    | The chase workflow in `skills/chase-and-confirm`           |
 | `rovo:mcp`      | `lucius-expediter-mcp` | The same actions as MCP tools                              |
-| `action`        | six keys               | Entry points in `agent/handlers.ts`, logic in `actions.ts` |
+| `action`        | seven keys             | Entry points in `agent/handlers.ts`, logic in `actions.ts` |
 
 `app.rovo` (`tag`, `description`, `keywords`) is set because Forge requires it for `rovo:mcp` apps from 5 January 2027.
 
-## The six actions
+## The seven actions
 
 Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every input is validated before it reaches Jira, because the model extracts inputs from chat and can get them wrong:
 
@@ -25,6 +25,7 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 - **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is applied to its line first, like a trusted reply; a later ship date also moves the work the line blocks, and `moved` lists the items whose due date changed
 - **`supplier-profile`**: the supplier record and delivery history behind a PO, with `reliability`: the usual slip in days, its spread and how many deliveries it rests on
 
+- **`decide-build-ask`**: sends or dismisses a request Lucius drafted because the build moved; `explain-slip` lists them in `openAsks`
 - **`set-chase-autonomy`**: sets who chases the supplier behind a PO, for one playbook or all of them
 
 ## Who chases: playbooks and autonomy
@@ -40,6 +41,15 @@ Every chase has a playbook, and each supplier sets who runs it: `lead` (Lucius w
 | `push_out`   | The build needs it later. Same rule as `expedite`                                                                        |
 
 A supplier with no record is treated as `assist`.
+
+## When the build moves first
+
+When a person changes a due date, Lucius walks back over "blocks" links to the PO lines behind it. A part is needed by the first dated item it blocks:
+
+- **Needed before the promised date**: Lucius drafts a request to ship by that day, and asks how many could ship by then if not all.
+- **Needed later**: Lucius drafts an offer of the same number of extra days. A supplier who takes it doesn't move the build again, and it doesn't count as a slip in their history.
+
+The buyer gets an internal note on the PO and a line in the daily digest. Nothing goes to the supplier until they send it, unless that playbook is on `lead`. Moving the build back withdraws a request that wasn't sent.
 
 Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. Lucius walks up to 50 linked items per line and says so when a chain is longer. A confirmed or corrected card goes through the reader's own `changeProblem` check again before it's applied.
 
@@ -87,7 +97,7 @@ Once connected, these prompts each call one action:
 
 ## Test it
 
-`vp test` runs all six actions against an in-memory Jira and store, because each action takes its outside world (`ExpediterDeps`) as an argument. `just check-ci` runs format, lint and typecheck. The manifest is checked for real only by `forge lint` and a deploy (`just deploy core`).
+`vp test` runs all seven actions against an in-memory Jira and store, because each action takes its outside world (`ExpediterDeps`) as an argument. `just check-ci` runs format, lint and typecheck. The manifest is checked for real only by `forge lint` and a deploy (`just deploy core`).
 
 ## Known gaps
 

@@ -1,5 +1,6 @@
 import {
   NEW_CHASE,
+  type BuildAsk,
   type ChaseState,
   type ConfirmLink,
   type ReviewCard,
@@ -16,6 +17,8 @@ export function fakeChase(
     now: new Date(options.now ?? "2026-12-19T10:00:00.000Z"),
     states: new Map<string, ChaseState>(),
     links: new Map<string, ConfirmLink>(),
+    /** By line key. */
+    asks: new Map<string, BuildAsk>(),
     claims: new Set<string>(),
     finished: [] as string[],
     comments: [] as { key: string; body: AdfDoc; isPublic: boolean }[],
@@ -27,6 +30,8 @@ export function fakeChase(
     saveState: async (poKey, state) => void world.states.set(poKey, state),
     getLink: async (token) => world.links.get(token),
     saveLink: async (token, link) => void world.links.set(token, link),
+    getAsks: async (poKey) => [...world.asks.values()].filter((ask) => ask.poKey === poKey),
+    saveAsk: async (ask) => void world.asks.set(ask.lineKey, ask),
     claim: async (key) => {
       if (world.claims.has(key)) return false;
       world.claims.add(key);

@@ -1,5 +1,5 @@
 import type { Change } from "../reader/change.ts";
-import { daysBetween } from "../primitives/ids.ts";
+import { daysBetween, type IsoDate } from "../primitives/ids.ts";
 import type { LineSnapshot } from "./po.ts";
 
 /** Below this the reader escalates to the larger model, and the decide step asks a buyer. */
@@ -34,11 +34,13 @@ export function decide(changes: readonly Change[]): {
  * A line after the changes meant for it. Ship dates move the promise (the due date);
  * quantities, backorders and confirmations set what the supplier commits to. Notes like
  * tracking numbers and check-back dates leave the line as it is. Received lines never change.
+ * `agreed` is the latest date we told the supplier would do, after the build moved out.
  * Status reflects the latest reply: a line confirmed on its new date is confirmed, not delayed.
  */
 export function applyChanges(
   line: LineSnapshot,
   changes: readonly Change[],
+  agreed: IsoDate | null = null,
 ): { line: LineSnapshot; slipDays: number } {
   const mine = changes.filter((change) => change.lineKey === line.key);
   if (line.status === "received") return { line, slipDays: 0 };
@@ -71,8 +73,10 @@ export function applyChanges(
   if (quantity !== null) qtyConfirmed = quantity;
   else if (held !== null) qtyConfirmed = Math.max(0, line.qtyOrdered - held);
 
-  const slipDays =
-    line.promised && promised ? Math.max(0, daysBetween(line.promised, promised)) : 0;
+  // The plan already allows for a push-out we offered, so only days beyond it are a slip.
+  const expected =
+    agreed && line.promised && daysBetween(line.promised, agreed) > 0 ? agreed : line.promised;
+  const slipDays = expected && promised ? Math.max(0, daysBetween(expected, promised)) : 0;
   const status =
     slipDays > 0
       ? "delayed"

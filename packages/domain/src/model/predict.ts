@@ -85,12 +85,24 @@ const promiseEvent = (line: OrderLine, promised: IsoDate, at: IsoDateTime): Hist
 const hasPromise = (history: readonly HistoryEvent[], line: OrderLine) =>
   history.some((event) => event.kind === "promise" && sameLine(event, line));
 
-/** A new promise on a line; the first time, the date it replaces goes in as well. */
+/**
+ * A new promise on a line; the first time, the date it replaces goes in as well. With `agreed`
+ * we asked for the change, so the old promises go: the delay is not the supplier's.
+ */
 export function recordPromise(
   history: readonly HistoryEvent[],
   line: OrderLine,
-  { from, to, at }: { from: IsoDate | null; to: IsoDate; at: IsoDateTime },
+  {
+    from,
+    to,
+    at,
+    agreed,
+  }: { from: IsoDate | null; to: IsoDate; at: IsoDateTime; agreed?: boolean },
 ): HistoryEvent[] {
+  if (agreed) {
+    const others = history.filter((event) => event.kind !== "promise" || !sameLine(event, line));
+    return [...others, promiseEvent(line, to, at)];
+  }
   const original = from && !hasPromise(history, line) ? [promiseEvent(line, from, at)] : [];
   return [...history, ...original, promiseEvent(line, to, at)];
 }

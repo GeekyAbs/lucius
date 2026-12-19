@@ -222,3 +222,24 @@ describe("predicted dates", () => {
     log.mockRestore();
   });
 });
+
+describe("a push-out we offered", () => {
+  const take = async (shipDate: string) => {
+    const fake = fakePlan(jira);
+    fake.writes.agreed.set("PRC-2", IsoDate.parse("2026-12-29"));
+    await applyReply(fake.deps, target, "1", reply([change("ship_date", shipDate, "ok")]));
+    return fake.writes;
+  };
+
+  test("does not move the build again when the supplier takes it", async () => {
+    const writes = await take("2026-12-29");
+    expect(Object.fromEntries(writes.due)).toEqual({ "PRC-2": "2026-12-29" });
+    expect(writes.lines[0]?.status).not.toBe("delayed");
+  });
+
+  test("moves it only by the days beyond what we offered", async () => {
+    const writes = await take("2026-12-31");
+    expect(writes.due.get("K2-7")).toBe("2027-01-07");
+    expect(writes.lines[0]?.status).toBe("delayed");
+  });
+});

@@ -1,4 +1,5 @@
 import {
+  addDays,
   applyChanges,
   decide,
   predictDate,
@@ -34,6 +35,8 @@ export interface PlanDeps {
   /** `internal` set means a JSM request, where visibility is explicit; unset for plain issues. */
   comment(key: string, body: AdfDoc, internal?: boolean): Promise<void>;
   saveCard(card: ReviewCard): Promise<void>;
+  /** The date we offered a supplier when the build moved out; shipping by it costs the plan nothing. */
+  agreedDate(poKey: IssueKey, lineKey: IssueKey): Promise<IsoDate | null>;
   getHistory(supplierId: SupplierId): Promise<HistoryEvent[]>;
   updateHistory(
     supplierId: SupplierId,
@@ -52,7 +55,7 @@ interface Po {
 /** Apply changes to their lines, then move and tell everything a slipped line blocks. */
 export async function applyToLines(
   deps: PlanDeps,
-  { po, lines }: Po,
+  { poKey, po, lines }: Po,
   changes: readonly Change[],
   { quoted = true }: { quoted?: boolean } = {},
 ): Promise<Omit<ReplySummary, "cards" | "unclear">> {
@@ -69,18 +72,20 @@ export async function applyToLines(
   });
   const drift = supplierDrift(history);
   for (const line of lines) {
-    const { line: changed, slipDays } = applyChanges(line, changes);
+    const redated = changes.some((c) => c.lineKey === line.key && c.kind === "ship_date");
+    const agreed = redated ? await deps.agreedDate(poKey, line.key) : null;
+    const { line: changed, slipDays } = applyChanges(line, changes, agreed);
     if (changed === line) continue;
     const next = { ...changed, predicted: predictDate(changed.promised, drift, today) };
     // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;
-    if (slipDays > 0) {
+    if (slipDays > 0 && next.promised) {
       const [issue] = await deps.fetchIssues([line.key]);
       const blocks = issue ? blockedIssueKeys(issue) : [];
       const graph = await loadBlockedItems(blocks, (keys) => deps.fetchIssues(keys));
       if (graph.truncated) cut.push(line.key);
       slip = lineSlip(
-        { key: line.key, from: line.promised, to: next.promised, blocks },
+        { key: line.key, from: addDays(next.promised, -slipDays), to: next.promised, blocks },
         graph.items,
       );
     }
@@ -92,7 +97,12 @@ export async function applyToLines(
       const order = { supplierId: po.supplierId, poNumber: po.poNumber, lineNo: line.lineNo };
       await deps
         .updateHistory(po.supplierId, (latest) =>
-          recordPromise(latest, order, { from: line.promised, to: promised, at }),
+          recordPromise(latest, order, {
+            from: line.promised,
+            to: promised,
+            at,
+            agreed: agreed !== null && slipDays === 0,
+          }),
         )
         .catch((error: unknown) => logFailure("plan.history_failed", line.key, error));
     }
