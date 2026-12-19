@@ -102,12 +102,10 @@ modules:
       function: confirm-review-card-fn
       actionVerb: UPDATE
       description: |
-        Record a buyer's decision on an open review card: confirmed, corrected
-        or dismissed. A confirmed or corrected change is applied to its line
-        first; a later ship date also moves the work the line blocks (price
-        and part swaps are recorded only). Then the card is updated and an
-        internal note on the PO says who decided and when.
-        Set confirmDecision only after the buyer stated the decision.
+        Record a buyer's decision on a review card: confirmed, corrected or
+        dismissed. Dates and quantities apply to the line; a later ship date
+        moves blocked work. Price and part swaps are only recorded.
+        Set confirmDecision only after the buyer decided.
       inputs:
         cardId:
           title: Review card id

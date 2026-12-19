@@ -75,6 +75,12 @@ describe("ReaderOutput", () => {
     expect(parsed.changes[0]?.lineRef).toBeNull();
   });
 
+  test("reads a confirmation with no value as null", () => {
+    const { value: _, ...noValue } = { ...change, kind: "confirmation", value: null };
+    const parsed = ReaderOutput.parse({ changes: [noValue], unclear: [] });
+    expect(parsed.changes[0]).toMatchObject({ kind: "confirmation", value: null });
+  });
+
   test("rejects a value that belongs to another kind", () => {
     const parsed = ReaderOutput.safeParse({
       changes: [{ ...change, kind: "ship_date", value: 40 }],
