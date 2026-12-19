@@ -1,5 +1,8 @@
 set shell := ["bash", "-cu"]
 
+# Forge CLI version for forge-lint
+forge_cli := "16.2.0"
+
 # list recipes
 default:
     @just --list
@@ -28,6 +31,11 @@ test:
 # bundle both Forge apps into their bundle/ folders
 build:
     vp run -r build
+
+# Forge manifest and code rules for both apps; needs a Forge login, so not in CI
+forge-lint:
+    cd apps/core && npx --yes @forge/cli@{{forge_cli}} lint --non-interactive
+    cd apps/connect && npx --yes @forge/cli@{{forge_cli}} lint --non-interactive
 
 # unused files, exports and dependencies
 knip:
