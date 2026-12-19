@@ -267,6 +267,22 @@ importers:
         specifier: 'catalog:'
         version: 1.11.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
 
+  eval:
+    dependencies:
+      '@lucius/domain':
+        specifier: workspace:*
+        version: link:../packages/domain
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
+
   packages/domain:
     dependencies:
       zod:

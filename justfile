@@ -41,6 +41,15 @@ forge-lint:
 knip:
     vp exec knip
 
+# put the reader eval into core's development build for one run
+eval-run:
+    node eval/src/deploy.ts
+
+# save the newest eval run from the logs and score it; `just deploy core` takes the eval off again
+eval-report:
+    cd apps/core && forge logs -e development --since 1h -n 1000 | node ../../eval/src/collect.ts
+    node eval/src/report.ts
+
 # deploy one app: just deploy core | just deploy connect
 deploy app env="development":
     vp run @lucius/{{app}}#build

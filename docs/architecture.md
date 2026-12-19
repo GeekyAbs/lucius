@@ -40,7 +40,7 @@ Connect has no screens of its own except an admin page. It posts every result as
 2. Each change must quote the reply exactly; code checks the quote and drops it if it is not there.
 3. Code checks each change against the PO: right line, quantity within the order, price drift, date not in the past.
 4. Low confidence or a failed check reruns on a larger model, then goes to the buyer if still unclear.
-5. `eval/` holds fictional test emails with expected changes; the runner reports accuracy per change type.
+5. `eval/` holds 60 fictional supplier emails with expected changes and reports accuracy per change type: see `eval.md`.
 
 ## Repo layout (planned)
 
