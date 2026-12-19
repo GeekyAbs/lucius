@@ -24,7 +24,8 @@ export {
   addDays,
   daysBetween,
 } from "./primitives/ids.ts";
-export { PROPERTY, storageKey } from "./keys.ts";
+export { PROPERTY, reviewCardId, storageKey } from "./keys.ts";
+export { CONFIDENT, applyChanges, decide } from "./model/decide.ts";
 export { AffectedItem, HistoryEvent, ReviewCard, SlipResult, lineSlip } from "./model/plan.ts";
 export type { BlockedItem } from "./model/plan.ts";
 export {

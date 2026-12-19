@@ -1,5 +1,6 @@
 import { chat } from "@forge/llm";
 import {
+  CONFIDENT,
   type CheckedReply,
   type IsoDate,
   type LineSnapshot,
@@ -10,7 +11,6 @@ import {
 
 export const FIRST_MODEL = "claude-haiku-5-5";
 export const SECOND_MODEL = "claude-sonnet-5-5";
-const CONFIDENT = 0.75;
 const TOOL = "report_changes";
 
 const SYSTEM = `You read one supplier email about a purchase order and report what it changes, by calling ${TOOL} exactly once.
