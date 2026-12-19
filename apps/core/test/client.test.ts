@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vite-plus/test";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 const { asApp, asUser } = vi.hoisted(() => ({ asApp: vi.fn(), asUser: vi.fn() }));
 vi.mock("@forge/api", () => ({
@@ -8,6 +8,11 @@ vi.mock("@forge/api", () => ({
 }));
 
 const { request } = await import("../src/jira/client.ts");
+
+beforeEach(() => {
+  asApp.mockReset();
+  asUser.mockReset();
+});
 
 const reply = (status: number, body: string) => ({
   ok: status < 400,
