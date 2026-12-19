@@ -28,6 +28,16 @@ export const NEW_CHASE: ChaseState = {
   gaveUp: false,
 };
 
+/** What a confirm link stands for. Storage expiry is lazy, so the link carries its own. */
+export const ConfirmLink = z.object({
+  poKey: IssueKey,
+  lineKey: IssueKey,
+  /** The date the email showed, so an old link cannot confirm a newer one. */
+  promised: IsoDate.nullable(),
+  expiresAt: IsoDateTime,
+});
+export type ConfirmLink = z.infer<typeof ConfirmLink>;
+
 export interface DueLine {
   line: LineSnapshot;
   reason: "past_due" | "unconfirmed" | "check_back";

@@ -13,7 +13,8 @@ import type { ExpediterDeps } from "./deps.ts";
 import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
-import { chasePublicText, reviewComment } from "./protocol.ts";
+import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
+import { reviewComment } from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
 interface PayloadContext {
@@ -274,13 +275,20 @@ async function chasePo(
     throw new ActionInputError("You do not have permission to comment on this purchase order.");
   }
 
-  const reason =
-    readOptionalString(payload, "reason", 200) ?? "buyer asked from the Expediter agent";
-
-  // shortcut: no cadence or per-supplier cap here, only the buyer's explicit confirmation;
-  // route through core's chase sender once it lands (#1).
-  const comment = await deps.addComment(poKey, chasePublicText({ lineKeys, reason }), true);
-  return { poKey, lineKeys, commentId: comment.id };
+  const reason = readOptionalString(payload, "reason", 200);
+  const chosen = new Set(lineKeys);
+  try {
+    const { commentId } = await sendChase(deps.chase, {
+      poKey: IssueKey.parse(poKey),
+      po: loaded.po,
+      lines: loaded.lines.filter((line) => chosen.has(line.key)),
+      ...(reason ? { reason } : {}),
+    });
+    return { poKey, lineKeys, commentId };
+  } catch (error) {
+    if (error instanceof ChaseTooSoonError) throw new ActionInputError(error.message);
+    throw error;
+  }
 }
 
 /** A corrected value as the agent sends it: JSON for numbers and objects, else the raw text (dates). */

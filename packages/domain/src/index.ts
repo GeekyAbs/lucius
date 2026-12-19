@@ -27,6 +27,7 @@ export {
 export { PROPERTY, reviewCardId, storageKey } from "./keys.ts";
 export {
   ChaseState,
+  ConfirmLink,
   NEW_CHASE,
   afterChase,
   afterReply,

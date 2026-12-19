@@ -10,22 +10,6 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim().replace(/`/g, "");
 }
 
-export interface ChasePublicInput {
-  lineKeys: string[];
-  reason: string;
-}
-
-/** What the supplier reads. No internal markers, no machine block. */
-export function chasePublicText(input: ChasePublicInput): string {
-  const lines = input.lineKeys.length > 0 ? input.lineKeys.join(", ") : "all open lines";
-  return [
-    "Lucius is chasing an update on this purchase order.",
-    `Lines: ${lines}`,
-    `Reason: ${oneLine(input.reason)}`,
-    "Please reply with the ship date and the quantity you can commit to.",
-  ].join("\n\n");
-}
-
 export interface ReviewCommentInput {
   cardId: string;
   decision: "confirmed" | "corrected" | "dismissed";

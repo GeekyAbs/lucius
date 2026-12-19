@@ -11,7 +11,8 @@ import { createExpediterActions } from "../src/agent/actions.ts";
 import type { ExpediterDeps } from "../src/agent/deps.ts";
 import type { JiraIssue, JiraIssueLink, SearchResult } from "../src/jira/client.ts";
 import { blockedIssueKeys } from "../src/jira/links.ts";
-import { fakePlan } from "./fake-plan.ts";
+import { fakeChase } from "./fake-chase.ts";
+import { adfText, fakePlan } from "./fake-plan.ts";
 
 const NOW = "2026-12-18T10:00:00.000Z";
 
@@ -127,11 +128,19 @@ function makeWorld(options: WorldOptions = {}) {
   const comments: { key: string; body: string; isPublic: boolean }[] = [];
   const searches: string[] = [];
   const plan = fakePlan(options.issues ?? []);
+  const chase = fakeChase({ now: options.now ?? NOW });
 
   const requireIssue = (key: string): JiraIssue => {
     const found = issues.get(key);
     if (!found) throw new Error(`Jira 404 on ${key}`);
     return found;
+  };
+
+  const addComment: ExpediterDeps["addComment"] = async (key, body, isPublic = false) => {
+    requireIssue(key);
+    if (options.failComment) throw new Error("Jira 500 on comment");
+    comments.push({ key, body: typeof body === "string" ? body : adfText(body), isPublic });
+    return { id: `comment-${comments.length}` };
   };
 
   const deps: ExpediterDeps = {
@@ -158,12 +167,7 @@ function makeWorld(options: WorldOptions = {}) {
         truncated: options.truncated ?? false,
       };
     },
-    addComment: async (key, body, isPublic = false) => {
-      requireIssue(key);
-      if (options.failComment) throw new Error("Jira 500 on comment");
-      comments.push({ key, body, isPublic });
-      return { id: `comment-${comments.length}` };
-    },
+    addComment,
     blockedBuildKeys: async (lineKey) => blockedIssueKeys(requireIssue(lineKey)),
     canAddComments: async () => options.canAdd ?? true,
     canEditIssue: async () => options.canEdit ?? true,
@@ -178,6 +182,7 @@ function makeWorld(options: WorldOptions = {}) {
         [...cards.values()].filter((entry) => entry.poKey === poKey && entry.status === "open"),
     },
     plan: plan.deps,
+    chase: { ...chase.deps, comment: addComment },
     now: () => new Date(options.now ?? NOW),
   };
 
@@ -439,6 +444,17 @@ describe("chasePo", () => {
     expect(fake.comments[0]?.isPublic).toBe(true);
     expect(fake.comments[0]?.body).toContain("Reason: no reply");
     expect(fake.comments[0]?.body).not.toContain("```");
+  });
+
+  test("refuses a second chase on the same day and says why", async () => {
+    const fake = world();
+    const actions = createExpediterActions(fake.deps);
+    await actions.chasePo({ poKey: "PRC-1", confirmPublicComment: true });
+    expect(await actions.chasePo({ poKey: "PRC-1", confirmPublicComment: true })).toEqual({
+      ok: false,
+      error: "PRC-1 was already chased in the last 24 hours.",
+    });
+    expect(fake.comments).toHaveLength(1);
   });
 
   test("refuses a received line even when named", async () => {
