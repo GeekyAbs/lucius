@@ -15,6 +15,8 @@ export const AffectedItem = z.object({
   kind: z.enum(["task", "test", "milestone", "release"]),
   summary: z.string(),
   ownerAccountId: z.string().nullable(),
+  /** Display name for mentions and the UI; null when unassigned. */
+  ownerName: z.string().nullable(),
   via: IssueKey,
   oldDue: IsoDate,
   newDue: IsoDate,

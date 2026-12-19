@@ -57,9 +57,10 @@ export const expediterStore: ExpediterStore = {
         .limit(100);
       if (cursor) query = query.cursor(cursor);
       const page = await query.getMany<unknown>();
-      for (const { value } of page.results) {
+      for (const { key, value } of page.results) {
         const card = ReviewCard.safeParse(value).data;
-        if (card?.status === "open") cards.push(card);
+        if (!card) console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
+        else if (card.status === "open") cards.push(card);
       }
       cursor = page.nextCursor;
     } while (cursor);

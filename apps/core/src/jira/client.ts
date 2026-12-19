@@ -3,12 +3,13 @@ import { blockedIssueKeys } from "./links.ts";
 import { commentPayload } from "./comment.ts";
 
 /**
- * The slice of the Jira Cloud REST API the Expediter needs.
+ * The slice of the Jira Cloud REST API core needs.
  *
- * Reads run as the invoking user, so the agent only sees what they can see:
+ * The agent's reads run as the invoking user, so it only sees what they can see:
  * https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/
  * Comments are posted as the app, so they show as Lucius, after the Authorize API
- * checks the user may comment (see `canAddComments`).
+ * checks the user may comment (see `canAddComments`). The plan step (`plan/`) reads and
+ * writes as the app with `asApp`, because a supplier reply has no user behind it.
  */
 
 export interface JiraIssueLink {
@@ -104,7 +105,7 @@ export interface SearchResult {
 export async function searchIssues(
   jql: string,
   maxResults = 50,
-  asApp = false,
+  { asApp = false }: { asApp?: boolean } = {},
 ): Promise<SearchResult> {
   const issues: JiraIssue[] = [];
   let nextPageToken: string | undefined;

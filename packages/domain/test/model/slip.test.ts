@@ -8,6 +8,7 @@ const item = (k: string, due: string | null, blocks: string[] = []): BlockedItem
   kind: "task",
   summary: `Build step ${k}`,
   ownerAccountId: "acc-1",
+  ownerName: "Mira Okafor",
   due: due === null ? null : d(due),
   blocks,
 });
@@ -24,6 +25,7 @@ test("a late line shifts each blocked item by the days it slipped", () => {
         kind: "task",
         summary: "Build step K2-7",
         ownerAccountId: "acc-1",
+        ownerName: "Mira Okafor",
         via: "PRC-2",
         oldDue: "2027-01-10",
         newDue: "2027-01-17",

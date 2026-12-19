@@ -10,15 +10,18 @@ export interface SlipCause {
   quote: string | null;
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const quoted = (text: string) => `"${text.replace(/\s+/g, " ").trim()}"`;
 
 export function ownerNote(item: AffectedItem, slip: SlipResult, cause: SlipCause): AdfDoc {
   const days = daysBetween(item.oldDue, item.newDue);
-  const who: Inline[] = item.ownerAccountId ? [{ mention: item.ownerAccountId }, " "] : [];
+  const who: Inline[] = item.ownerAccountId
+    ? [{ mention: item.ownerAccountId, name: item.ownerName }, " "]
+    : [];
   return adf([
     [
       ...who,
-      `Lucius moved this from ${item.oldDue} to ${item.newDue} (+${days} days). ${cause.partNumber} on ${cause.poNumber} line ${cause.lineNo} from ${cause.supplier} now ships ${slip.to}, not ${slip.from}.`,
+      `Lucius moved this from ${item.oldDue} to ${item.newDue} (+${plural(days, "day")}). ${cause.partNumber} on ${cause.poNumber} line ${cause.lineNo} from ${cause.supplier} now ships ${slip.to}, not ${slip.from}.`,
     ],
     cause.quote ? [`${cause.supplier} wrote: ${quoted(cause.quote)}`] : [],
     [
@@ -31,6 +34,10 @@ export function ownerNote(item: AffectedItem, slip: SlipResult, cause: SlipCause
 
 export interface ReplySummary {
   applied: { lineKey: string; status: string; slip: SlipResult | null }[];
+  /** Keys whose due date Lucius changed. */
+  moved: string[];
+  /** Lines whose blocked chain was longer than Lucius walks; the rest needs a person. */
+  cut: string[];
   cards: ReviewCard[];
   unclear: string[];
   failed: string[];
@@ -40,7 +47,9 @@ export interface ReplySummary {
 export function poNote(summary: ReplySummary): AdfDoc | null {
   const rows: Inline[][] = [];
   for (const { lineKey, status, slip } of summary.applied) {
-    const moved = slip ? `, ${slip.from} to ${slip.to}, moving ${slip.affected.length} items` : "";
+    const moved = slip
+      ? `, ${slip.from} to ${slip.to}, moving ${plural(slip.affected.length, "item")}`
+      : "";
     rows.push([`${lineKey} is now ${status}${moved}.`]);
   }
   for (const card of summary.cards) {
@@ -50,5 +59,10 @@ export function poNote(summary: ReplySummary): AdfDoc | null {
   }
   for (const question of summary.unclear) rows.push([`Unclear: ${question}`]);
   if (summary.failed.length > 0) rows.push([`Could not re-date: ${summary.failed.join(", ")}.`]);
+  for (const lineKey of summary.cut) {
+    rows.push([
+      `${lineKey} blocks more work than Lucius walks at once; check the rest of its chain.`,
+    ]);
+  }
   return rows.length > 0 ? adf([["Lucius read the supplier's reply."], ...rows]) : null;
 }

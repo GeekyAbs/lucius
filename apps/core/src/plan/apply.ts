@@ -38,6 +38,8 @@ interface Po {
   lines: LineSnapshot[];
 }
 
+const message = (error: unknown) => (error instanceof Error ? error.message : "unknown error");
+
 /** Apply changes to their lines, then move and tell everything a slipped line blocks. */
 export async function applyToLines(
   deps: PlanDeps,
@@ -45,20 +47,29 @@ export async function applyToLines(
   changes: readonly Change[],
 ): Promise<Omit<ReplySummary, "cards" | "unclear">> {
   const applied: ReplySummary["applied"] = [];
+  const moved: string[] = [];
   const failed: string[] = [];
+  const cut: string[] = [];
   for (const line of lines) {
     const { line: next, slipDays } = applyChanges(line, changes);
     if (next === line) continue;
-    await deps.saveLine(next);
-    if (next.promised && next.promised !== line.promised)
-      await deps.setDue(line.key, next.promised);
 
+    // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;
     if (slipDays > 0) {
       const [issue] = await deps.fetchIssues([line.key]);
       const blocks = issue ? blockedIssueKeys(issue) : [];
-      const items = await loadBlockedItems(blocks, (keys) => deps.fetchIssues(keys));
-      slip = lineSlip({ key: line.key, from: line.promised, to: next.promised, blocks }, items);
+      const graph = await loadBlockedItems(blocks, (keys) => deps.fetchIssues(keys));
+      if (graph.truncated) cut.push(line.key);
+      slip = lineSlip(
+        { key: line.key, from: line.promised, to: next.promised, blocks },
+        graph.items,
+      );
+    }
+
+    await deps.saveLine(next);
+    if (next.promised && next.promised !== line.promised) {
+      await deps.setDue(line.key, next.promised);
     }
     applied.push({ lineKey: line.key, status: next.status, slip });
     if (!slip) continue;
@@ -74,20 +85,22 @@ export async function applyToLines(
     for (const item of slip.affected) {
       try {
         await deps.setDue(item.key, item.newDue);
-        await deps.comment(item.key, ownerNote(item, slip, cause));
+        moved.push(item.key);
       } catch (error) {
         failed.push(item.key);
         console.error(
-          JSON.stringify({
-            event: "plan.redate_failed",
-            key: item.key,
-            message: error instanceof Error ? error.message : "unknown error",
-          }),
+          JSON.stringify({ event: "plan.redate_failed", key: item.key, message: message(error) }),
         );
+        continue;
       }
+      await deps.comment(item.key, ownerNote(item, slip, cause)).catch((error: unknown) => {
+        console.error(
+          JSON.stringify({ event: "plan.note_failed", key: item.key, message: message(error) }),
+        );
+      });
     }
   }
-  return { applied, failed };
+  return { applied, moved, failed, cut };
 }
 
 /** The decide step for one checked supplier reply: apply what code trusts, card the rest. */

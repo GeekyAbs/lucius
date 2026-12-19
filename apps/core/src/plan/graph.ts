@@ -9,6 +9,7 @@ function toBlockedItem(issue: JiraIssue): BlockedItem {
     kind: affectedKind(issue),
     summary: issue.fields.summary ?? issue.key,
     ownerAccountId: issue.fields.assignee?.accountId ?? null,
+    ownerName: issue.fields.assignee?.displayName ?? null,
     due: IsoDate.safeParse(issue.fields.duedate).data ?? null,
     blocks: blockedIssueKeys(issue),
   };

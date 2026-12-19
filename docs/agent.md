@@ -22,10 +22,10 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 - **`list-at-risk-builds`**: open PO lines predicted after their promised date, worst first, each with the work it blocks and that work's old and new due dates
 - **`explain-slip`**: the late lines behind a PO, a PO line or a build task, in the same shape, plus the open review cards on that PO with their ids
 - **`chase-po`**: posts one plain public comment on the PO asking the supplier for a ship date and quantity
-- **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is then applied like a trusted reply, and `moved` lists the work it re-dated
+- **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is applied to its line first, like a trusted reply; a later ship date also moves the work the line blocks, and `moved` lists the items whose due date changed
 - **`supplier-profile`**: the supplier record and delivery history behind a PO
 
-Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. A corrected value on a review card goes through the reader's own `changeProblem` check before it's saved.
+Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. Lucius walks up to 50 linked items per line and says so when a chain is longer. A confirmed or corrected card goes through the reader's own `changeProblem` check again before it's applied.
 
 ## Where the data comes from
 
@@ -41,7 +41,7 @@ Suppliers come from supplier setup or the demo loader. Review cards come from co
 
 ## Who the agent acts as
 
-Reads run as you (`api.asUser()`), so the agent only sees issues you can see, and a chase names only lines you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO.
+Reads run as you (`api.asUser()`), so the agent only sees issues you can see, and a chase names only lines you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO. Applying a confirmed card runs as the app after Lucius checks you can edit the PO, the same way a supplier reply moves the plan, so it can re-date linked work in projects you can't edit.
 
 Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision. Both write actions also refuse to run unless their confirmation input (`confirmPublicComment` or `confirmDecision`) is `true`.
 
@@ -67,7 +67,7 @@ Once connected, these prompts each call one action:
 - "Why is PRC-1 late?" calls `explain-slip`
 - "Profile the supplier on PRC-1" calls `supplier-profile`
 - "Chase PRC-1, lines PRC-12 and PRC-13" calls `chase-po` and posts a public comment
-- "Confirm review card card_1" calls `confirm-review-card`
+- "Confirm review card PRC-1:10042:1" calls `confirm-review-card`
 
 ## Test it
 

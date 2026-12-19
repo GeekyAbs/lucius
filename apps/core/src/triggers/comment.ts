@@ -17,6 +17,10 @@ export async function onComment(event: CommentEvent): Promise<void> {
   if (event.selfGenerated || (authorType !== "customer" && authorType !== "app")) return;
 
   const { key } = event.issue;
+  // A retried event must not read or apply the same reply twice.
+  const handled = storageKey.replyHandled(event.comment.id);
+  if (authorType === "customer" && (await kvs.get(handled)) !== undefined) return;
+
   const loaded = await loadPo(key);
   if (!loaded) return;
   const text = await commentText(key, event.comment.id);
@@ -29,23 +33,21 @@ export async function onComment(event: CommentEvent): Promise<void> {
     return;
   }
 
-  // A retried event must not read or apply the same reply twice.
-  const handled = storageKey.replyHandled(event.comment.id);
-  if ((await kvs.get(handled)) !== undefined) return;
-
   const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
+  let read: Awaited<ReturnType<typeof readReply>>;
   try {
-    const { checked, model } = await readReply(text, loaded.lines, today);
-    console.log(JSON.stringify({ issue: key, comment: event.comment.id, model, checked }));
-    if (checked) {
-      const target = { poKey: IssueKey.parse(key), ...loaded };
-      await applyReply(forgePlanDeps, target, event.comment.id, checked);
-    }
-    await kvs.set(handled, new Date().toISOString());
+    read = await readReply(text, loaded.lines, today);
   } catch (err) {
     if (!isQuotaError(err)) throw err;
     console.warn(
       JSON.stringify({ issue: key, comment: event.comment.id, error: "llm quota exceeded" }),
     );
+    return;
   }
+  console.log(JSON.stringify({ issue: key, comment: event.comment.id, ...read }));
+  if (read.checked) {
+    const target = { poKey: IssueKey.parse(key), ...loaded };
+    await applyReply(forgePlanDeps, target, event.comment.id, read.checked);
+  }
+  await kvs.set(handled, new Date().toISOString());
 }

@@ -10,8 +10,8 @@ export interface AdfDoc {
   content: { type: "paragraph"; content: AdfInline[] }[];
 }
 
-/** A paragraph piece: plain text, or a user to @mention by account id. */
-export type Inline = string | { mention: string };
+/** A paragraph piece: plain text, or a user to @mention by account id and display name. */
+export type Inline = string | { mention: string; name: string | null };
 
 /** Paragraphs to ADF; empty paragraphs are dropped. */
 export function adf(paragraphs: readonly (readonly Inline[])[]): AdfDoc {
@@ -19,7 +19,8 @@ export function adf(paragraphs: readonly (readonly Inline[])[]): AdfDoc {
     .map((parts) =>
       parts.flatMap((part): AdfInline[] => {
         if (typeof part !== "string") {
-          return [{ type: "mention", attrs: { id: part.mention, text: "@user" } }];
+          const text = `@${part.name ?? "assignee"}`;
+          return [{ type: "mention", attrs: { id: part.mention, text } }];
         }
         return part.length > 0 ? [{ type: "text", text: part }] : [];
       }),
@@ -35,14 +36,14 @@ const textToAdf = (text: string): AdfDoc =>
 
 /** Comment body plus explicit JSM visibility; the site default is never relied on. */
 export function commentPayload(
-  body: string,
+  body: string | AdfDoc,
   isPublic: boolean,
 ): {
   body: AdfDoc;
   properties: { key: string; value: { internal: boolean } }[];
 } {
   return {
-    body: textToAdf(body),
+    body: typeof body === "string" ? textToAdf(body) : body,
     properties: [{ key: "sd.public.comment", value: { internal: !isPublic } }],
   };
 }

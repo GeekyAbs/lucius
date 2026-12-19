@@ -75,12 +75,29 @@ describe("applyReply", () => {
       "@acc-build Lucius moved this from 2027-01-05 to 2027-01-12",
     );
     expect(adfText(task!.body)).toContain('Jadecrest wrote: "we can only ship on Dec 29"');
+    expect(adfText(milestone!.body)).toContain("@acc-pm Lucius moved this");
     expect(adfText(milestone!.body)).toContain("Blocked by K2-7, which waits on PRC-2");
     expect(note).toMatchObject({ key: "PRC-1", internal: true });
     expect(adfText(note!.body)).toContain(
       "PRC-2 is now delayed, 2026-12-22 to 2026-12-29, moving 2 items",
     );
     expect(summary.cards).toEqual([]);
+    expect(summary.moved).toEqual(["K2-7", "K2-20"]);
+  });
+
+  test("a failed owner note is logged, the date still counts as moved", async () => {
+    const { deps, writes } = fakePlan(jira);
+    deps.comment = async (key) => {
+      if (key === "K2-7") throw new Error("Jira 500");
+    };
+    const summary = await applyReply(
+      deps,
+      target,
+      "10006",
+      reply([change("ship_date", "2026-12-29", "Dec 29")]),
+    );
+    expect(summary).toMatchObject({ moved: ["K2-7", "K2-20"], failed: [] });
+    expect(writes.due.get("K2-7")).toBe("2027-01-12");
   });
 
   test("price changes and unsure reads become review cards, not edits", async () => {
@@ -131,9 +148,15 @@ describe("applyReply", () => {
       await plan.setDue(key, due);
     };
 
-    await applyReply(deps, target, "10005", reply([change("ship_date", "2026-12-29", "Dec 29")]));
+    const summary = await applyReply(
+      deps,
+      target,
+      "10005",
+      reply([change("ship_date", "2026-12-29", "Dec 29")]),
+    );
 
     expect([...writes.due.keys()]).toEqual(["PRC-2", "K2-20"]);
+    expect(summary.moved).toEqual(["K2-20"]);
     expect(adfText(writes.comments.at(-1)!.body)).toContain("Could not re-date: K2-7.");
   });
 });

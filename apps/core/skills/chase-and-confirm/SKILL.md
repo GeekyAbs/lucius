@@ -32,7 +32,7 @@ The supplier reads this comment, and it shows `reason` on one line, without back
 
 When the buyer decides on a review card, call `confirm-review-card` with `confirmDecision: true` and the `cardId` they gave you:
 
-- **`confirmed`**: the extracted change is right; Lucius applies it and re-dates the work the line blocks (`moved`)
+- **`confirmed`**: the extracted change is right; Lucius applies it to the line, and a later ship date also re-dates the work the line blocks (`moved` lists what moved)
 - **`corrected`**: set `value` to the right value, for example `2027-01-08` for a ship date or `40` for a quantity
 - **`dismissed`**: the change should not be applied
 
