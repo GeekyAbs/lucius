@@ -20,12 +20,12 @@ Both the `rovo:agent` and the `rovo:mcp` module list the same five `action` entr
 Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every input is validated before it reaches Jira, because the model extracts inputs from chat and can get them wrong:
 
 - **`list-at-risk-builds`**: open PO lines predicted after their promised date, worst first, each with the work it blocks and that work's old and new due dates
-- **`explain-slip`**: the late lines behind a PO, a PO line or a build task, in the same shape
+- **`explain-slip`**: the late lines behind a PO, a PO line or a build task, in the same shape, plus the open review cards on that PO with their ids
 - **`chase-po`**: posts one plain public comment on the PO asking the supplier for a ship date and quantity
-- **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card, then adds an internal note saying who decided and when
+- **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is then applied like a trusted reply, and `moved` lists the work it re-dated
 - **`supplier-profile`**: the supplier record and delivery history behind a PO
 
-Slip dates come from `lineSlip` in `packages/domain`: every dated item a late line blocks moves by the number of days the line slipped, and undated work is left out. A corrected value on a review card goes through the reader's own `changeProblem` check before it's saved.
+Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. A corrected value on a review card goes through the reader's own `changeProblem` check before it's saved.
 
 ## Where the data comes from
 
@@ -37,7 +37,7 @@ The agent reads core's own records on the same site and keeps nothing of its own
 
 The at-risk search filters on `luciusLineStatus`, the `status` field of `lucius.line` that the `jira:entityProperty` module indexes for JQL. Jira indexes a property only when it's written after the module is deployed, so lines created earlier need their `lucius.line` saved again.
 
-Suppliers come from supplier setup or the demo loader. History and review cards come from core's decide step (#1), so on a fresh site `supplier-profile` and `confirm-review-card` have nothing to read until that lands.
+Suppliers come from supplier setup or the demo loader. Review cards come from core's decide step, one per supplier change it won't apply on its own, with ids `<poKey>:<commentId>:<n>`. History comes later in #1, so on a fresh site `supplier-profile` has no history yet.
 
 ## Who the agent acts as
 
@@ -78,5 +78,4 @@ Once connected, these prompts each call one action:
 These wait on core work in #1:
 
 - `chase-po` has no cadence or per-supplier cap yet, only your confirmation; it moves onto core's chase sender
-- The agent can't list review card ids yet; the decide step sets the id format and a lookup by PO
 - The agent that reads supplier text also holds the write actions, so prompt rules and the confirmation inputs are the defence against instructions hidden in a supplier email

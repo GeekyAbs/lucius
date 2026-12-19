@@ -10,6 +10,7 @@ import {
   type SlipResult,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
+import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
 import { chasePublicText, reviewComment } from "./protocol.ts";
@@ -198,7 +199,7 @@ async function linesFor(deps: ExpediterDeps, issueKey: string): Promise<LineSnap
 async function explainSlip(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{ slips: SlipResult[]; truncated: boolean }> {
+): Promise<{ slips: SlipResult[]; openCards: ReviewCard[]; truncated: boolean }> {
   const issueKey = readIssueKey(payload, "issueKey", true);
   const lines = await linesFor(deps, issueKey);
 
@@ -210,7 +211,9 @@ async function explainSlip(
     chainCut ||= found?.truncated ?? false;
   }
 
-  return { slips, truncated: chainCut || lines.length > MAX_LINES };
+  const poKeys = [...new Set(lines.map((line) => line.poKey))];
+  const openCards = (await Promise.all(poKeys.map((key) => deps.store.openCards(key)))).flat();
+  return { slips, openCards, truncated: chainCut || lines.length > MAX_LINES };
 }
 
 async function chasePo(
@@ -281,13 +284,12 @@ function parseValue(raw: string): unknown {
   }
 }
 
-// TODO(#1): the agent cannot list card ids yet; the decide step that writes cards sets the id
-// format and a by-PO lookup, then explain-slip returns the open cards.
+/** Records the buyer's decision; a confirmed or corrected change is then applied like a trusted reply. */
 async function confirmReviewCard(
   deps: ExpediterDeps,
   payload: ActionPayload,
   actor: string | undefined,
-): Promise<ReviewCard> {
+): Promise<ReviewCard & { moved: string[] }> {
   readConfirmation(payload, "confirmDecision");
   const cardId = readRequiredString(payload, "cardId", 100);
   const decision = readDecision(payload);
@@ -305,15 +307,14 @@ async function confirmReviewCard(
     throw new ActionInputError("You do not have permission to decide this review card.");
   }
 
+  const loaded = await deps.loadPo(card.poKey);
   let change = card.change;
   if (value !== undefined) {
     const parsed = Change.safeParse({ ...card.change, value: parseValue(value) });
     if (!parsed.success) {
       throw new ActionInputError(`"value" does not fit a ${card.change.kind} change.`);
     }
-    const line = (await deps.loadPo(card.poKey))?.lines.find(
-      (entry) => entry.key === parsed.data.lineKey,
-    );
+    const line = loaded?.lines.find((entry) => entry.key === parsed.data.lineKey);
     if (!line) throw new ActionInputError(`${parsed.data.lineKey} is not a line on ${card.poKey}.`);
     const today = IsoDate.parse(deps.now().toISOString().slice(0, 10));
     const problem = changeProblem(parsed.data, line, today);
@@ -347,7 +348,12 @@ async function confirmReviewCard(
       );
     });
 
-  return updated;
+  if (decision === "dismissed" || !loaded) return { ...updated, moved: [] };
+  const { applied } = await applyToLines(deps.plan, { poKey: card.poKey, ...loaded }, [change]);
+  return {
+    ...updated,
+    moved: applied.flatMap((entry) => entry.slip?.affected ?? []).map((a) => a.key),
+  };
 }
 
 async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
