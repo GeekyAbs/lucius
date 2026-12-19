@@ -13,5 +13,13 @@ export const storageKey = {
   supplier: (id: SupplierId) => `supplier:${id}`,
   history: (id: SupplierId) => `history:${id}`,
   reviewCard: (id: string) => `card:${id}`,
+  /** Prefix of every card raised on one PO, for a `beginsWith` query. */
+  reviewCardsOf: (poKey: string) => `card:${poKey}:`,
+  /** Set once a supplier reply has been decided, so a retried trigger does not apply it twice. */
+  replyHandled: (commentId: string) => `reply-handled:${commentId}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
 } as const;
+
+/** Review card ids name the PO and the reply they came from, so cards list by PO. */
+export const reviewCardId = (poKey: string, commentId: string, n: number) =>
+  `${poKey}:${commentId}:${n}`;

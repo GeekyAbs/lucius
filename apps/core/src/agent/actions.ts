@@ -10,7 +10,8 @@ import {
   type SlipResult,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
-import { affectedKind, blockingIssueKeys, issuesByKeysJql, openLinesJql } from "./links.ts";
+import { loadBlockedItems } from "../plan/graph.ts";
+import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "./links.ts";
 import { chasePublicText, reviewComment } from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
@@ -124,22 +125,13 @@ async function slipForLine(deps: ExpediterDeps, line: LineSnapshot): Promise<Sli
     return null;
   }
 
-  const buildKeys = await deps.blockedBuildKeys(line.key);
-  const builds =
-    buildKeys.length > 0
-      ? (await deps.searchIssues(issuesByKeysJql(buildKeys), MAX_LISTED)).issues
-      : [];
-
-  return lineSlip(
-    line,
-    builds.map((build) => ({
-      key: build.key,
-      kind: affectedKind(build),
-      summary: build.fields.summary ?? build.key,
-      ownerAccountId: build.fields.assignee?.accountId ?? null,
-      due: IsoDate.safeParse(build.fields.duedate).data ?? null,
-    })),
+  const blocks = await deps.blockedBuildKeys(line.key);
+  const items = await loadBlockedItems(
+    blocks,
+    async (keys) => (await deps.searchIssues(issuesByKeysJql(keys), keys.length)).issues,
+    MAX_LISTED,
   );
+  return lineSlip({ key: line.key, from: line.promised, to: line.predicted, blocks }, items);
 }
 
 async function listAtRiskBuilds(

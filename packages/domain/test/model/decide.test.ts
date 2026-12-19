@@ -1,0 +1,77 @@
+import { expect, test } from "vite-plus/test";
+import { Change, LineSnapshot, applyChanges, decide } from "../../src/index.ts";
+
+const line = (overrides: Record<string, unknown> = {}) =>
+  LineSnapshot.parse({
+    key: "PRC-2",
+    poKey: "PRC-1",
+    lineNo: 1,
+    partNumber: "MC-400",
+    description: "motor controller",
+    qtyOrdered: 60,
+    qtyConfirmed: null,
+    uom: "ea",
+    unitPrice: { amountMinor: 12000, currency: "USD" },
+    promised: "2026-12-22",
+    predicted: null,
+    status: "pending",
+    ...overrides,
+  });
+
+const change = (kind: string, value: unknown, confidence = 0.9) =>
+  Change.parse({ lineKey: "PRC-2", kind, value, evidence: "quote", confidence });
+
+test("confident dates and quantities apply; price, swaps and unsure reads go to a buyer", () => {
+  const date = change("ship_date", "2026-12-29");
+  const price = change("price", { amountMinor: 13000, currency: "USD" });
+  const swap = change("substitution", { partNumber: "MC-410", description: "" });
+  const unsure = change("quantity", 40, 0.5);
+  const result = decide([date, price, swap, unsure]);
+  expect(result.apply).toEqual([date]);
+  expect(result.review).toEqual([
+    { change: price, reasons: ["price changes need a buyer"] },
+    { change: swap, reasons: ["substitutions need a buyer"] },
+    { change: unsure, reasons: ["confidence 0.5 is below 0.75"] },
+  ]);
+});
+
+test("a later ship date moves the promise and marks the line delayed", () => {
+  const result = applyChanges(line(), [change("ship_date", "2026-12-29")]);
+  expect(result.line).toMatchObject({ promised: "2026-12-29", status: "delayed" });
+  expect(result.slipDays).toBe(7);
+});
+
+test("an earlier date moves the promise with no slip", () => {
+  const result = applyChanges(line(), [change("ship_date", "2026-12-20")]);
+  expect(result.line).toMatchObject({ promised: "2026-12-20", status: "confirmed" });
+  expect(result.slipDays).toBe(0);
+});
+
+test("a short quantity or a backorder makes the line partial", () => {
+  expect(applyChanges(line(), [change("quantity", 40)]).line).toMatchObject({
+    qtyConfirmed: 40,
+    status: "partial",
+  });
+  const held = change("backorder", { qty: 20, until: "2027-01-05" });
+  expect(applyChanges(line(), [held]).line).toMatchObject({ qtyConfirmed: 40, status: "partial" });
+});
+
+test("a confirmation confirms the full order unless a quantity says otherwise", () => {
+  expect(applyChanges(line(), [change("confirmation", null)]).line).toMatchObject({
+    qtyConfirmed: 60,
+    status: "confirmed",
+  });
+  const both = [change("confirmation", null), change("quantity", 50)];
+  expect(applyChanges(line(), both).line.qtyConfirmed).toBe(50);
+});
+
+test("changes for other lines, notes and received lines leave it alone", () => {
+  const other = Change.parse({ ...change("quantity", 10), lineKey: "PRC-3" });
+  const note = change("tracking_number", { carrier: null, number: "1Z999" });
+  expect(applyChanges(line(), [other, note])).toEqual({ line: line(), slipDays: 0 });
+  const received = line({ status: "received" });
+  expect(applyChanges(received, [change("ship_date", "2026-12-29")])).toEqual({
+    line: received,
+    slipDays: 0,
+  });
+});
