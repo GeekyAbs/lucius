@@ -4,13 +4,12 @@ import {
   predictDate,
   recordReceipt,
   supplierDrift,
-  type HistoryEvent,
   type LineSnapshot,
   type PoProperty,
 } from "@lucius/domain";
 import type { PlanDeps } from "./apply.ts";
 
-type RefreshDeps = Pick<PlanDeps, "getHistory" | "saveHistory" | "saveLine" | "now">;
+type RefreshDeps = Pick<PlanDeps, "getHistory" | "updateHistory" | "saveLine" | "now">;
 
 /**
  * Brings a PO's lines up to date with Jira and the supplier's history: a line closed in Jira
@@ -23,20 +22,20 @@ export async function refreshLines(
   const { po, lines, closedOn } = input;
   const now = deps.now().toISOString();
   const today = IsoDate.parse(now.slice(0, 10));
-  const before = await deps.getHistory(po.supplierId);
-
-  let history: readonly HistoryEvent[] = before;
-  for (const line of lines) {
-    const received = closedOn.get(line.key);
-    if (!received || line.status === "received") continue;
-    const order = { supplierId: po.supplierId, poNumber: po.poNumber, lineNo: line.lineNo };
-    const { promised } = line;
-    history = recordReceipt(history, order, { promised, received, at: IsoDateTime.parse(now) });
-  }
+  const at = IsoDateTime.parse(now);
+  const arrived = lines.filter(({ key, status }) => closedOn.has(key) && status !== "received");
   // Before the lines: a received line is never looked at again, so its delivery must be kept first.
-  if (history !== before) await deps.saveHistory(po.supplierId, history);
+  if (arrived.length > 0) {
+    await deps.updateHistory(po.supplierId, (latest) =>
+      arrived.reduce((history, { key, lineNo, promised }) => {
+        const received = closedOn.get(key);
+        const order = { supplierId: po.supplierId, poNumber: po.poNumber, lineNo };
+        return received ? recordReceipt(history, order, { promised, received, at }) : history;
+      }, latest),
+    );
+  }
 
-  const drift = supplierDrift(history);
+  const drift = supplierDrift(await deps.getHistory(po.supplierId));
   const updated: LineSnapshot[] = [];
   for (const line of lines) {
     let next = line;

@@ -35,7 +35,10 @@ export interface PlanDeps {
   comment(key: string, body: AdfDoc, internal?: boolean): Promise<void>;
   saveCard(card: ReviewCard): Promise<void>;
   getHistory(supplierId: SupplierId): Promise<HistoryEvent[]>;
-  saveHistory(supplierId: SupplierId, events: readonly HistoryEvent[]): Promise<void>;
+  updateHistory(
+    supplierId: SupplierId,
+    change: (latest: readonly HistoryEvent[]) => readonly HistoryEvent[],
+  ): Promise<void>;
   supplierName(po: PoProperty): Promise<string>;
   now(): Date;
 }
@@ -59,18 +62,16 @@ export async function applyToLines(
   const cut: string[] = [];
   const at = IsoDateTime.parse(deps.now().toISOString());
   const today = IsoDate.parse(at.slice(0, 10));
-  const before = await deps.getHistory(po.supplierId);
-  const drift = supplierDrift(before);
-  let history = before;
+  // Predictions are a bonus: without the history the reply still moves the plan.
+  const history = await deps.getHistory(po.supplierId).catch((error: unknown) => {
+    logFailure("plan.history_unread", po.supplierId, error);
+    return [];
+  });
+  const drift = supplierDrift(history);
   for (const line of lines) {
     const { line: changed, slipDays } = applyChanges(line, changes);
     if (changed === line) continue;
     const next = { ...changed, predicted: predictDate(changed.promised, drift, today) };
-    if (next.promised && next.promised !== line.promised) {
-      const order = { supplierId: po.supplierId, poNumber: po.poNumber, lineNo: line.lineNo };
-      history = recordPromise(history, order, { from: line.promised, to: next.promised, at });
-    }
-
     // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;
     if (slipDays > 0) {
@@ -85,10 +86,22 @@ export async function applyToLines(
     }
 
     await deps.saveLine(next);
-    if (next.promised && next.promised !== line.promised) {
-      await deps.setDue(line.key, next.promised);
+    const { promised } = next;
+    if (promised && promised !== line.promised) {
+      await deps.setDue(line.key, promised);
+      const order = { supplierId: po.supplierId, poNumber: po.poNumber, lineNo: line.lineNo };
+      await deps
+        .updateHistory(po.supplierId, (latest) =>
+          recordPromise(latest, order, { from: line.promised, to: promised, at }),
+        )
+        .catch((error: unknown) => logFailure("plan.history_failed", line.key, error));
     }
-    applied.push({ lineKey: line.key, status: next.status, slip, predicted: next.predicted });
+    applied.push({
+      lineKey: line.key,
+      status: next.status,
+      slip,
+      predicted: drift && next.predicted,
+    });
     if (!slip) continue;
 
     const quote = changes.find((c) => c.lineKey === line.key && c.kind === "ship_date");
@@ -112,11 +125,6 @@ export async function applyToLines(
         logFailure("plan.note_failed", item.key, error);
       });
     }
-  }
-  if (history !== before) {
-    await deps
-      .saveHistory(po.supplierId, history)
-      .catch((error: unknown) => logFailure("plan.history_failed", po.supplierId, error));
   }
   return { applied, moved, failed, cut };
 }

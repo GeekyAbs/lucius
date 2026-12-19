@@ -21,6 +21,9 @@ export async function commentText(issueKey: string, commentId: string): Promise<
   return adfToText(body);
 }
 
+/** Resolutions that mean the part is not coming; the line is then left out altogether. */
+const CANCELLED = /won.?t|cancel|declined|duplicate|rejected|cannot/i;
+
 export interface LoadedPo {
   po: PoProperty;
   lines: LineSnapshot[];
@@ -43,6 +46,7 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
     key: string;
     fields: {
       duedate: string | null;
+      resolution?: { name?: string } | null;
       status?: { statusCategory?: { key?: string } };
       statuscategorychangedate?: string | null;
     };
@@ -56,7 +60,7 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         jql: `parent = "${issueKey}"`,
-        fields: ["duedate", "status", "statuscategorychangedate"],
+        fields: ["duedate", "resolution", "status", "statuscategorychangedate"],
         properties: [PROPERTY.line],
         maxResults: 100,
         nextPageToken,
@@ -67,7 +71,8 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
     nextPageToken = page.nextPageToken;
   } while (nextPageToken);
 
-  const lines = issues.flatMap((issue) => {
+  const onOrder = issues.filter(({ fields }) => !CANCELLED.test(fields.resolution?.name ?? ""));
+  const lines = onOrder.flatMap((issue) => {
     const due = IsoDate.safeParse(issue.fields.duedate);
     const line = LineSnapshot.safeParse({
       ...(issue.properties?.[PROPERTY.line] as object),
@@ -77,7 +82,7 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
     return line.success ? [line.data] : [];
   });
   const closedOn = new Map(
-    issues.flatMap(({ key, fields }): [string, IsoDate][] => {
+    onOrder.flatMap(({ key, fields }): [string, IsoDate][] => {
       const day = IsoDate.safeParse(fields.statuscategorychangedate?.slice(0, 10));
       return fields.status?.statusCategory?.key === "done" && day.success ? [[key, day.data]] : [];
     }),

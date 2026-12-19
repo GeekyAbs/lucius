@@ -31,7 +31,7 @@ export const forgePlanDeps: PlanDeps = {
     }),
   saveCard: (card) => expediterStore.saveReviewCard(card),
   getHistory: (supplierId) => expediterStore.getHistory(supplierId),
-  saveHistory: (supplierId, events) => expediterStore.saveHistory(supplierId, events),
+  updateHistory: (supplierId, change) => expediterStore.updateHistory(supplierId, change),
   supplierName: async (po) =>
     (await expediterStore.getSupplier(po.supplierId))?.name ?? po.supplierId,
   now: () => new Date(),

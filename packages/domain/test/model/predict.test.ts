@@ -3,6 +3,7 @@ import {
   HistoryEvent,
   IsoDate,
   IsoDateTime,
+  SupplierId,
   predictDate,
   recordPromise,
   recordReceipt,
@@ -33,9 +34,11 @@ describe("supplierDrift", () => {
     expect(supplierDrift([...slips(4, 4), promise("PO-9", "2026-07-01")])).toBeNull();
   });
 
-  test("counts every promise on a line against the day it arrived", () => {
+  test("counts deliveries, not promises: one line re-dated twice is one delivery", () => {
     const line = [promise("PO-9", "2026-06-01"), promise("PO-9", "2026-06-05")];
-    expect(supplierDrift([...line, actual("PO-9", "2026-06-07"), ...slips(4)])?.samples).toBe(3);
+    const one = [...line, actual("PO-9", "2026-06-07")];
+    expect(supplierDrift([...one, ...slips(4)])).toBeNull();
+    expect(supplierDrift([...one, ...slips(4, 4)])).toEqual({ days: 4, spread: 1, samples: 3 });
   });
 
   test("keeps lines of one order apart", () => {
@@ -73,7 +76,11 @@ describe("predictDate", () => {
 });
 
 describe("recording history", () => {
-  const line = { supplierId: "sup_a", poNumber: "PO-1", lineNo: 1 } as never;
+  const line = {
+    supplierId: SupplierId.parse("sup_a"),
+    poNumber: "PO-1",
+    lineNo: 1,
+  };
 
   test("a first re-date keeps the original promise too", () => {
     const events = recordPromise([], line, {
@@ -90,7 +97,11 @@ describe("recording history", () => {
       to: date("2027-01-04"),
       at,
     });
-    expect(more).toHaveLength(3);
+    expect(more.map((e) => (e.kind === "promise" ? e.promised : null))).toEqual([
+      "2026-12-20",
+      "2026-12-29",
+      "2027-01-04",
+    ]);
   });
 
   test("a receipt is recorded once, with the promise it answers", () => {
@@ -99,7 +110,10 @@ describe("recording history", () => {
       received: date("2026-12-22"),
       at,
     });
-    expect(once.map((e) => e.kind)).toEqual(["promise", "actual"]);
+    expect(once).toEqual([
+      { ...line, at, kind: "promise", promised: "2026-12-20" },
+      { ...line, at, kind: "actual", received: "2026-12-22" },
+    ]);
     expect(recordReceipt(once, line, { promised: null, received: date("2026-12-24"), at })).toBe(
       once,
     );

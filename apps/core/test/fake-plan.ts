@@ -33,8 +33,8 @@ export function fakePlan(
       writes.cards.push(card);
     },
     getHistory: async () => [...writes.history],
-    saveHistory: async (_supplier, events) => {
-      writes.history = events;
+    updateHistory: async (_supplier, change) => {
+      writes.history = change([...writes.history]);
     },
     supplierName: async () => "Jadecrest",
     now: () => new Date(now),

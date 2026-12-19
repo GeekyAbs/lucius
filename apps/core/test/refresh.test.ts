@@ -33,6 +33,7 @@ describe("refreshLines", () => {
       "PRC-2": "2026-12-18",
     });
     expect((await run())[0]).toMatchObject({ status: "received", qtyConfirmed: null });
+    expect(writes.lines).toMatchObject([{ key: "PRC-2", status: "received" }]);
     expect(writes.history.slice(past.length)).toMatchObject([
       { kind: "promise", promised: "2026-12-15" },
       { kind: "actual", received: "2026-12-18" },

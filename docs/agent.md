@@ -37,7 +37,7 @@ The agent reads core's own records on the same site and keeps nothing of its own
 
 The at-risk search filters on `luciusLineStatus`, the `status` field of `lucius.line` that the `jira:entityProperty` module indexes for JQL. Jira indexes a property only when it's written after the module is deployed, so lines created earlier need their `lucius.line` saved again.
 
-Suppliers come from supplier setup or the demo loader. Review cards come from core's decide step, one per supplier change it won't apply on its own, with ids `<poKey>:<commentId>:<n>`. History grows as suppliers promise and deliver: every new ship date is kept, and closing a PO line in Jira records the day it arrived. The predicted date is the promise plus the supplier's median slip, refreshed every hour, and needs three deliveries; an overdue line counts as late without any.
+Suppliers come from supplier setup or the demo loader. Review cards come from core's decide step, one per supplier change it won't apply on its own, with ids `<poKey>:<commentId>:<n>`. History grows as suppliers promise and deliver: every new ship date is kept, and closing a PO line in Jira records the day it arrived. The predicted date is the promise plus the supplier's median slip once they have three deliveries, refreshed every hour. It is never in the past: an overdue line is predicted for today, with or without a history.
 
 ## Who the agent acts as
 

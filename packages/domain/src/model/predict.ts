@@ -11,6 +11,7 @@ export interface Drift {
   days: number;
   /** Median distance from that slip. */
   spread: number;
+  /** Lines delivered. */
   samples: number;
 }
 
@@ -39,12 +40,18 @@ export function supplierDrift(history: readonly HistoryEvent[]): Drift | null {
       event.kind === "promise" ? received.get(`${event.poNumber}#${event.lineNo}`) : undefined;
     return event.kind === "promise" && actual ? [daysBetween(event.promised, actual)] : [];
   });
-  if (slips.length < MIN_SAMPLES) return null;
+  const delivered = new Set(
+    history.flatMap((event) => {
+      const line = event.kind === "promise" ? `${event.poNumber}#${event.lineNo}` : "";
+      return received.has(line) ? [line] : [];
+    }),
+  );
+  if (delivered.size < MIN_SAMPLES) return null;
   const days = median(slips);
   return {
     days,
     spread: median(slips.map((slip) => Math.abs(slip - days))),
-    samples: slips.length,
+    samples: delivered.size,
   };
 }
 

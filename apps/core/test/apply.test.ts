@@ -191,10 +191,30 @@ describe("predicted dates", () => {
     expect(writes.lines[0]?.predicted).toBeNull();
   });
 
+  test("a history that cannot be read does not block the reply", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps, writes } = fakePlan(jira, undefined, past);
+    deps.getHistory = async () => {
+      throw new Error("storage down");
+    };
+    await applyReply(deps, target, "10001", slip);
+    expect(writes.due.get("K2-7")).toBe("2027-01-12");
+    expect(writes.lines[0]?.predicted).toBeNull();
+    log.mockRestore();
+  });
+
+  test("the note credits past deliveries only when there are some", async () => {
+    const overdue = { ...target, lines: [LineSnapshot.parse({ ...line, promised: "2026-12-10" })] };
+    const { deps, writes } = fakePlan(jira);
+    await applyReply(deps, overdue, "10001", reply([change("quantity", 40, "40 of 60")]));
+    expect(writes.lines[0]?.predicted).toBe("2026-12-19");
+    expect(adfText(writes.comments.at(-1)!.body)).not.toContain("past deliveries");
+  });
+
   test("a history that cannot be saved does not undo the plan", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { deps, writes } = fakePlan(jira, undefined, past);
-    deps.saveHistory = async () => {
+    deps.updateHistory = async () => {
       throw new Error("storage down");
     };
     await applyReply(deps, target, "10001", slip);
