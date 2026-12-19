@@ -20,7 +20,6 @@ async function runCase({ id, order, email }: Case): Promise<Run> {
 /** Reads every case once with core's own reader and logs the answers for `collect.ts`. */
 export async function runEval(runId: string): Promise<void> {
   if (!(await claim(`eval:${runId}`))) return;
-  await finish(`eval:${runId}`, 30);
   const queue = [...cases];
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
@@ -33,5 +32,6 @@ export async function runEval(runId: string): Promise<void> {
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  await finish(`eval:${runId}`, 30);
   console.log(JSON.stringify({ event: "eval.done", runId, cases: cases.length }));
 }

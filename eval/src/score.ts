@@ -32,18 +32,26 @@ export interface Score {
   wrongAndApplied: string[];
   /** Case ids that were not fully right. */
   missed: string[];
+  /** Case ids with no answer at all: the call failed, so check the logs before blaming the reader. */
+  unanswered: string[];
 }
 
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** One string per change, so equal means the same line, kind and value. */
 function fingerprint(line: string, kind: Change["kind"], value: unknown): string {
-  const v = value as { partNumber?: string; number?: string; qty?: number; until?: string };
+  const v = value as {
+    partNumber?: string;
+    number?: string;
+    carrier?: string | null;
+    qty?: number;
+    until?: string;
+  };
   const what =
     kind === "substitution"
       ? squash(v.partNumber ?? "")
       : kind === "tracking_number"
-        ? squash(v.number ?? "")
+        ? `${squash(v.carrier ?? "")}:${squash(v.number ?? "")}`
         : kind === "backorder"
           ? `${v.qty}|${v.until}`
           : JSON.stringify(value);
@@ -59,9 +67,11 @@ export function score(cases: readonly Case[], runs: readonly Run[]): Score {
     questions: { expected: 0, asked: 0 },
     wrongAndApplied: [],
     missed: [],
+    unanswered: [],
   };
   for (const { id, order, expect, fair = [], asks } of cases) {
     const run = runs.find((r) => r.id === id);
+    if (!run) result.unanswered.push(id);
     const print = ([line, kind, value]: Expected) =>
       fingerprint(orders[order][line - 1]?.key ?? "", kind, value);
     const got = new Set(run?.changes.map((c) => fingerprint(c.lineKey, c.kind, c.value)));

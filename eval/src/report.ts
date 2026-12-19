@@ -10,7 +10,7 @@ const newest = readdirSync(results)
   .at(-1);
 const file = process.argv[2] ?? (newest && new URL(newest, results));
 if (!file) throw new Error("No saved run in results/.");
-const { replies, kinds, questions, wrongAndApplied, missed } = score(
+const { replies, kinds, questions, wrongAndApplied, missed, unanswered } = score(
   cases,
   JSON.parse(readFileSync(file, "utf8")) as Run[],
 );
@@ -24,4 +24,5 @@ console.log(`
 Replies read fully right: ${replies.right} of ${replies.total}
 Vague replies turned into a question: ${questions.asked} of ${questions.expected}
 Wrong changes applied without a buyer: ${wrongAndApplied.length}${wrongAndApplied.map((w) => `\n- ${w}`).join("")}
-Not fully right: ${missed.join(", ") || "none"}`);
+Not fully right: ${missed.join(", ") || "none"}
+No answer, see the logs: ${unanswered.join(", ") || "none"}`);

@@ -7,7 +7,7 @@ Checked against https://developer.atlassian.com/platform/forge/getting-started/ 
 1. Node 24 LTS (version in `.node-version`), pnpm 12, [Vite+](https://viteplus.dev/guide/) (`curl -fsSL https://vite.plus | bash`) and [just](https://just.systems).
 2. `npm install -g @forge/cli` (16.x, not as root), then `forge --version`.
 3. `forge login` with an Atlassian API scoped token.
-4. Your own dev site with Jira, JSM and Confluence: https://go.atlassian.com/cloud-dev, or `forge install --demo-site` for a 90-day demo site. One shared site holds the integrated build. Free developer sites have no Rovo chat, so use a demo site to try the Expediter agent.
+4. Your own dev site with Jira, JSM and Confluence: https://go.atlassian.com/cloud-dev, or `forge install --demo-site` for a 90-day demo site. One shared site holds the integrated build. Free developer sites have [no Rovo chat](https://community.developer.atlassian.com/t/rovo-agents-chat-not-appearing-on-new-cloud-developer-bundle-site-cant-test-forge-rovo-agent-rovo-mcp-app-for-codegeist/104157), so use a demo site to try the Expediter agent.
 5. On your site, let suppliers email in: **Atlassian Administration > Apps > Sites > your site > Service Collection > Portal-only customers**, turn on **Allow portal-only customers to get support in Jira Service Management**. Without it JSM rejects mail from outside addresses ("Customer doesn't have the required permissions", in the space's email log).
 6. Create the Procurement JSM space in the UI (Create space > Service management). A project made with `POST /rest/api/3/project` has no service desk behind it.
 7. `just install` at the repo root. It also sets up the pre-commit hook.

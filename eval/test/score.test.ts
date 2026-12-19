@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { Change, IssueKey } from "@lucius/domain";
 import { cases, type Case } from "../src/cases.ts";
-import { orders } from "../src/orders.ts";
+import { TODAY, orders } from "../src/orders.ts";
 import { score, type Run } from "../src/score.ts";
 
 const change = (line: string, kind: string, value: unknown, confidence = 0.95) =>
@@ -67,10 +67,11 @@ describe("score", () => {
     expect(score([vague], [run("vague", [])]).replies.right).toBe(0);
   });
 
-  test("a missing run counts as wrong", () => {
+  test("a case without an answer counts as wrong and is named", () => {
     const result = score([split, vague], [run("vague", [], 1)]);
     expect(result.replies).toEqual({ total: 2, right: 1 });
     expect(result.kinds.quantity).toEqual({ expected: 1, right: 0, extra: 0 });
+    expect(result.unanswered).toEqual(["split"]);
   });
 
   test("part numbers and tracking numbers ignore spacing and the free-text description", () => {
@@ -79,7 +80,7 @@ describe("score", () => {
       asks: undefined,
       id: "t",
       expect: [
-        [1, "tracking_number", { carrier: null, number: "12345" }],
+        [1, "tracking_number", { carrier: "UPS", number: "12345" }],
         [1, "substitution", { partNumber: "MC-410", description: "" }],
       ],
     };
@@ -88,6 +89,8 @@ describe("score", () => {
       change("PRC-11", "substitution", { partNumber: "mc-410", description: "drop-in" }),
     ];
     expect(score([track], [run("t", got)]).replies.right).toBe(1);
+    const other = change("PRC-11", "tracking_number", { carrier: "DHL", number: "12345" });
+    expect(score([track], [run("t", [other, got[1]!])]).kinds.tracking_number.right).toBe(0);
   });
 });
 
@@ -98,6 +101,9 @@ test("the cases are sound: unique ids, real lines, no past dates", () => {
       const key = orders[order][line - 1]?.key;
       expect(key, id).toBeDefined();
       expect(() => change(key!, kind, value), id).not.toThrow();
+      for (const day of JSON.stringify(value).match(/\d{4}-\d\d-\d\d/g) ?? []) {
+        expect(day >= TODAY, `${id}: ${day}`).toBe(true);
+      }
     }
   }
 });

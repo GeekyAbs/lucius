@@ -14,6 +14,10 @@ const insert = (text: string, anchor: string, addition: string) => {
   return text.replace(anchor, `${anchor}${addition}`);
 };
 
+// Ctrl-C stops the deploy below, which throws; staying alive lets the files be put back.
+process.on("SIGINT", () => {});
+process.on("SIGTERM", () => {});
+
 try {
   for (const [file, text] of before) {
     if (file === index) {
