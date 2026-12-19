@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lucius": {
+      "type": "http",
+      "url": "https://mcp.atlassian.com/forge/6243375d-5b24-439a-9f8d-943dd6b9adee"
+    }
+  }
+}

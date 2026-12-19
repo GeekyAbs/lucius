@@ -15,9 +15,28 @@ export const storageKey = {
   supplier: (id: SupplierId) => `supplier:${id}`,
   history: (id: SupplierId) => `history:${id}`,
   reviewCard: (id: string) => `card:${id}`,
+  /** Prefix of every card raised on one PO, for a `beginsWith` query. */
+  reviewCardsOf: (poKey: string) => `card:${poKey}:`,
+  /** Set once a supplier reply has been decided, so a retried trigger does not apply it twice. */
+  replyHandled: (commentId: string) => `reply-handled:${commentId}`,
+  /** `ChaseState` of one PO. */
+  chase: (poKey: string) => `chase:${poKey}`,
+  /** Claimed before a chase goes out, named by the chase before it, so two runs cannot both send. */
+  chaseSlot: (poKey: string, previous: string | null) =>
+    `chase-slot:${poKey}:${previous ?? "first"}`,
+  /** Claimed when the buyer is told a supplier went quiet, named by the last chase. */
+  gaveUp: (poKey: string, lastChasedAt: string | null) => `gave-up:${poKey}:${lastChasedAt}`,
+  digest: (date: string, accountId: string) => `digest:${date}:${accountId}`,
+  /** The line behind a confirm link. */
+  confirm: (token: string) => `confirm:${token}`,
+  confirmUsed: (token: string) => `confirm-used:${token}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
   call: (callId: string) => `call:${callId}`,
   contactCalls: (phone: string) => `contact-calls:${phone}`,
   webhook: (event: string, callId: string) => `webhook:${event}:${callId}`,
   radar: (supplierId: string, day: string) => `radar:${supplierId}:${day}`,
 } as const;
+
+/** Review card ids name the PO and the reply they came from, so cards list by PO. */
+export const reviewCardId = (poKey: string, commentId: string, n: number) =>
+  `${poKey}:${commentId}:${n}`;

@@ -40,7 +40,12 @@ function findLine(ref: string | null, lines: LineSnapshot[]): LineSnapshot | und
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-function problem(change: Change, line: LineSnapshot, today: IsoDate): DropReason | null {
+/** Why a change does not fit its line, or null. Also used on buyer corrections. */
+export function changeProblem(
+  change: Change,
+  line: LineSnapshot,
+  today: IsoDate,
+): DropReason | null {
   const past = (date: IsoDate | null) => date !== null && daysBetween(today, date) < 0;
   switch (change.kind) {
     case "ship_date":
@@ -83,7 +88,7 @@ export function checkReaderOutput(input: {
     }
     const { lineRef: _, ...rest } = extracted;
     const change = Change.parse({ ...rest, lineKey: line.key });
-    const reason = problem(change, line, input.today);
+    const reason = changeProblem(change, line, input.today);
     if (reason) {
       drop(reason);
       continue;

@@ -21,7 +21,8 @@ function changeUnion<Target extends z.ZodRawShape>(target: Target) {
       kind: z.literal("backorder"),
       value: z.object({ qty: z.int().nonnegative(), until: IsoDate.nullable() }),
     }),
-    z.object({ ...base, kind: z.literal("confirmation"), value: z.null() }),
+    // Models often leave out a value that can only be null.
+    z.object({ ...base, kind: z.literal("confirmation"), value: z.null().default(null) }),
     z.object({ ...base, kind: z.literal("check_back"), value: IsoDate }),
     z.object({
       ...base,

@@ -1,0 +1,183 @@
+import api, { assumeTrustedRoute, authorize } from "@forge/api";
+import { blockedIssueKeys } from "./links.ts";
+import { commentPayload, type AdfDoc } from "./comment.ts";
+
+/**
+ * The slice of the Jira Cloud REST API core needs.
+ *
+ * The agent's reads run as the invoking user, so it only sees what they can see:
+ * https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/
+ * Comments are posted as the app, so they show as Lucius, after the Authorize API
+ * checks the user may comment (see `canAddComments`). The plan step (`plan/`) reads and
+ * writes as the app with `asApp`, because a supplier reply has no user behind it.
+ */
+
+export interface JiraIssueLink {
+  id: string;
+  type?: { name?: string; inward?: string; outward?: string };
+  inwardIssue?: { key: string };
+  outwardIssue?: { key: string };
+}
+
+interface JiraIssueFields {
+  summary?: string;
+  duedate?: string | null;
+  status?: { name?: string; statusCategory?: { key?: string } };
+  issuetype?: { name?: string; subtask?: boolean };
+  project?: { key?: string; name?: string };
+  reporter?: { accountId?: string; displayName?: string; accountType?: string };
+  assignee?: { accountId?: string; displayName?: string } | null;
+  issuelinks?: JiraIssueLink[];
+  labels?: string[];
+  parent?: { key: string; fields?: JiraIssueFields };
+  subtasks?: { key: string; fields?: JiraIssueFields }[];
+  [customField: `customfield_${string}`]: unknown;
+}
+
+export interface JiraIssue {
+  id: string;
+  key: string;
+  fields: JiraIssueFields;
+}
+
+export interface CommentResult {
+  id: string;
+}
+
+/** Fields every read asks for, so links and child work items arrive in one call. */
+const ISSUE_FIELDS = [
+  "summary",
+  "duedate",
+  "status",
+  "issuetype",
+  "project",
+  "reporter",
+  "assignee",
+  "issuelinks",
+  "labels",
+  "parent",
+  "subtasks",
+] as const;
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  body?: unknown;
+  asApp?: boolean;
+}
+
+interface ForgeRequestInit {
+  method: string;
+  headers: Record<string, string>;
+  body?: string;
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const init: ForgeRequestInit = {
+    method: options.method ?? "GET",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+  };
+  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+
+  // Every dynamic segment above goes through encodeURIComponent, so the path is safe.
+  const client = options.asApp ? api.asApp() : api.asUser();
+  const response = await client.requestJira(assumeTrustedRoute(path), init);
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    const error = new Error(`Jira ${response.status} on ${path}: ${detail.slice(0, 300)}`);
+    (error as Error & { status?: number }).status = response.status;
+    throw error;
+  }
+
+  // Some writes (entity properties, issue edits) succeed with an empty body.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+export interface SearchResult {
+  issues: JiraIssue[];
+  isLast: boolean;
+  nextPageToken?: string;
+  /** True when the caller's cap was reached before Jira ran out of results. */
+  truncated: boolean;
+}
+
+/** JQL results up to `maxResults`, following continuation tokens. */
+export async function searchIssues(
+  jql: string,
+  maxResults = 50,
+  { asApp = false }: { asApp?: boolean } = {},
+): Promise<SearchResult> {
+  const issues: JiraIssue[] = [];
+  let nextPageToken: string | undefined;
+  let isLast = false;
+
+  for (let page = 0; page < 10 && !isLast && issues.length < maxResults; page += 1) {
+    const response = await request<{
+      issues?: JiraIssue[];
+      isLast?: boolean;
+      nextPageToken?: string;
+    }>("/rest/api/3/search/jql", {
+      method: "POST",
+      body: {
+        jql,
+        fields: [...ISSUE_FIELDS],
+        maxResults: Math.min(100, maxResults - issues.length),
+        ...(nextPageToken ? { nextPageToken } : {}),
+      },
+      asApp,
+    });
+
+    issues.push(...(response.issues ?? []));
+    nextPageToken = response.nextPageToken;
+    isLast = response.isLast ?? !nextPageToken;
+  }
+
+  return {
+    issues: issues.slice(0, maxResults),
+    isLast,
+    ...(nextPageToken ? { nextPageToken } : {}),
+    truncated: !isLast,
+  };
+}
+
+export async function getIssue(
+  key: string,
+  fields: readonly string[] = ISSUE_FIELDS,
+): Promise<JiraIssue> {
+  const query = fields.map((field) => encodeURIComponent(field)).join(",");
+  return request<JiraIssue>(`/rest/api/3/issue/${encodeURIComponent(key)}?fields=${query}`);
+}
+
+/** A comment on an issue. Visibility is always explicit: JSM defaults vary by site. */
+export async function addComment(
+  key: string,
+  body: string | AdfDoc,
+  isPublic = false,
+): Promise<CommentResult> {
+  const result = await request<CommentResult>(
+    `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
+    { method: "POST", body: commentPayload(body, isPublic), asApp: true },
+  );
+
+  return { id: result.id };
+}
+
+/** Build tasks, test slots and milestones this PO line blocks. */
+export async function blockedBuildKeys(lineKey: string): Promise<string[]> {
+  return blockedIssueKeys(await getIssue(lineKey, ["issuelinks"]));
+}
+
+/** Whether the invoking user may comment on this issue. */
+export async function canAddComments(issueId: string): Promise<boolean> {
+  const check = authorize().onJiraIssue(issueId).canAddComments;
+  if (!check) return false;
+  return (await check()) === true;
+}
+
+/** Whether the invoking user may edit this issue. */
+export async function canEditIssue(issueId: string): Promise<boolean> {
+  const check = authorize().onJiraIssue(issueId).canEdit;
+  if (!check) return false;
+  return (await check()) === true;
+}

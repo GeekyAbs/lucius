@@ -1,6 +1,16 @@
-import { IsoDate, parseLuciusBlock } from "@lucius/domain";
+import {
+  IsoDate,
+  IssueKey,
+  afterReply,
+  decide,
+  parseLuciusBlock,
+  storageKey,
+} from "@lucius/domain";
+import { claim, finish, getState, release, saveState } from "../chase/store.ts";
+import { applyReply } from "../plan/apply.ts";
+import { forgePlanDeps } from "../plan/deps.ts";
 import { isQuotaError, readReply } from "../reader/extract.ts";
-import { commentText, connectAccountId, loadPo } from "../reader/jira.ts";
+import { commentText, connectAccountId, loadPo } from "../jira/po.ts";
 
 interface CommentEvent {
   issue: { key: string };
@@ -26,14 +36,32 @@ export async function onComment(event: CommentEvent): Promise<void> {
     return;
   }
 
-  const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
+  // The same event can arrive twice, even at once; only the first may read and apply it.
+  const handled = storageKey.replyHandled(event.comment.id);
+  if (!(await claim(handled))) return;
   try {
-    const { checked, model } = await readReply(text, loaded.lines, today);
-    console.log(JSON.stringify({ issue: key, comment: event.comment.id, model, checked }));
-  } catch (err) {
-    if (!isQuotaError(err)) throw err;
-    console.warn(
-      JSON.stringify({ issue: key, comment: event.comment.id, error: "llm quota exceeded" }),
-    );
+    const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
+    const read = await readReply(text, loaded.lines, today).catch((error: unknown) => {
+      if (isQuotaError(error)) return null;
+      throw error;
+    });
+    if (!read) {
+      console.warn(
+        JSON.stringify({ issue: key, comment: event.comment.id, error: "llm quota exceeded" }),
+      );
+      await release(handled);
+      return;
+    }
+    console.log(JSON.stringify({ issue: key, comment: event.comment.id, ...read }));
+    const trusted = read.checked ? decide(read.checked.result.changes).apply : [];
+    await saveState(key, afterReply(await getState(key), trusted));
+    if (read.checked) {
+      const target = { poKey: IssueKey.parse(key), ...loaded };
+      await applyReply(forgePlanDeps, target, event.comment.id, read.checked);
+    }
+    await finish(handled, 90);
+  } catch (error) {
+    await release(handled);
+    throw error;
   }
 }
