@@ -331,6 +331,22 @@ describe("explainSlip", () => {
     ]);
   });
 
+  test("says when a blocks chain is longer than it walks", async () => {
+    const builds = Array.from({ length: 60 }, (_, i) =>
+      issue(`K2-${i + 100}`, { duedate: "2026-12-20", issuelinks: [blocks(`K2-${i + 101}`)] }),
+    );
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [
+        poIssue,
+        issue("PRC-12", { parent: { key: "PRC-1" }, issuelinks: [blocks("K2-100")] }),
+        ...builds,
+      ],
+    });
+    const result = await createExpediterActions(fake.deps).explainSlip({ issueKey: "PRC-12" });
+    expect(result.ok && result.data.truncated).toBe(true);
+  });
+
   test("explains a PO from all of its lines", async () => {
     const actions = createExpediterActions(world().deps);
     const result = await actions.explainSlip({ issueKey: "PRC-1" });
