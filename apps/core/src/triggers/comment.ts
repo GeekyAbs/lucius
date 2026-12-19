@@ -54,7 +54,7 @@ export async function onComment(event: CommentEvent): Promise<void> {
     }
     console.log(JSON.stringify({ issue: key, comment: event.comment.id, ...read }));
     const trusted = read.checked ? decide(read.checked.result.changes).apply : [];
-    await saveState(key, afterReply(await getState(key), trusted));
+    await saveState(key, afterReply(await getState(key), trusted, new Date()));
     if (read.checked) {
       const target = { poKey: IssueKey.parse(key), ...loaded };
       await applyReply(forgePlanDeps, target, event.comment.id, read.checked);

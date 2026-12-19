@@ -16,6 +16,7 @@ const REASON: Record<DueLine["reason"], string> = {
   past_due: "past due",
   unconfirmed: "not confirmed",
   check_back: "asked us to check back",
+  due_soon: "due soon",
 };
 
 const dueText = ({ line, reason }: DueLine) =>
@@ -48,8 +49,10 @@ function compose(pos: readonly SurveyedPo[], now: Date): Email | null {
     [
       "Waiting for you to chase",
       pos
-        .filter(({ decision }) => decision.action === "list")
-        .flatMap((found) => found.decision.due.map((due) => `${name(found)}: ${dueText(due)}`)),
+        .filter(({ decision }) => decision.action !== "wait")
+        .flatMap((found) =>
+          found.decision.forBuyer.map((due) => `${name(found)}: ${dueText(due)}`),
+        ),
     ],
     [
       "Chased in the last day",

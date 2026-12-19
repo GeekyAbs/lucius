@@ -49,4 +49,4 @@ export {
   overOrder,
   withinOrder,
 } from "./model/po.ts";
-export { Autonomy, Contact, Supplier } from "./model/supplier.ts";
+export { Autonomy, Contact, Playbook, Supplier, autonomyFor } from "./model/supplier.ts";

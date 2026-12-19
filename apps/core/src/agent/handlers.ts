@@ -8,4 +8,5 @@ export const listAtRiskBuilds = actions.listAtRiskBuilds;
 export const explainSlip = actions.explainSlip;
 export const chasePo = actions.chasePo;
 export const confirmReviewCard = actions.confirmReviewCard;
+export const setChaseAutonomy = actions.setChaseAutonomy;
 export const supplierProfile = actions.supplierProfile;

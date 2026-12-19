@@ -122,6 +122,25 @@ describe("digest", () => {
     log.mockRestore();
   });
 
+  test("lists only the lines whose playbook waits for a buyer", async () => {
+    const supplier = kestrelWorld(IsoDate.parse("2026-12-19")).suppliers.find(
+      ({ autonomy }) => autonomy === "lead",
+    )!;
+    const { deps, sent } = setup(
+      {
+        "PRC-1": [
+          line("PRC-1", "PRC-91", { status: "confirmed", promised: "2026-12-22" }),
+          line("PRC-1", "PRC-92", { status: "confirmed", promised: "2026-12-10" }),
+        ],
+      },
+      { supplier: { ...supplier, playbooks: { check_date: "assist" } } },
+    );
+    await digest(deps);
+    expect(sent[0]!.email.text).toContain("Waiting for you to chase");
+    expect(sent[0]!.email.text).toContain("promised 2026-12-22, due soon");
+    expect(sent[0]!.email.text).not.toContain("2026-12-10");
+  });
+
   test("sends nothing when there is nothing to say", async () => {
     const quiet = line("PRC-1", "PRC-91", { status: "confirmed", promised: "2026-12-29" });
     const { deps, sent } = setup({ "PRC-1": [quiet] });

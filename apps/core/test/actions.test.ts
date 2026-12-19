@@ -174,6 +174,7 @@ function makeWorld(options: WorldOptions = {}) {
     canEditIssue: async () => options.canEdit ?? true,
     store: {
       updateHistory: async () => {},
+      saveSupplier: async (entry) => void suppliers.set(entry.id, entry),
       getSupplier: async (id) => suppliers.get(id),
       getHistory: async (id) => histories.get(id) ?? [],
       getReviewCard: async (id) => cards.get(id),
@@ -188,7 +189,7 @@ function makeWorld(options: WorldOptions = {}) {
     now: () => new Date(options.now ?? NOW),
   };
 
-  return { deps, comments, cards, searches, plan: plan.writes, chase: chase.world };
+  return { deps, comments, cards, searches, plan: plan.writes, chase: chase.world, suppliers };
 }
 
 describe("listAtRiskBuilds", () => {
@@ -861,5 +862,70 @@ describe("supplierProfile", () => {
     const actions = createExpediterActions(fake.deps);
     const result = await actions.supplierProfile({ context: { jira: { issueKey: "PRC-1" } } });
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("setChaseAutonomy", () => {
+  const world = (overrides: WorldOptions = {}) =>
+    makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [issue("PRC-1")],
+      supplier,
+      ...overrides,
+    });
+  const input = { poKey: "PRC-1", autonomy: "lead", confirmChange: true };
+
+  test("changes one playbook and leaves the rest", async () => {
+    const fake = world();
+    const actions = createExpediterActions(fake.deps);
+    const context = { principal: { accountId: "acc-1" } };
+    expect(await actions.setChaseAutonomy({ ...input, playbook: "late" }, context)).toEqual({
+      ok: true,
+      data: {
+        supplier: "Motor Co",
+        autonomy: {
+          confirm: "assist",
+          check_date: "assist",
+          late: "lead",
+          expedite: "assist",
+          push_out: "assist",
+        },
+      },
+    });
+    expect(fake.suppliers.get("sup_motor")).toMatchObject({
+      autonomy: "assist",
+      playbooks: { late: "lead" },
+    });
+    expect(fake.comments).toHaveLength(1);
+    expect(fake.comments[0]).toMatchObject({ key: "PRC-1", isPublic: false });
+    expect(fake.comments[0]?.body).toContain(
+      "late chases to Motor Co set to lead by account acc-1",
+    );
+  });
+
+  test("without a playbook it sets the supplier's default and clears the exceptions", async () => {
+    const fake = world({ supplier: { ...supplier, playbooks: { late: "off" } } });
+    const actions = createExpediterActions(fake.deps);
+    await actions.setChaseAutonomy(input);
+    expect(fake.suppliers.get("sup_motor")).toMatchObject({ autonomy: "lead", playbooks: {} });
+    expect(fake.comments[0]?.body).toContain("The default for chases to Motor Co set to lead");
+  });
+
+  test("refuses without confirmation, permission, a known value or a supplier record", async () => {
+    const run = (overrides: Record<string, unknown>) =>
+      createExpediterActions(world().deps).setChaseAutonomy({ ...input, ...overrides });
+    expect((await run({ confirmChange: false })).ok).toBe(false);
+    expect((await run({ autonomy: "always" })).ok).toBe(false);
+    expect((await run({ playbook: "nag" })).ok).toBe(false);
+    expect((await run({ playbook: " " })).ok).toBe(false);
+    const locked = world({ canEdit: false });
+    expect((await createExpediterActions(locked.deps).setChaseAutonomy(input)).ok).toBe(false);
+    expect(locked.suppliers.get("sup_motor")).toEqual(supplier);
+    const fake = world();
+    fake.suppliers.clear();
+    expect(await createExpediterActions(fake.deps).setChaseAutonomy(input)).toEqual({
+      ok: false,
+      error: "No supplier record for sup_motor.",
+    });
   });
 });

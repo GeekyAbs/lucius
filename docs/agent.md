@@ -1,21 +1,21 @@
 # Expediter agent and MCP tools
 
-Expediter is the Rovo agent in Lucius core. It answers "what's late and why", chases a supplier when you ask, and records your decision on a review card. The same five actions are exposed as MCP tools, so Claude Code, Cursor or any MCP client can do what the agent does in Rovo chat.
+Expediter is the Rovo agent in Lucius core. It answers "what's late and why", chases a supplier when you ask, and records your decision on a review card. The same six actions are exposed as MCP tools, so Claude Code, Cursor or any MCP client can do what the agent does in Rovo chat.
 
 ## How the agent and MCP share one set of actions
 
-Both the `rovo:agent` and the `rovo:mcp` module list the same five `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
+Both the `rovo:agent` and the `rovo:mcp` module list the same six `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
 
 | Manifest module | Key                    | What it holds                                              |
 | --------------- | ---------------------- | ---------------------------------------------------------- |
 | `rovo:agent`    | `expediter`            | Prompt, conversation starters, the actions, the skill      |
 | `rovo:skill`    | `chase-and-confirm`    | The chase workflow in `skills/chase-and-confirm`           |
 | `rovo:mcp`      | `lucius-expediter-mcp` | The same actions as MCP tools                              |
-| `action`        | five keys              | Entry points in `agent/handlers.ts`, logic in `actions.ts` |
+| `action`        | six keys               | Entry points in `agent/handlers.ts`, logic in `actions.ts` |
 
 `app.rovo` (`tag`, `description`, `keywords`) is set because Forge requires it for `rovo:mcp` apps from 5 January 2027.
 
-## The five actions
+## The six actions
 
 Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every input is validated before it reaches Jira, because the model extracts inputs from chat and can get them wrong:
 
@@ -24,6 +24,22 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 - **`chase-po`**: posts one public comment on the PO that lists each line with its own confirm link; a PO is chased at most once in 24 hours, whoever asks, but a supplier with several POs gets one per PO
 - **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is applied to its line first, like a trusted reply; a later ship date also moves the work the line blocks, and `moved` lists the items whose due date changed
 - **`supplier-profile`**: the supplier record and delivery history behind a PO, with `reliability`: the usual slip in days, its spread and how many deliveries it rests on
+
+- **`set-chase-autonomy`**: sets who chases the supplier behind a PO, for one playbook or all of them
+
+## Who chases: playbooks and autonomy
+
+Every chase has a playbook, and each supplier sets who runs it: `lead` (Lucius writes on its own), `assist` (it waits for a buyer and shows up in the daily digest) or `off`. A playbook without its own setting follows the supplier's.
+
+| Playbook     | When                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `confirm`    | The line has never been confirmed                                                                                        |
+| `check_date` | A confirmed date is five days away or less, or a check-back day has come. Quiet for 3 days after the supplier last wrote |
+| `late`       | The promised date has passed                                                                                             |
+| `expedite`   | The build needs the part sooner. `lead` on the supplier means `assist` here; only its own setting makes it `lead`        |
+| `push_out`   | The build needs it later. Same rule as `expedite`                                                                        |
+
+A supplier with no record is treated as `assist`.
 
 Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. Lucius walks up to 50 linked items per line and says so when a chain is longer. A confirmed or corrected card goes through the reader's own `changeProblem` check again before it's applied.
 
@@ -43,7 +59,7 @@ Suppliers come from supplier setup or the demo loader. Review cards come from co
 
 Reads run as you (`api.asUser()`), so the agent only sees issues you can see, and a chase names only lines you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO. Applying a confirmed card runs as the app after Lucius checks you can edit the PO, the same way a supplier reply moves the plan, so it can re-date linked work in projects you can't edit.
 
-Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision. Both write actions also refuse to run unless their confirmation input (`confirmPublicComment` or `confirmDecision`) is `true`.
+Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision or an autonomy change, and both leave an internal note saying who and when. The write actions also refuse to run unless their confirmation input (`confirmPublicComment`, `confirmDecision` or `confirmChange`) is `true`.
 
 ## Connect an MCP client
 
@@ -71,7 +87,7 @@ Once connected, these prompts each call one action:
 
 ## Test it
 
-`vp test` runs all five actions against an in-memory Jira and store, because each action takes its outside world (`ExpediterDeps`) as an argument. `just check-ci` runs format, lint and typecheck. The manifest is checked for real only by `forge lint` and a deploy (`just deploy core`).
+`vp test` runs all six actions against an in-memory Jira and store, because each action takes its outside world (`ExpediterDeps`) as an argument. `just check-ci` runs format, lint and typecheck. The manifest is checked for real only by `forge lint` and a deploy (`just deploy core`).
 
 ## Known gaps
 

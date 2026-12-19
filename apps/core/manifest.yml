@@ -71,6 +71,8 @@ modules:
       handler: index.confirmReviewCard
     - key: supplier-profile-fn
       handler: index.supplierProfile
+    - key: set-chase-autonomy-fn
+      handler: index.setChaseAutonomy
   action:
     - key: list-at-risk-builds
       name: List at-risk builds
@@ -177,6 +179,35 @@ modules:
           type: string
           required: false
           description: The JSM request key. Defaults to the issue in context.
+    - key: set-chase-autonomy
+      name: Set chase autonomy
+      function: set-chase-autonomy-fn
+      actionVerb: UPDATE
+      description: |
+        Set who chases the supplier behind a purchase order: lead (Lucius writes
+        on its own), assist (a buyer decides) or off. For one playbook, or for
+        all when playbook is left out. Set confirmChange only after the user agreed.
+      inputs:
+        poKey:
+          title: Purchase order key
+          type: string
+          required: false
+          description: The JSM request key. Defaults to the issue in context.
+        autonomy:
+          title: Autonomy
+          type: string
+          required: true
+          description: One of lead, assist or off.
+        playbook:
+          title: Playbook
+          type: string
+          required: false
+          description: One of confirm, check_date, late, expedite or push_out. Leave out to set all of them.
+        confirmChange:
+          title: Confirm change
+          type: boolean
+          required: true
+          description: Must be true. Set it only after the user confirmed the supplier and the setting, because lead lets Lucius email the supplier on its own.
   jira:entityProperty:
     - key: lucius-line-index
       entityType: issue
@@ -209,6 +240,8 @@ modules:
           supplier sees, so confirm the PO and lines first if the request is vague.
         - confirm-review-card only for an explicit buyer decision on a card id they gave you:
           confirmed, corrected (with the right value) or dismissed.
+        - set-chase-autonomy only when the user says who should chase a supplier; repeat the supplier and
+          the setting back first, because "lead" lets Lucius email them without asking.
 
         Rules:
         - Never invent dates, quantities, suppliers or evidence. If a tool returns nothing, say so.
@@ -225,6 +258,7 @@ modules:
         - chase-po
         - confirm-review-card
         - supplier-profile
+        - set-chase-autonomy
       skills:
         - chase-and-confirm
   rovo:mcp:
@@ -236,6 +270,7 @@ modules:
         - chase-po
         - confirm-review-card
         - supplier-profile
+        - set-chase-autonomy
 app:
   id: ari:cloud:ecosystem::app/6243375d-5b24-439a-9f8d-943dd6b9adee
   rovo:

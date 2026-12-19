@@ -1,14 +1,18 @@
 import {
+  Autonomy,
   Change,
   IsoDate,
   IssueKey,
+  Playbook,
   afterReply,
+  autonomyFor,
   changeProblem,
   daysBetween,
   lineSlip,
   supplierDrift,
   type LineSnapshot,
   type ReviewCard,
+  type Supplier,
   type SlipResult,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
@@ -16,7 +20,8 @@ import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
 import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
-import { reviewComment } from "./protocol.ts";
+import { logFailure } from "../log.ts";
+import { autonomyComment, reviewComment } from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
 interface PayloadContext {
@@ -350,7 +355,7 @@ async function confirmReviewCard(
     ({ moved } = await applyToLines(deps.plan, { poKey: card.poKey, ...loaded }, [change]));
     const chase = await deps.chase.getState(card.poKey);
     // Only the check-backs: the buyer decided, the supplier did not write.
-    const { checkBack } = afterReply(chase, [change]);
+    const { checkBack } = afterReply(chase, [change], deps.now());
     await deps.chase.saveState(card.poKey, { ...chase, checkBack });
   }
 
@@ -402,6 +407,59 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
   };
 }
 
+/** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */
+async function setChaseAutonomy(
+  deps: ExpediterDeps,
+  payload: ActionPayload,
+  actor: string | undefined,
+): Promise<{ supplier: string; autonomy: Record<Playbook, Autonomy> }> {
+  readConfirmation(payload, "confirmChange");
+  const poKey = readIssueKey(payload, "poKey", true);
+  const autonomy = Autonomy.safeParse(payload.autonomy).data;
+  if (!autonomy) throw new ActionInputError(`"autonomy" must be ${Autonomy.options.join(", ")}.`);
+  const named = readOptionalString(payload, "playbook", 50);
+  const playbook = Playbook.safeParse(named).data;
+  // Blank is not "left out": that would reset every playbook.
+  if (payload.playbook !== undefined && payload.playbook !== null && !playbook) {
+    throw new ActionInputError(`"playbook" must be one of ${Playbook.options.join(", ")}.`);
+  }
+
+  const loaded = await deps.loadPo(poKey);
+  if (!loaded) throw new ActionInputError(`${poKey} is not a Lucius purchase order.`);
+  const poIssue = await deps.getIssue(poKey);
+  if (!(await deps.canEditIssue(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to change how this supplier is chased.");
+  }
+  const supplier = await deps.store.getSupplier(loaded.po.supplierId);
+  if (!supplier) throw new ActionInputError(`No supplier record for ${loaded.po.supplierId}.`);
+
+  const updated: Supplier = playbook
+    ? { ...supplier, playbooks: { ...supplier.playbooks, [playbook]: autonomy } }
+    : { ...supplier, autonomy, playbooks: {} };
+  await deps.store.saveSupplier(updated);
+  const note = autonomyComment({
+    supplier: updated.name,
+    playbook,
+    autonomy,
+    actor,
+    decidedAt: deps.now().toISOString(),
+  });
+  await deps
+    .addComment(poKey, note, false)
+    .catch((error: unknown) => logFailure("expediter.autonomy.comment_failed", poKey, error));
+  const of = (name: Playbook) => autonomyFor(updated, name);
+  return {
+    supplier: updated.name,
+    autonomy: {
+      confirm: of("confirm"),
+      check_date: of("check_date"),
+      late: of("late"),
+      expedite: of("expedite"),
+      push_out: of("push_out"),
+    },
+  };
+}
+
 function action<T>(
   run: (payload: ActionPayload, actor: string | undefined) => Promise<T>,
 ): (payload?: ActionPayload, context?: InvocationContext) => Promise<ActionResult<T>> {
@@ -420,7 +478,7 @@ function action<T>(
   };
 }
 
-/** The five actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
+/** The six actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
 export function createExpediterActions(deps: ExpediterDeps) {
   return {
     listAtRiskBuilds: action((payload) => listAtRiskBuilds(deps, payload)),
@@ -428,5 +486,6 @@ export function createExpediterActions(deps: ExpediterDeps) {
     chasePo: action((payload) => chasePo(deps, payload)),
     confirmReviewCard: action((payload, actor) => confirmReviewCard(deps, payload, actor)),
     supplierProfile: action((payload) => supplierProfile(deps, payload)),
+    setChaseAutonomy: action((payload, actor) => setChaseAutonomy(deps, payload, actor)),
   };
 }

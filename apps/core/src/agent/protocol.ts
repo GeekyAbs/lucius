@@ -19,10 +19,23 @@ export interface ReviewCommentInput {
   decidedAt: string;
 }
 
+const byAccount = (actor: string | undefined) =>
+  actor ? `account ${oneLine(actor)}` : "an unknown account";
+
+/** The internal note that records who changed how a supplier is chased. */
+export const autonomyComment = (input: {
+  supplier: string;
+  playbook?: string;
+  autonomy: string;
+  actor?: string;
+  decidedAt: string;
+}): string =>
+  `${input.playbook ? `${input.playbook} chases` : "The default for chases"} to ${oneLine(input.supplier)} set to ${input.autonomy} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
+
 /** The internal note that mirrors a review-card decision. */
 export function reviewComment(input: ReviewCommentInput): string {
   return [
-    `Review card ${input.cardId} ${input.decision} by ${input.actor ? `account ${oneLine(input.actor)}` : "an unknown account"} at ${input.decidedAt}.`,
+    `Review card ${input.cardId} ${input.decision} by ${byAccount(input.actor)} at ${input.decidedAt}.`,
     input.note ? `Note: ${oneLine(input.note)}` : "",
   ]
     .filter((part) => part.length > 0)
