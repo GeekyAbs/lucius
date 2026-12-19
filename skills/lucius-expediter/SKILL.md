@@ -26,7 +26,7 @@ Each question maps to one tool:
 - **"Who is this supplier?"**: `supplier-profile` with the PO key
 - **"Chase them"**: `explain-slip` first so you can name the late lines, then `chase-po`
 - **"That change is right / wrong"**: `confirm-review-card` with the card id the user gave you and their decision
-- **"Let Lucius chase them" or "ask me first"**: `set-chase-autonomy` with the PO key, `autonomy` (`lead`, `assist` or `off`), `confirmChange: true`, and `playbook` for just one kind of chase
+- **"Let Lucius chase them" or "ask me first"**: name the supplier and the setting back and get a yes, then `set-chase-autonomy` with the PO key, `autonomy` (`lead`, `assist` or `off`), `confirmChange: true`, and `playbook` for just one kind of chase; `lead` lets Lucius email them without asking
 
 ## Rules
 

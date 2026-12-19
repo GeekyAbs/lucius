@@ -878,7 +878,8 @@ describe("setChaseAutonomy", () => {
   test("changes one playbook and leaves the rest", async () => {
     const fake = world();
     const actions = createExpediterActions(fake.deps);
-    expect(await actions.setChaseAutonomy({ ...input, playbook: "late" })).toEqual({
+    const context = { principal: { accountId: "acc-1" } };
+    expect(await actions.setChaseAutonomy({ ...input, playbook: "late" }, context)).toEqual({
       ok: true,
       data: {
         supplier: "Motor Co",
@@ -895,6 +896,11 @@ describe("setChaseAutonomy", () => {
       autonomy: "assist",
       playbooks: { late: "lead" },
     });
+    expect(fake.comments).toHaveLength(1);
+    expect(fake.comments[0]).toMatchObject({ key: "PRC-1", isPublic: false });
+    expect(fake.comments[0]?.body).toContain(
+      "late chases to Motor Co set to lead by account acc-1",
+    );
   });
 
   test("without a playbook it sets the supplier's default and clears the exceptions", async () => {
@@ -910,6 +916,7 @@ describe("setChaseAutonomy", () => {
     expect((await run({ confirmChange: false })).ok).toBe(false);
     expect((await run({ autonomy: "always" })).ok).toBe(false);
     expect((await run({ playbook: "nag" })).ok).toBe(false);
+    expect((await run({ playbook: " " })).ok).toBe(false);
     expect((await run({}, { canEdit: false })).ok).toBe(false);
     const fake = world();
     fake.suppliers.clear();

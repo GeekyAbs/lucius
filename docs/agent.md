@@ -31,13 +31,13 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 
 Every chase has a playbook, and each supplier sets who runs it: `lead` (Lucius writes on its own), `assist` (it waits for a buyer and shows up in the daily digest) or `off`. A playbook without its own setting follows the supplier's.
 
-| Playbook     | When                                                                                          |
-| ------------ | --------------------------------------------------------------------------------------------- |
-| `confirm`    | The line has never been confirmed                                                             |
-| `check_date` | A confirmed date is five days away or less, or the day a supplier said to check back has come |
-| `late`       | The promised date has passed                                                                  |
-| `expedite`   | The build needs the part sooner; `assist` unless set to `lead` itself                         |
-| `push_out`   | The build needs it later; `assist` unless set to `lead` itself                                |
+| Playbook     | When                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `confirm`    | The line has never been confirmed                                                                                        |
+| `check_date` | A confirmed date is five days away or less, or a check-back day has come. Quiet for 3 days after the supplier last wrote |
+| `late`       | The promised date has passed                                                                                             |
+| `expedite`   | The build needs the part sooner; `assist` unless set to `lead` itself                                                    |
+| `push_out`   | The build needs it later; `assist` unless set to `lead` itself                                                           |
 
 A supplier with no record is treated as `assist`.
 
@@ -59,7 +59,7 @@ Suppliers come from supplier setup or the demo loader. Review cards come from co
 
 Reads run as you (`api.asUser()`), so the agent only sees issues you can see, and a chase names only lines you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO. Applying a confirmed card runs as the app after Lucius checks you can edit the PO, the same way a supplier reply moves the plan, so it can re-date linked work in projects you can't edit.
 
-Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision. The write actions also refuse to run unless their confirmation input (`confirmPublicComment`, `confirmDecision` or `confirmChange`) is `true`.
+Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision or an autonomy change, and both leave an internal note saying who and when. The write actions also refuse to run unless their confirmation input (`confirmPublicComment`, `confirmDecision` or `confirmChange`) is `true`.
 
 ## Connect an MCP client
 

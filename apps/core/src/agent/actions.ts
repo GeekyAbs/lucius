@@ -20,7 +20,8 @@ import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
 import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
-import { reviewComment } from "./protocol.ts";
+import { logFailure } from "../log.ts";
+import { autonomyComment, reviewComment } from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
 interface PayloadContext {
@@ -410,6 +411,7 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
 async function setChaseAutonomy(
   deps: ExpediterDeps,
   payload: ActionPayload,
+  actor: string | undefined,
 ): Promise<{ supplier: string; autonomy: Record<Playbook, Autonomy> }> {
   readConfirmation(payload, "confirmChange");
   const poKey = readIssueKey(payload, "poKey", true);
@@ -417,7 +419,8 @@ async function setChaseAutonomy(
   if (!autonomy) throw new ActionInputError(`"autonomy" must be ${Autonomy.options.join(", ")}.`);
   const named = readOptionalString(payload, "playbook", 50);
   const playbook = Playbook.safeParse(named).data;
-  if (named && !playbook) {
+  // Blank is not "left out": that would reset every playbook.
+  if (payload.playbook !== undefined && payload.playbook !== null && !playbook) {
     throw new ActionInputError(`"playbook" must be one of ${Playbook.options.join(", ")}.`);
   }
 
@@ -434,6 +437,16 @@ async function setChaseAutonomy(
     ? { ...supplier, playbooks: { ...supplier.playbooks, [playbook]: autonomy } }
     : { ...supplier, autonomy, playbooks: {} };
   await deps.store.saveSupplier(updated);
+  const note = autonomyComment({
+    supplier: updated.name,
+    playbook,
+    autonomy,
+    actor,
+    decidedAt: deps.now().toISOString(),
+  });
+  await deps
+    .addComment(poKey, note, false)
+    .catch((error: unknown) => logFailure("expediter.autonomy.comment_failed", poKey, error));
   const of = (name: Playbook) => autonomyFor(updated, name);
   return {
     supplier: updated.name,
@@ -473,6 +486,6 @@ export function createExpediterActions(deps: ExpediterDeps) {
     chasePo: action((payload) => chasePo(deps, payload)),
     confirmReviewCard: action((payload, actor) => confirmReviewCard(deps, payload, actor)),
     supplierProfile: action((payload) => supplierProfile(deps, payload)),
-    setChaseAutonomy: action((payload) => setChaseAutonomy(deps, payload)),
+    setChaseAutonomy: action((payload, actor) => setChaseAutonomy(deps, payload, actor)),
   };
 }
