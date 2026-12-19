@@ -20,7 +20,7 @@ if (!runId) throw new Error("No finished eval run in these logs.");
 const runs = new Map(
   entries.flatMap(({ runId: id, run }) => (id === runId && run ? [[run.id, run] as const] : [])),
 );
-const file = new URL(`../results/${runId.replace(":", "")}.json`, import.meta.url);
+const file = new URL(`../results/${runId.replaceAll(":", "")}.json`, import.meta.url);
 writeFileSync(
   file,
   `${JSON.stringify(

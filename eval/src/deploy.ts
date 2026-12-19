@@ -7,7 +7,7 @@ const core = new URL("../../apps/core/", import.meta.url);
 const manifest = new URL("manifest.yml", core);
 const index = new URL("src/index.ts", core);
 const before = [manifest, index].map((file) => [file, readFileSync(file, "utf8")] as const);
-const runId = new Date().toISOString().slice(0, 16);
+const runId = new Date().toISOString().slice(0, 19);
 
 const insert = (text: string, anchor: string, addition: string) => {
   if (!text.includes(anchor)) throw new Error(`manifest.yml has no "${anchor.trim()}"`);

@@ -72,6 +72,7 @@ describe("score", () => {
     expect(result.replies).toEqual({ total: 2, right: 1 });
     expect(result.kinds.quantity).toEqual({ expected: 1, right: 0, extra: 0 });
     expect(result.unanswered).toEqual(["split"]);
+    expect(score([split], [{ ...run("split", []), model: null }]).unanswered).toEqual(["split"]);
   });
 
   test("part numbers and tracking numbers ignore spacing and the free-text description", () => {

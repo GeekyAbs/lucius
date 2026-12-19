@@ -32,7 +32,7 @@ export interface Score {
   wrongAndApplied: string[];
   /** Case ids that were not fully right. */
   missed: string[];
-  /** Case ids with no answer at all: the call failed, so check the logs before blaming the reader. */
+  /** Case ids with no usable answer: the call failed or could not be parsed, and the logs say which. */
   unanswered: string[];
 }
 
@@ -71,7 +71,7 @@ export function score(cases: readonly Case[], runs: readonly Run[]): Score {
   };
   for (const { id, order, expect, fair = [], asks } of cases) {
     const run = runs.find((r) => r.id === id);
-    if (!run) result.unanswered.push(id);
+    if (!run?.model) result.unanswered.push(id);
     const print = ([line, kind, value]: Expected) =>
       fingerprint(orders[order][line - 1]?.key ?? "", kind, value);
     const got = new Set(run?.changes.map((c) => fingerprint(c.lineKey, c.kind, c.value)));
