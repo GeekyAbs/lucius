@@ -4,18 +4,18 @@ Lucius is two Forge apps. Everything that leaves Atlassian lives in the second o
 
 ## Lucius (core)
 
-| Piece             | Forge module                          | Does                                                                                   |
-| ----------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
-| Reply reader      | `trigger` on comment created, `llm`   | Turns a supplier reply into changes with quotes and confidence                         |
-| Watcher           | `scheduledTrigger`                    | Finds lines to chase; sends the daily buyer digest; refreshes the Confluence scorecard |
-| One-click confirm | static `webtrigger`                   | Opens a page from the chase email; its button confirms a line or sends a new ship date |
-| PO panel          | `jira:issuePanel`                     | Lines, promised vs predicted dates, quotes, review cards                               |
-| Build-task panel  | `jira:issuePanel` (Custom UI)         | "At risk because of", slip chain                                                       |
-| Supply board      | `jira:projectPage`, `jira:globalPage` | Open lines, at-risk builds, supplier cards                                             |
-| Admin             | `jira:adminPage`                      | Setup checklist, autonomy rules, demo data, supplier simulator                         |
-| Expediter         | `rovo:agent`, `action`, `rovo:skill`  | Answers "what's at risk this week, and why?"; chases and confirms on request           |
-| MCP tools         | `rovo:mcp`                            | The same actions for Claude Code, Cursor and other MCP clients                         |
-| Teamwork Graph    | connector, curated queries            | Pushes POs and suppliers into the graph; finds the teams behind affected work          |
+| Piece             | Forge module                          | Does                                                                                          |
+| ----------------- | ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Reply reader      | `trigger` on comment created, `llm`   | Turns a supplier reply into changes with quotes and confidence                                |
+| Watcher           | `scheduledTrigger`                    | Chases due lines hourly; emails each buyer a daily digest; refreshes the Confluence scorecard |
+| One-click confirm | static `webtrigger`                   | Opens a page from the chase email; its button confirms a line or sends a new ship date        |
+| PO panel          | `jira:issuePanel`                     | Lines, promised vs predicted dates, quotes, review cards                                      |
+| Build-task panel  | `jira:issuePanel` (Custom UI)         | "At risk because of", slip chain                                                              |
+| Supply board      | `jira:projectPage`, `jira:globalPage` | Open lines, at-risk builds, supplier cards                                                    |
+| Admin             | `jira:adminPage`                      | Setup checklist, autonomy rules, demo data, supplier simulator                                |
+| Expediter         | `rovo:agent`, `action`, `rovo:skill`  | Answers "what's at risk this week, and why?"; chases and confirms on request                  |
+| MCP tools         | `rovo:mcp`                            | The same actions for Claude Code, Cursor and other MCP clients                                |
+| Teamwork Graph    | connector, curated queries            | Pushes POs and suppliers into the graph; finds the teams behind affected work                 |
 
 ## Lucius Connect (optional)
 

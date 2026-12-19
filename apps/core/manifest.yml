@@ -8,6 +8,13 @@ modules:
       function: on-comment
       events:
         - avi:jira:commented:issue
+  scheduledTrigger:
+    - key: supplier-watch
+      function: on-watch
+      interval: hour
+    - key: buyer-digest
+      function: on-digest
+      interval: day
   webtrigger:
     - key: supplier-confirm
       function: on-confirm
@@ -48,6 +55,12 @@ modules:
       handler: index.onComment
     - key: on-confirm
       handler: index.onConfirm
+    - key: on-watch
+      handler: index.onWatch
+      timeoutSeconds: 300
+    - key: on-digest
+      handler: index.onDigest
+      timeoutSeconds: 300
     - key: list-at-risk-fn
       handler: index.listAtRiskBuilds
     - key: explain-slip-fn
