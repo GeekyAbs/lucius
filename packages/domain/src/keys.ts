@@ -22,6 +22,9 @@ export const storageKey = {
   /** Claimed before a chase goes out, named by the chase before it, so two runs cannot both send. */
   chaseSlot: (poKey: string, previous: string | null) =>
     `chase-slot:${poKey}:${previous ?? "first"}`,
+  /** Claimed when the buyer is told a supplier went quiet, named by the last chase. */
+  gaveUp: (poKey: string, lastChasedAt: string | null) => `gave-up:${poKey}:${lastChasedAt}`,
+  digest: (date: string, accountId: string) => `digest:${date}:${accountId}`,
   /** The line behind a confirm link. */
   confirm: (token: string) => `confirm:${token}`,
   confirmUsed: (token: string) => `confirm-used:${token}`,
