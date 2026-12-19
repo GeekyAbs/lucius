@@ -35,8 +35,8 @@ export interface PlanDeps {
   /** `internal` set means a JSM request, where visibility is explicit; unset for plain issues. */
   comment(key: string, body: AdfDoc, internal?: boolean): Promise<void>;
   saveCard(card: ReviewCard): Promise<void>;
-  /** The date we offered a supplier when the build moved out; shipping by it costs the plan nothing. */
-  agreedDate(poKey: IssueKey, lineKey: IssueKey): Promise<IsoDate | null>;
+  /** How late a line may ship since the build moved out, and whether we told the supplier. */
+  pushOut(poKey: IssueKey, lineKey: IssueKey): Promise<{ until: IsoDate; offered: boolean } | null>;
   getHistory(supplierId: SupplierId): Promise<HistoryEvent[]>;
   updateHistory(
     supplierId: SupplierId,
@@ -73,8 +73,8 @@ export async function applyToLines(
   const drift = supplierDrift(history);
   for (const line of lines) {
     const redated = changes.some((c) => c.lineKey === line.key && c.kind === "ship_date");
-    const agreed = redated ? await deps.agreedDate(poKey, line.key) : null;
-    const { line: changed, slipDays } = applyChanges(line, changes, agreed);
+    const room = redated ? await deps.pushOut(poKey, line.key) : null;
+    const { line: changed, slipDays } = applyChanges(line, changes, room?.until);
     if (changed === line) continue;
     const next = { ...changed, predicted: predictDate(changed.promised, drift, today) };
     // Read the whole chain before writing anything, so a failed read moves nothing.
@@ -101,7 +101,7 @@ export async function applyToLines(
             from: line.promised,
             to: promised,
             at,
-            agreed: agreed !== null && slipDays === 0,
+            agreed: room?.offered === true && slipDays === 0,
           }),
         )
         .catch((error: unknown) => logFailure("plan.history_failed", line.key, error));

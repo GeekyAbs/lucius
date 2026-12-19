@@ -86,7 +86,7 @@ describe("planMoved", () => {
     expect(text).toContain("how many could ship by then");
     expect(world.asks.get("PRC-2")?.status).toBe("sent");
     // The page must not offer "the date still holds": the email names two dates.
-    expect([...world.links.values()][0]?.promised).toBeNull();
+    expect([...world.links.values()]).toMatchObject([{ lineKey: "PRC-2", promised: null }]);
   });
 
   test("a push-out is offered only when the first thing that needs the part moves", async () => {
@@ -110,6 +110,15 @@ describe("planMoved", () => {
     await move("K2-3", "2026-12-21", "2026-12-28", "2");
     expect(world.asks.get("PRC-2")?.status).toBe("dismissed");
     expect(world.comments).toHaveLength(1);
+  });
+
+  test("two moves in a row offer both, not just the last", async () => {
+    const due = { "K2-1": "2027-01-02", "K2-3": "2027-01-10" };
+    const { world, move } = setup({ due });
+    await move("K2-1", "2026-12-26", "2027-01-02", "1");
+    due["K2-1"] = "2027-01-03";
+    await move("K2-1", "2027-01-02", "2027-01-03", "2");
+    expect(world.asks.get("PRC-2")?.askFor).toBe("2027-01-01");
   });
 
   test("the same Jira event twice asks once, and off asks never", async () => {

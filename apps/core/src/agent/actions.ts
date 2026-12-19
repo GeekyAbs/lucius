@@ -431,9 +431,15 @@ async function decideBuildAsk(deps: ExpediterDeps, payload: ActionPayload): Prom
   if (!poKey || !loaded || !line) {
     throw new ActionInputError(`${lineKey} is not a line on a Lucius purchase order.`);
   }
+  if (line.status === "received" && decision === "send") {
+    throw new ActionInputError(`${lineKey} has already arrived.`);
+  }
   const poIssue = await deps.getIssue(poKey);
   if (!(await deps.canEditIssue(poIssue.id))) {
     throw new ActionInputError("You do not have permission to decide this request.");
+  }
+  if (decision === "send" && !(await deps.canAddComments(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to comment on this purchase order.");
   }
   const ask = (await deps.chase.getAsks(poKey)).find(
     (entry) => entry.lineKey === lineKey && entry.status === "open",

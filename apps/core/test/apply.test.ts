@@ -224,9 +224,9 @@ describe("predicted dates", () => {
 });
 
 describe("a push-out we offered", () => {
-  const take = async (shipDate: string) => {
+  const take = async (shipDate: string, offered = true) => {
     const fake = fakePlan(jira);
-    fake.writes.agreed.set("PRC-2", IsoDate.parse("2026-12-29"));
+    fake.writes.pushOuts.set("PRC-2", { until: IsoDate.parse("2026-12-29"), offered });
     await applyReply(fake.deps, target, "1", reply([change("ship_date", shipDate, "ok")]));
     return fake.writes;
   };
@@ -235,6 +235,15 @@ describe("a push-out we offered", () => {
     const writes = await take("2026-12-29");
     expect(Object.fromEntries(writes.due)).toEqual({ "PRC-2": "2026-12-29" });
     expect(writes.lines[0]?.status).not.toBe("delayed");
+  });
+
+  test("one nobody sent spares the build too, but stays the supplier's own delay", async () => {
+    const promises = (writes: Awaited<ReturnType<typeof take>>) =>
+      writes.history.flatMap((e) => (e.kind === "promise" ? [e.promised] : []));
+    const unsent = await take("2026-12-29", false);
+    expect([...unsent.due.keys()]).toEqual(["PRC-2"]);
+    expect(promises(unsent)).toHaveLength(2);
+    expect(promises(await take("2026-12-29"))).toEqual(["2026-12-29"]);
   });
 
   test("moves it only by the days beyond what we offered", async () => {

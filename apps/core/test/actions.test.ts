@@ -983,6 +983,12 @@ describe("decideBuildAsk", () => {
     );
     expect((await world().actions.decideBuildAsk({ ...send, decision: "maybe" })).ok).toBe(false);
     expect((await world({ canEdit: false }).actions.decideBuildAsk(send)).ok).toBe(false);
+    expect((await world({ canAdd: false }).actions.decideBuildAsk(send)).ok).toBe(false);
+    const arrived = world({
+      pos: { "PRC-1": { po, lines: [line("PRC-12", { status: "received" })] } },
+    });
+    expect((await arrived.actions.decideBuildAsk(send)).ok).toBe(false);
+    expect(arrived.fake.comments).toEqual([]);
     const { fake, actions } = world();
     fake.chase.asks.clear();
     expect(await actions.decideBuildAsk(send)).toEqual({

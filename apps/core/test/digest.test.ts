@@ -141,26 +141,33 @@ describe("digest", () => {
     expect(sent[0]!.email.text).not.toContain("2026-12-10");
   });
 
-  test("lists requests that wait for the buyer's yes", async () => {
-    const { deps, world, sent } = setup({
-      "PRC-1": [line("PRC-1", "PRC-91", { status: "confirmed", promised: "2026-12-29" })],
-    });
-    world.asks.set(
-      "PRC-91",
+  test("says what each drafted request asks, and drops it once the part arrived", async () => {
+    const ask = (poKey: string, lineKey: string, playbook: string, askFor: string) =>
       BuildAsk.parse({
-        poKey: "PRC-1",
-        lineKey: "PRC-91",
-        playbook: "expedite",
-        askFor: "2026-12-27",
+        poKey,
+        lineKey,
+        playbook,
+        askFor,
         because: { key: "K2-3", from: "2026-12-31", to: "2026-12-27" },
         status: "open",
         createdAt: "2026-12-19T09:00:00Z",
-      }),
-    );
+      });
+    const { deps, world, sent } = setup({
+      "PRC-1": [
+        line("PRC-1", "PRC-91", { status: "confirmed", promised: "2026-12-29" }),
+        line("PRC-1", "PRC-92", { status: "confirmed", promised: "2026-12-29" }),
+        line("PRC-1", "PRC-93", { status: "received" }),
+      ],
+    });
+    world.asks.set("PRC-91", ask("PRC-1", "PRC-91", "expedite", "2026-12-27"));
+    world.asks.set("PRC-92", ask("PRC-1", "PRC-92", "push_out", "2027-01-05"));
+    world.asks.set("PRC-93", ask("PRC-1", "PRC-93", "expedite", "2026-12-28"));
     await digest(deps);
-    expect(sent[0]!.email.text).toContain(
-      "The build moved: ask the supplier?\n- PRC-1 (PO-1042): PRC-91 by 2026-12-27, because K2-3 moved to 2026-12-27",
-    );
+    const { text } = sent[0]!.email;
+    expect(text).toContain("The build moved: send these requests?");
+    expect(text).toContain("PRC-91, ship by 2026-12-27 instead, because K2-3 moved to 2026-12-27");
+    expect(text).toContain("PRC-92, may ship as late as 2027-01-05, because K2-3 moved");
+    expect(text).not.toContain("PRC-93");
   });
 
   test("sends nothing when there is nothing to say", async () => {

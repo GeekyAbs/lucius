@@ -24,21 +24,20 @@ export const earliestDue = (dues: readonly (IsoDate | null)[]): IsoDate | null =
 
 /**
  * What to ask of a line when the day it is needed moves from `before` to `after`. Needed ahead
- * of the promise: ship sooner. Needed later: the supplier may have those days, never past `after`.
+ * of the promise: ship sooner. Otherwise the supplier may have the days the build gained, on top
+ * of any push-out already `offered`, but never past `after`.
  */
 export function buildAsk(
   promised: IsoDate | null,
   before: IsoDate | null,
   after: IsoDate | null,
+  offered: IsoDate | null = null,
 ): Pick<BuildAsk, "playbook" | "askFor"> | null {
   if (!promised || !after || before === after) return null;
-  if (daysBetween(after, promised) > 0) {
-    const later = before !== null && daysBetween(before, after) > 0;
-    return later ? null : { playbook: "expedite", askFor: after };
-  }
-  const gained = before ? daysBetween(before, after) : 0;
-  if (gained <= 0) return null;
-  const shifted = addDays(promised, gained);
+  if (daysBetween(after, promised) > 0) return { playbook: "expedite", askFor: after };
+  if (!before) return null;
+  const base = offered && daysBetween(promised, offered) > 0 ? offered : promised;
+  const shifted = addDays(base, daysBetween(before, after));
   const askFor = daysBetween(shifted, after) >= 0 ? shifted : after;
   return daysBetween(promised, askFor) > 0 ? { playbook: "push_out", askFor } : null;
 }

@@ -1,4 +1,4 @@
-import { WhereConditions, kvs } from "@forge/kvs";
+import { kvs } from "@forge/kvs";
 import {
   BuildAsk,
   ChaseState,
@@ -7,6 +7,7 @@ import {
   storageKey,
   type IsoDate,
 } from "@lucius/domain";
+import { readAll } from "../agent/storage.ts";
 
 /** Longer than any function may run, so a claim this old belongs to a run that died. */
 const LEASE_MS = 15 * 60_000;
@@ -66,20 +67,18 @@ export const saveLink = (token: string, link: ConfirmLink, days: number): Promis
   kvs.set(storageKey.confirm(token), link, { ttl: { unit: "DAYS", value: days } });
 
 /** Requests raised on one PO because the build moved, one per line. */
-export async function getAsks(poKey: string): Promise<BuildAsk[]> {
-  const { results } = await kvs
-    .query()
-    .where("key", WhereConditions.beginsWith(storageKey.asksOf(poKey)))
-    .limit(100)
-    .getMany<unknown>();
-  return results.flatMap(({ value }) => BuildAsk.safeParse(value).data ?? []);
-}
+export const getAsks = (poKey: string): Promise<BuildAsk[]> =>
+  readAll(BuildAsk, storageKey.asksOf(poKey));
 
 export const saveAsk = (ask: BuildAsk): Promise<void> =>
   kvs.set(storageKey.ask(ask.poKey, ask.lineKey), ask);
 
-/** The date a supplier may ship by because we offered it, or null. */
-export async function agreedDate(poKey: string, lineKey: string): Promise<IsoDate | null> {
+/** How late a line may ship since the build moved out, and whether the supplier was told; or null. */
+export async function pushOut(
+  poKey: string,
+  lineKey: string,
+): Promise<{ until: IsoDate; offered: boolean } | null> {
   const ask = BuildAsk.safeParse(await kvs.get(storageKey.ask(poKey, lineKey))).data;
-  return ask?.playbook === "push_out" && ask.status === "sent" ? ask.askFor : null;
+  if (ask?.playbook !== "push_out" || ask.status === "dismissed") return null;
+  return { until: ask.askFor, offered: ask.status === "sent" };
 }

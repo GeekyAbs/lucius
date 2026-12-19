@@ -87,23 +87,32 @@ async function askForLine(deps: ReverseDeps, move: PlanMove, issue: JiraIssue): 
   const line = loaded ? loaded.lines.find(({ key }) => key === issue.key) : undefined;
   if (!poKey || !loaded || !line || line.status === "received") return;
 
-  const { items } = await loadBlockedItems(blockedIssueKeys(issue), (keys) =>
+  const { items, truncated } = await loadBlockedItems(blockedIssueKeys(issue), (keys) =>
     deps.fetchIssues(keys),
   );
+  // Without the whole chain the first need is a guess, and a guess must not reach a supplier.
+  if (truncated) {
+    console.error(JSON.stringify({ event: "reverse.chain_too_long", key: line.key }));
+    return;
+  }
   const after = earliestDue(items.map(({ due }) => due));
   const before = earliestDue(items.map(({ key, due }) => (key === move.key ? move.from : due)));
-  const wanted = buildAsk(line.promised, before, after);
-  const open = (await deps.chase.getAsks(poKey)).find(
-    (ask) => ask.lineKey === line.key && ask.status === "open",
-  );
+  if (before === after) return;
 
+  const last = (await deps.chase.getAsks(poKey)).find(
+    (ask) => ask.lineKey === line.key && ask.status !== "dismissed",
+  );
+  const offered = last?.playbook === "push_out" ? last.askFor : null;
+  const wanted = buildAsk(line.promised, before, after, offered);
   const supplier = (await deps.chase.getSupplier(loaded.po.supplierId)) ?? null;
   const autonomy = wanted && autonomyFor(supplier, wanted.playbook);
-  // The latest move decides: a request nobody has sent is replaced, or dropped when it is moot.
   // Undoing a pull-in only withdraws it; that is no reason to offer the supplier extra days.
-  const undone = open?.playbook === "expedite" && wanted?.playbook === "push_out";
+  const undone =
+    last?.status === "open" && last.playbook === "expedite" && wanted?.playbook === "push_out";
   if (!wanted || autonomy === "off" || undone) {
-    if (open && before !== after) await deps.chase.saveAsk({ ...open, status: "dismissed" });
+    if (last && (last.status === "open" || offered)) {
+      await deps.chase.saveAsk({ ...last, status: "dismissed" });
+    }
     return;
   }
   const { key, from, to } = move;

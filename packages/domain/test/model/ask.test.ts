@@ -28,7 +28,28 @@ describe("buildAsk", () => {
       playbook: "push_out",
       askFor: "2026-12-27",
     });
-    expect(buildAsk(promised, date("2026-12-20"), date("2026-12-23"))).toBeNull();
+  });
+
+  test("still short after moving out a little: asks for the new day", () => {
+    expect(buildAsk(promised, date("2026-12-20"), date("2026-12-22"))).toEqual({
+      playbook: "expedite",
+      askFor: "2026-12-22",
+    });
+  });
+
+  test("an offer already made grows and shrinks with the build", () => {
+    const offered = date("2026-12-31");
+    const next = (before: string, after: string) =>
+      buildAsk(promised, date(before), date(after), offered);
+    expect(next("2027-01-02", "2027-01-03")).toEqual({
+      playbook: "push_out",
+      askFor: "2027-01-01",
+    });
+    expect(next("2027-01-02", "2026-12-30")).toEqual({
+      playbook: "push_out",
+      askFor: "2026-12-28",
+    });
+    expect(next("2027-01-02", "2026-12-26")).toBeNull();
   });
 
   test("says nothing when a date is missing or did not move", () => {

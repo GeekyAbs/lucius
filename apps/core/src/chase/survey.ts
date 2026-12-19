@@ -1,6 +1,5 @@
 import {
   chaseDecision,
-  type BuildAsk,
   type ChaseDecision,
   type ChaseState,
   type IssueKey,
@@ -22,11 +21,10 @@ export interface SurveyDeps {
 export interface SurveyedPo {
   poKey: IssueKey;
   po: PoProperty;
+  lines: LineSnapshot[];
   supplier: Supplier | null;
   state: ChaseState;
   cards: ReviewCard[];
-  /** Requests waiting for the buyer to send or dismiss. */
-  asks: BuildAsk[];
   decision: ChaseDecision;
 }
 
@@ -35,11 +33,10 @@ export async function surveyPo(deps: SurveyDeps, poKey: IssueKey): Promise<Surve
   const loaded = await deps.loadPo(poKey);
   if (!loaded) return null;
   const { po, lines } = loaded;
-  const [supplier = null, state, cards, asks] = await Promise.all([
+  const [supplier = null, state, cards] = await Promise.all([
     deps.chase.getSupplier(po.supplierId),
     deps.chase.getState(poKey),
     deps.chase.openCards(poKey),
-    deps.chase.getAsks(poKey),
   ]);
   const decision = chaseDecision({
     lines,
@@ -52,10 +49,10 @@ export async function surveyPo(deps: SurveyDeps, poKey: IssueKey): Promise<Surve
   return {
     poKey,
     po,
+    lines,
     supplier,
     state,
     cards,
-    asks: asks.filter(({ status }) => status === "open"),
     decision,
   };
 }

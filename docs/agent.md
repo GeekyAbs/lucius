@@ -47,7 +47,7 @@ A supplier with no record is treated as `assist`.
 When a person changes a due date, Lucius walks back over "blocks" links to the PO lines behind it. A part is needed by the first dated item it blocks:
 
 - **Needed before the promised date**: Lucius drafts a request to ship by that day, and asks how many could ship by then if not all.
-- **Needed later**: Lucius drafts an offer of the same number of extra days. A supplier who takes it doesn't move the build again, and it doesn't count as a slip in their history.
+- **Needed later**: Lucius drafts an offer of up to the same number of extra days, never past the day the part is now needed. A supplier who takes it doesn't move the build again, and it doesn't count as a slip in their history.
 
 The buyer gets an internal note on the PO and a line in the daily digest. Nothing goes to the supplier until they send it, unless that playbook is on `lead`. Moving the build back withdraws a request that wasn't sent.
 

@@ -103,9 +103,9 @@ modules:
       function: explain-slip-fn
       actionVerb: GET
       description: |
-        Explain why a purchase order, PO line or build task is late: each late
-        line behind it, promised versus predicted date, the work it pushes, and
-        the open review cards on the PO with their ids.
+        Explain why a PO, PO line or build task is late: late lines, promised and
+        predicted dates, and the work they push. Also lists open review cards, and
+        in openAsks the drafted requests a buyer has not settled.
       inputs:
         issueKey:
           title: Issue key
