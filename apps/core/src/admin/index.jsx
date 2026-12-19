@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import ForgeReconciler, { Box, Button, Heading, Stack, Text, Textfield } from "@forge/react";
 import { invoke } from "@forge/bridge";
 
+const message = (error) => (error instanceof Error ? error.message : String(error));
+
 export default function AdminPage() {
   const [status, setStatus] = useState("ready");
   const [checklist, setChecklist] = useState(null);
@@ -9,48 +11,67 @@ export default function AdminPage() {
   const [scorecard, setScorecard] = useState(null);
   const [teams, setTeams] = useState([]);
   const [poKey, setPoKey] = useState("");
+  const [spaceKey, setSpaceKey] = useState("");
 
-  const refreshChecklist = () =>
-    invoke("demo-admin", { action: "getSetupChecklist" }).then((resp) =>
-      setChecklist(resp.checklist),
-    );
+  const refreshChecklist = async () => {
+    try {
+      // The resolver returns the checklist itself, not a wrapper.
+      setChecklist(await invoke("demo-admin", { action: "getSetupChecklist" }));
+    } catch (error) {
+      setChecklist(null);
+      setStatus(`Could not load the checklist: ${message(error)}`);
+    }
+  };
 
   useEffect(() => {
-    refreshChecklist().catch(() => setChecklist(null));
+    void refreshChecklist();
     invoke("demo-admin", { action: "listSimulatorReplies" })
-      .then((resp) => setReplies(resp.replies))
+      .then((result) => setReplies(Array.isArray(result) ? result : []))
       .catch(() => setReplies([]));
   }, []);
 
   const handleLoadDemo = async () => {
     setStatus("Loading the demo world...");
-    const resp = await invoke("demo-admin", { action: "loadDemoData" });
-    if (resp.success) {
-      setStatus(
-        `Seeded on ${resp.seededOn}: ${resp.suppliers} suppliers, ${resp.pos} POs, ${resp.lines} lines.`,
-      );
-      await refreshChecklist();
-    } else {
-      setStatus(`Error: ${resp.error}`);
+    try {
+      const resp = await invoke("demo-admin", { action: "loadDemoData" });
+      if (resp.success) {
+        setStatus(
+          `Seeded on ${resp.seededOn}: ${resp.suppliers} suppliers, ${resp.pos} POs, ${resp.lines} lines.`,
+        );
+        await refreshChecklist();
+      } else {
+        setStatus(`Error: ${resp.error}`);
+      }
+    } catch (error) {
+      setStatus(`Error: ${message(error)}`);
     }
   };
 
   const handleRefreshScorecard = async () => {
+    if (!spaceKey) {
+      setStatus("Enter the Confluence space key for the scorecard first.");
+      return;
+    }
     setStatus("Refreshing the scorecard...");
-    const resp = await invoke("demo-admin", { action: "refreshScorecard" });
-    if (resp.success) {
-      setScorecard(resp.scorecard);
+    try {
+      const result = await invoke("demo-admin", { action: "refreshScorecard", spaceKey });
+      setScorecard(result);
       setStatus("Scorecard refreshed.");
-    } else {
-      setStatus(`Error: ${resp.error}`);
+    } catch (error) {
+      setStatus(`Error: ${message(error)}`);
     }
   };
 
   const handleGetTeamsForPo = async () => {
     if (!poKey) return;
-    const resp = await invoke("demo-admin", { action: "getTeamsForPo", poKey });
-    setTeams(resp.teams);
-    setStatus(`Teams for ${poKey}: ${resp.teams.length}.`);
+    try {
+      const result = await invoke("demo-admin", { action: "getTeamsForPo", poKey });
+      const list = Array.isArray(result) ? result : [];
+      setTeams(list);
+      setStatus(`Teams for ${poKey}: ${list.length}.`);
+    } catch (error) {
+      setStatus(`Error: ${message(error)}`);
+    }
   };
 
   return (
@@ -104,8 +125,19 @@ export default function AdminPage() {
         <Stack space="space.100">
           <Heading size="medium">Weekly supplier scorecard</Heading>
           <Text>Builds this week's scorecard and creates or updates its Confluence page.</Text>
+          <Textfield
+            label="Confluence space key"
+            placeholder="SUP"
+            value={spaceKey}
+            onChange={(event) => setSpaceKey(event.target.value)}
+          />
           <Button onClick={handleRefreshScorecard}>Refresh scorecard</Button>
-          {scorecard && <Text>Scorecard for the week of {scorecard.weekOf} is ready.</Text>}
+          {scorecard && (
+            <Text>
+              Scorecard for the week of {scorecard.weekOf} is ready
+              {scorecard.pageUrl ? ` at ${scorecard.pageUrl}` : ""}.
+            </Text>
+          )}
         </Stack>
       </Box>
 

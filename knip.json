@@ -4,7 +4,7 @@
   "ignoreDependencies": ["@forge/react"],
   "workspaces": {
     "apps/*": {
-      "entry": ["src/admin/index.jsx", "src/admin/resolver.jsx"],
+      "entry": ["src/admin/index.jsx"],
       "project": ["src/**/*.{ts,tsx,jsx}"]
     },
     "packages/*": { "project": ["src/**/*.{ts,tsx,jsx}"] },
