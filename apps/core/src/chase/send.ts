@@ -63,6 +63,7 @@ export async function sendChase(
     await deps.saveState(poKey, afterChase(state, keys, now));
     posting = true;
     const { id } = await deps.comment(poKey, body, true);
+    await deps.finish(slot, 2);
     return { commentId: id };
   } catch (error) {
     // Undone only when Jira surely has no comment; otherwise the supplier could get two emails.

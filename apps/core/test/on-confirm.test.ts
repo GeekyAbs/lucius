@@ -13,5 +13,6 @@ test("a failure shows the supplier a page, not a Forge error", async () => {
   expect(await onConfirm({ method: "POST", queryParameters: { t: ["abc"] } })).toEqual({
     outputKey: "failed",
   });
+  expect(log).toHaveBeenCalledWith(expect.stringContaining("confirm.failed"));
   log.mockRestore();
 });

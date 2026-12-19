@@ -24,18 +24,22 @@ export async function claim(key: string): Promise<boolean> {
   }
 }
 
-/** Makes a claim permanent; storage drops it after `days`. */
-export const finish = (key: string, days: number): Promise<void> =>
-  kvs.set(key, { done: true }, { ttl: { unit: "DAYS", value: days } });
+const bestEffort = (event: string, key: string, write: Promise<void>) =>
+  write.catch((error: unknown) =>
+    console.error(JSON.stringify({ event, key, message: String(error) })),
+  );
 
-/** Best effort: a claim that cannot be released runs out on its own. */
-export async function release(key: string): Promise<void> {
-  try {
-    await kvs.delete(key);
-  } catch (error) {
-    console.error(JSON.stringify({ event: "claim.release_failed", key, message: String(error) }));
-  }
-}
+/** Makes a claim permanent; storage drops it after `days`. Never throws: the work is already out. */
+export const finish = (key: string, days: number): Promise<void> =>
+  bestEffort(
+    "claim.finish_failed",
+    key,
+    kvs.set(key, { done: true }, { ttl: { unit: "DAYS", value: days } }),
+  );
+
+/** Never throws: a claim that cannot be released runs out on its own. */
+export const release = (key: string): Promise<void> =>
+  bestEffort("claim.release_failed", key, kvs.delete(key));
 
 export async function getState(poKey: string): Promise<ChaseState> {
   const key = storageKey.chase(poKey);

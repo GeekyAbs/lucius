@@ -17,6 +17,7 @@ export function fakeChase(
     states: new Map<string, ChaseState>(),
     links: new Map<string, ConfirmLink>(),
     claims: new Set<string>(),
+    finished: [] as string[],
     comments: [] as { key: string; body: AdfDoc; isPublic: boolean }[],
     commentError: null as Error | null,
   };
@@ -31,7 +32,7 @@ export function fakeChase(
       world.claims.add(key);
       return true;
     },
-    finish: async () => {},
+    finish: async (key) => void world.finished.push(key),
     release: async (key) => void world.claims.delete(key),
     getSupplier: async () => options.supplier,
     openCards: async () => options.cards ?? [],

@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 const { data, kvs } = vi.hoisted(() => {
   const data = new Map<string, unknown>();
@@ -18,6 +18,11 @@ const { claim, finish, release } = await import("../src/chase/store.ts");
 beforeEach(() => {
   data.clear();
   vi.useFakeTimers({ now: new Date("2026-12-19T10:00:00Z") });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 test("only one of two runs at once gets the claim", async () => {
@@ -40,10 +45,14 @@ test("a storage error is not mistaken for a taken key", async () => {
   await expect(claim("k")).rejects.toThrow("storage down");
 });
 
-test("a failed release does not hide the error that caused it", async () => {
+test("the work is done either way, so a failed finish or release is logged, not thrown", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  kvs.delete.mockRejectedValueOnce(new Error("storage down"));
+  kvs.set.mockRejectedValueOnce(new Error("finish down"));
+  kvs.delete.mockRejectedValueOnce(new Error("release down"));
+  await finish("k", 2);
   await release("k");
-  expect(log).toHaveBeenCalled();
-  log.mockRestore();
+  expect(log.mock.calls.map(([message]) => message)).toEqual([
+    expect.stringContaining("finish down"),
+    expect.stringContaining("release down"),
+  ]);
 });

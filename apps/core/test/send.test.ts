@@ -49,6 +49,7 @@ describe("sendChase", () => {
       "https://confirm.example.com/public/x?t=token1",
       "https://confirm.example.com/public/x?t=token2",
     ]);
+    expect(world.finished).toEqual(["chase-slot:PRC-1:first"]);
     expect(world.links.get("token2")).toEqual({
       poKey: "PRC-1",
       lineKey: "PRC-3",
