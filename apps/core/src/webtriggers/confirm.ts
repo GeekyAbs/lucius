@@ -1,14 +1,22 @@
-import { evidenceHolds } from "@lucius/domain";
+import type { WebTriggerRequest } from "@forge/api";
+import { answerLink, type ConfirmPage } from "../chase/confirm.ts";
+import { forgeChaseDeps } from "../chase/deps.ts";
+import { loadPo } from "../jira/po.ts";
+import { forgePlanDeps } from "../plan/deps.ts";
 
-interface WebTriggerRequest {
-  queryParameters?: Record<string, string[]>;
-}
-
-// Spike: static web trigger answers from manifest outputs; the shared domain package is bundled in.
 export async function onConfirm(
-  request: WebTriggerRequest,
-): Promise<{ outputKey: "recorded" | "rejected" }> {
-  const token = request.queryParameters?.["t"]?.[0] ?? "";
-  console.log(JSON.stringify({ token, domainBundled: evidenceHolds("ok", "ok") }));
-  return { outputKey: token ? "recorded" : "rejected" };
+  request: Pick<WebTriggerRequest, "method"> & Partial<WebTriggerRequest>,
+): Promise<{ outputKey: ConfirmPage }> {
+  const outputKey: ConfirmPage = await answerLink(
+    { chase: forgeChaseDeps, plan: forgePlanDeps, loadPo },
+    {
+      method: request.method,
+      token: request.queryParameters?.["t"]?.[0] ?? "",
+      body: request.body ?? "",
+    },
+  ).catch((error: unknown) => {
+    console.error(JSON.stringify({ event: "confirm.failed", message: String(error) }));
+    return "failed" as const;
+  });
+  return { outputKey };
 }

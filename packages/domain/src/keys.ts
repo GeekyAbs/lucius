@@ -17,6 +17,14 @@ export const storageKey = {
   reviewCardsOf: (poKey: string) => `card:${poKey}:`,
   /** Set once a supplier reply has been decided, so a retried trigger does not apply it twice. */
   replyHandled: (commentId: string) => `reply-handled:${commentId}`,
+  /** `ChaseState` of one PO. */
+  chase: (poKey: string) => `chase:${poKey}`,
+  /** Claimed before a chase goes out, named by the chase before it, so two runs cannot both send. */
+  chaseSlot: (poKey: string, previous: string | null) =>
+    `chase-slot:${poKey}:${previous ?? "first"}`,
+  /** The line behind a confirm link. */
+  confirm: (token: string) => `confirm:${token}`,
+  confirmUsed: (token: string) => `confirm-used:${token}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
 } as const;
 

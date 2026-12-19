@@ -1,5 +1,12 @@
-import { kvs } from "@forge/kvs";
-import { IsoDate, IssueKey, parseLuciusBlock, storageKey } from "@lucius/domain";
+import {
+  IsoDate,
+  IssueKey,
+  afterReply,
+  decide,
+  parseLuciusBlock,
+  storageKey,
+} from "@lucius/domain";
+import { claim, finish, getState, release, saveState } from "../chase/store.ts";
 import { applyReply } from "../plan/apply.ts";
 import { forgePlanDeps } from "../plan/deps.ts";
 import { isQuotaError, readReply } from "../reader/extract.ts";
@@ -17,10 +24,6 @@ export async function onComment(event: CommentEvent): Promise<void> {
   if (event.selfGenerated || (authorType !== "customer" && authorType !== "app")) return;
 
   const { key } = event.issue;
-  // A retried event must not read or apply the same reply twice.
-  const handled = storageKey.replyHandled(event.comment.id);
-  if (authorType === "customer" && (await kvs.get(handled)) !== undefined) return;
-
   const loaded = await loadPo(key);
   if (!loaded) return;
   const text = await commentText(key, event.comment.id);
@@ -33,21 +36,32 @@ export async function onComment(event: CommentEvent): Promise<void> {
     return;
   }
 
-  const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
-  let read: Awaited<ReturnType<typeof readReply>>;
+  // The same event can arrive twice, even at once; only the first may read and apply it.
+  const handled = storageKey.replyHandled(event.comment.id);
+  if (!(await claim(handled))) return;
   try {
-    read = await readReply(text, loaded.lines, today);
-  } catch (err) {
-    if (!isQuotaError(err)) throw err;
-    console.warn(
-      JSON.stringify({ issue: key, comment: event.comment.id, error: "llm quota exceeded" }),
-    );
-    return;
+    const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
+    const read = await readReply(text, loaded.lines, today).catch((error: unknown) => {
+      if (isQuotaError(error)) return null;
+      throw error;
+    });
+    if (!read) {
+      console.warn(
+        JSON.stringify({ issue: key, comment: event.comment.id, error: "llm quota exceeded" }),
+      );
+      await release(handled);
+      return;
+    }
+    console.log(JSON.stringify({ issue: key, comment: event.comment.id, ...read }));
+    const trusted = read.checked ? decide(read.checked.result.changes).apply : [];
+    await saveState(key, afterReply(await getState(key), trusted));
+    if (read.checked) {
+      const target = { poKey: IssueKey.parse(key), ...loaded };
+      await applyReply(forgePlanDeps, target, event.comment.id, read.checked);
+    }
+    await finish(handled, 90);
+  } catch (error) {
+    await release(handled);
+    throw error;
   }
-  console.log(JSON.stringify({ issue: key, comment: event.comment.id, ...read }));
-  if (read.checked) {
-    const target = { poKey: IssueKey.parse(key), ...loaded };
-    await applyReply(forgePlanDeps, target, event.comment.id, read.checked);
-  }
-  await kvs.set(handled, new Date().toISOString());
 }

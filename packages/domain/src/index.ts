@@ -25,6 +25,17 @@ export {
   daysBetween,
 } from "./primitives/ids.ts";
 export { PROPERTY, reviewCardId, storageKey } from "./keys.ts";
+export {
+  ChaseState,
+  ConfirmLink,
+  NEW_CHASE,
+  afterChase,
+  afterReply,
+  chaseDecision,
+  dueLines,
+  tooSoon,
+} from "./model/chase.ts";
+export type { ChaseDecision, DueLine } from "./model/chase.ts";
 export { CONFIDENT, applyChanges, decide } from "./model/decide.ts";
 export { AffectedItem, HistoryEvent, ReviewCard, SlipResult, lineSlip } from "./model/plan.ts";
 export type { BlockedItem } from "./model/plan.ts";

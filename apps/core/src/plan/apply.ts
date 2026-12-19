@@ -45,6 +45,7 @@ export async function applyToLines(
   deps: PlanDeps,
   { po, lines }: Po,
   changes: readonly Change[],
+  { quoted = true }: { quoted?: boolean } = {},
 ): Promise<Omit<ReplySummary, "cards" | "unclear">> {
   const applied: ReplySummary["applied"] = [];
   const moved: string[] = [];
@@ -80,7 +81,7 @@ export async function applyToLines(
       lineNo: line.lineNo,
       partNumber: line.partNumber,
       supplier: await deps.supplierName(po),
-      quote: quote?.evidence ?? null,
+      quote: quoted ? (quote?.evidence ?? null) : null,
     };
     for (const item of slip.affected) {
       try {
@@ -131,4 +132,14 @@ export async function applyReply(
   const note = poNote(summary);
   if (note) await deps.comment(target.poKey, note, true);
   return summary;
+}
+
+/** A supplier's answer on the confirm page. They pressed a button, so nobody is shown a quote. */
+export async function applyLinkAnswer(deps: PlanDeps, target: Po, change: Change): Promise<void> {
+  const summary = await applyToLines(deps, target, [change], { quoted: false });
+  const note = poNote(
+    { ...summary, cards: [], unclear: [] },
+    "The supplier answered through the link in the chase email.",
+  );
+  if (note) await deps.comment(target.poKey, note, true);
 }

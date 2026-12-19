@@ -3,6 +3,7 @@ import {
   Change,
   HistoryEvent,
   LineSnapshot,
+  NEW_CHASE,
   PoProperty,
   ReviewCard,
   Supplier,
@@ -11,7 +12,8 @@ import { createExpediterActions } from "../src/agent/actions.ts";
 import type { ExpediterDeps } from "../src/agent/deps.ts";
 import type { JiraIssue, JiraIssueLink, SearchResult } from "../src/jira/client.ts";
 import { blockedIssueKeys } from "../src/jira/links.ts";
-import { fakePlan } from "./fake-plan.ts";
+import { fakeChase } from "./fake-chase.ts";
+import { adfText, fakePlan } from "./fake-plan.ts";
 
 const NOW = "2026-12-18T10:00:00.000Z";
 
@@ -127,11 +129,19 @@ function makeWorld(options: WorldOptions = {}) {
   const comments: { key: string; body: string; isPublic: boolean }[] = [];
   const searches: string[] = [];
   const plan = fakePlan(options.issues ?? []);
+  const chase = fakeChase({ now: options.now ?? NOW });
 
   const requireIssue = (key: string): JiraIssue => {
     const found = issues.get(key);
     if (!found) throw new Error(`Jira 404 on ${key}`);
     return found;
+  };
+
+  const addComment: ExpediterDeps["addComment"] = async (key, body, isPublic = false) => {
+    requireIssue(key);
+    if (options.failComment) throw new Error("Jira 500 on comment");
+    comments.push({ key, body: typeof body === "string" ? body : adfText(body), isPublic });
+    return { id: `comment-${comments.length}` };
   };
 
   const deps: ExpediterDeps = {
@@ -158,12 +168,7 @@ function makeWorld(options: WorldOptions = {}) {
         truncated: options.truncated ?? false,
       };
     },
-    addComment: async (key, body, isPublic = false) => {
-      requireIssue(key);
-      if (options.failComment) throw new Error("Jira 500 on comment");
-      comments.push({ key, body, isPublic });
-      return { id: `comment-${comments.length}` };
-    },
+    addComment,
     blockedBuildKeys: async (lineKey) => blockedIssueKeys(requireIssue(lineKey)),
     canAddComments: async () => options.canAdd ?? true,
     canEditIssue: async () => options.canEdit ?? true,
@@ -178,10 +183,11 @@ function makeWorld(options: WorldOptions = {}) {
         [...cards.values()].filter((entry) => entry.poKey === poKey && entry.status === "open"),
     },
     plan: plan.deps,
+    chase: { ...chase.deps, comment: addComment },
     now: () => new Date(options.now ?? NOW),
   };
 
-  return { deps, comments, cards, searches, plan: plan.writes };
+  return { deps, comments, cards, searches, plan: plan.writes, chase: chase.world };
 }
 
 describe("listAtRiskBuilds", () => {
@@ -441,6 +447,17 @@ describe("chasePo", () => {
     expect(fake.comments[0]?.body).not.toContain("```");
   });
 
+  test("refuses a second chase on the same day and says why", async () => {
+    const fake = world();
+    const actions = createExpediterActions(fake.deps);
+    await actions.chasePo({ poKey: "PRC-1", confirmPublicComment: true });
+    expect(await actions.chasePo({ poKey: "PRC-1", confirmPublicComment: true })).toEqual({
+      ok: false,
+      error: "PRC-1 was already chased in the last 24 hours.",
+    });
+    expect(fake.comments).toHaveLength(1);
+  });
+
   test("refuses a received line even when named", async () => {
     const fake = world();
     const actions = createExpediterActions(fake.deps);
@@ -533,6 +550,27 @@ describe("chasePo", () => {
 });
 
 describe("confirmReviewCard", () => {
+  test("a confirmed check-back keeps the line quiet until then", async () => {
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [issue("PRC-1"), issue("PRC-12")],
+      cards: [card({ change: { ...change, kind: "check_back", value: "2026-12-24" } })],
+    });
+    fake.chase.states.set("PRC-1", { ...NEW_CHASE, unanswered: 2 });
+    const actions = createExpediterActions(fake.deps);
+    const result = await actions.confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      confirmDecision: true,
+    });
+    expect(result.ok).toBe(true);
+    // The buyer decided, the supplier did not write, so the silence still counts.
+    expect(fake.chase.states.get("PRC-1")).toMatchObject({
+      unanswered: 2,
+      checkBack: { "PRC-12": "2026-12-24" },
+    });
+  });
+
   const poIssue = issue("PRC-1");
 
   test("records the decision on the card and in an internal note", async () => {
