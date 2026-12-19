@@ -222,3 +222,46 @@ describe("predicted dates", () => {
     log.mockRestore();
   });
 });
+
+describe("a push-out we offered", () => {
+  const take = async (shipDate: string, offered = true) => {
+    const fake = fakePlan(jira);
+    fake.writes.pushOuts.set("PRC-2", { until: IsoDate.parse("2026-12-29"), offered });
+    await applyReply(fake.deps, target, "1", reply([change("ship_date", shipDate, "ok")]));
+    return fake.writes;
+  };
+
+  test("does not move the build again when the supplier takes it", async () => {
+    const writes = await take("2026-12-29");
+    expect(Object.fromEntries(writes.due)).toEqual({ "PRC-2": "2026-12-29" });
+    expect(writes.lines[0]?.status).toBe("confirmed");
+  });
+
+  test("one nobody sent spares the build too, but stays the supplier's own delay", async () => {
+    const promises = (writes: Awaited<ReturnType<typeof take>>) =>
+      writes.history.flatMap((e) => (e.kind === "promise" ? [e.promised] : []));
+    const unsent = await take("2026-12-29", false);
+    expect([...unsent.due.keys()]).toEqual(["PRC-2"]);
+    expect(promises(unsent)).toEqual(["2026-12-22", "2026-12-29"]);
+    expect(promises(await take("2026-12-29"))).toEqual(["2026-12-29"]);
+  });
+
+  test("a better date that is still past the offer keeps the supplier's record", async () => {
+    const fake = fakePlan(jira);
+    fake.writes.pushOuts.set("PRC-2", { until: IsoDate.parse("2026-12-29"), offered: true });
+    const late = { ...target, lines: [LineSnapshot.parse({ ...line, promised: "2026-12-31" })] };
+    await applyReply(fake.deps, late, "1", reply([change("ship_date", "2026-12-30", "ok")]));
+    expect(fake.writes.history).toMatchObject([
+      { promised: "2026-12-31" },
+      { promised: "2026-12-30" },
+    ]);
+  });
+
+  test("moves it only by the days beyond what we offered", async () => {
+    const writes = await take("2026-12-31");
+    expect(writes.due.get("K2-7")).toBe("2027-01-07");
+    expect(writes.lines[0]?.status).toBe("delayed");
+    const note = writes.comments.find(({ key }) => key === "K2-7")!;
+    expect(adfText(note.body)).toContain("now ships 2026-12-31, not 2026-12-22");
+  });
+});

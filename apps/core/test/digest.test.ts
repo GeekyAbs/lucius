@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vite-plus/test";
-import { ChaseState, IsoDate, ReviewCard } from "@lucius/domain";
+import { BuildAsk, ChaseState, IsoDate, ReviewCard } from "@lucius/domain";
 import { kestrelWorld } from "@lucius/domain/fixtures";
 import { digest, type DigestDeps, type Email } from "../src/chase/digest.ts";
 import { fakeSurvey, line } from "./fake-watch.ts";
@@ -139,6 +139,39 @@ describe("digest", () => {
     expect(sent[0]!.email.text).toContain("Waiting for you to chase");
     expect(sent[0]!.email.text).toContain("promised 2026-12-22, due soon");
     expect(sent[0]!.email.text).not.toContain("2026-12-10");
+  });
+
+  test("says what each drafted request asks, and drops it once the part arrived", async () => {
+    const ask = (poKey: string, lineKey: string, playbook: string, askFor: string) =>
+      BuildAsk.parse({
+        poKey,
+        lineKey,
+        playbook,
+        askFor,
+        because: { key: "K2-3", from: "2026-12-31", to: "2026-12-27" },
+        status: "open",
+        createdAt: "2026-12-19T09:00:00Z",
+      });
+    const { deps, world, sent } = setup({
+      "PRC-1": [
+        line("PRC-1", "PRC-91", { status: "confirmed", promised: "2026-12-29" }),
+        line("PRC-1", "PRC-92", { status: "confirmed", promised: "2026-12-29" }),
+        line("PRC-1", "PRC-93", { status: "received" }),
+        line("PRC-1", "PRC-94", { status: "confirmed", promised: "2026-12-29" }),
+      ],
+    });
+    world.asks.set("PRC-91", ask("PRC-1", "PRC-91", "expedite", "2026-12-27"));
+    world.asks.set("PRC-92", ask("PRC-1", "PRC-92", "push_out", "2027-01-05"));
+    world.asks.set("PRC-93", ask("PRC-1", "PRC-93", "expedite", "2026-12-28"));
+    const sentAsk = ask("PRC-1", "PRC-94", "expedite", "2026-12-28");
+    world.asks.set("PRC-94", { ...sentAsk, status: "sent" });
+    await digest(deps);
+    const { text } = sent[0]!.email;
+    expect(text).toContain("The build moved: send these requests?");
+    expect(text).toContain("PRC-91, ship by 2026-12-27 instead, because K2-3 moved to 2026-12-27");
+    expect(text).toContain("PRC-92, may ship as late as 2027-01-05, because K2-3 moved");
+    expect(text).not.toContain("PRC-93");
+    expect(text).not.toContain("PRC-94");
   });
 
   test("sends nothing when there is nothing to say", async () => {

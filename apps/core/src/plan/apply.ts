@@ -1,4 +1,6 @@
 import {
+  addDays,
+  daysBetween,
   applyChanges,
   decide,
   predictDate,
@@ -34,6 +36,8 @@ export interface PlanDeps {
   /** `internal` set means a JSM request, where visibility is explicit; unset for plain issues. */
   comment(key: string, body: AdfDoc, internal?: boolean): Promise<void>;
   saveCard(card: ReviewCard): Promise<void>;
+  /** How late a line may ship since the build moved out, and whether we told the supplier. */
+  pushOut(poKey: IssueKey, lineKey: IssueKey): Promise<{ until: IsoDate; offered: boolean } | null>;
   getHistory(supplierId: SupplierId): Promise<HistoryEvent[]>;
   updateHistory(
     supplierId: SupplierId,
@@ -52,7 +56,7 @@ interface Po {
 /** Apply changes to their lines, then move and tell everything a slipped line blocks. */
 export async function applyToLines(
   deps: PlanDeps,
-  { po, lines }: Po,
+  { poKey, po, lines }: Po,
   changes: readonly Change[],
   { quoted = true }: { quoted?: boolean } = {},
 ): Promise<Omit<ReplySummary, "cards" | "unclear">> {
@@ -68,21 +72,31 @@ export async function applyToLines(
     return [];
   });
   const drift = supplierDrift(history);
+  // Read before the first write, so a failed read moves nothing.
+  const redated = lines.filter(({ key }) =>
+    changes.some((c) => c.lineKey === key && c.kind === "ship_date"),
+  );
+  const rooms = new Map(
+    await Promise.all(
+      redated.map(async ({ key }) => [key, await deps.pushOut(poKey, key)] as const),
+    ),
+  );
   for (const line of lines) {
-    const { line: changed, slipDays } = applyChanges(line, changes);
+    const room = rooms.get(line.key);
+    const { line: changed, slipDays } = applyChanges(line, changes, room?.until);
     if (changed === line) continue;
     const next = { ...changed, predicted: predictDate(changed.promised, drift, today) };
     // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;
-    if (slipDays > 0) {
+    if (slipDays > 0 && next.promised) {
       const [issue] = await deps.fetchIssues([line.key]);
       const blocks = issue ? blockedIssueKeys(issue) : [];
       const graph = await loadBlockedItems(blocks, (keys) => deps.fetchIssues(keys));
       if (graph.truncated) cut.push(line.key);
-      slip = lineSlip(
-        { key: line.key, from: line.promised, to: next.promised, blocks },
-        graph.items,
-      );
+      const from = addDays(next.promised, -slipDays);
+      const moves = lineSlip({ key: line.key, from, to: next.promised, blocks }, graph.items);
+      // The work moves by the days past the room; people read the date the supplier had promised.
+      slip = moves && { ...moves, from: line.promised ?? from };
     }
 
     await deps.saveLine(next);
@@ -92,7 +106,12 @@ export async function applyToLines(
       const order = { supplierId: po.supplierId, poNumber: po.poNumber, lineNo: line.lineNo };
       await deps
         .updateHistory(po.supplierId, (latest) =>
-          recordPromise(latest, order, { from: line.promised, to: promised, at }),
+          recordPromise(latest, order, {
+            from: line.promised,
+            to: promised,
+            at,
+            agreed: room?.offered === true && daysBetween(promised, room.until) >= 0,
+          }),
         )
         .catch((error: unknown) => logFailure("plan.history_failed", line.key, error));
     }

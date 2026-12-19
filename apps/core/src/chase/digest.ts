@@ -1,4 +1,4 @@
-import { storageKey, tooSoon, type DueLine } from "@lucius/domain";
+import { storageKey, tooSoon, type DueLine, type BuildAsk } from "@lucius/domain";
 import { logFailure } from "../log.ts";
 import { surveyPo, type SurveyDeps, type SurveyedPo } from "./survey.ts";
 
@@ -26,9 +26,18 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
+/** A PO with the requests its buyer still has to send or dismiss. */
+type DigestPo = SurveyedPo & { asks: BuildAsk[] };
+
+async function openAsks(deps: DigestDeps, { poKey, lines }: SurveyedPo): Promise<BuildAsk[]> {
+  const arrived = new Set(lines.flatMap(({ key, status }) => (status === "received" ? [key] : [])));
+  const asks = await deps.chase.getAsks(poKey);
+  return asks.filter(({ status, lineKey }) => status === "open" && !arrived.has(lineKey));
+}
+
 /** One buyer's day across their POs, or null when there is nothing to say. */
-function compose(pos: readonly SurveyedPo[], now: Date): Email | null {
-  const name = ({ poKey, po, supplier }: SurveyedPo) =>
+function compose(pos: readonly DigestPo[], now: Date): Email | null {
+  const name = ({ poKey, po, supplier }: DigestPo) =>
     `${poKey} (${[po.poNumber, supplier?.name].filter(Boolean).join(", ")})`;
   const sections: [string, string[]][] = [
     [
@@ -37,6 +46,15 @@ function compose(pos: readonly SurveyedPo[], now: Date): Email | null {
         found.cards.map(
           ({ change, reasons }) =>
             `${name(found)}: ${change.kind} on ${change.lineKey}, ${reasons.join("; ")}. Supplier wrote: "${oneLine(change.evidence)}"`,
+        ),
+      ),
+    ],
+    [
+      "The build moved: send these requests?",
+      pos.flatMap((found) =>
+        found.asks.map(
+          ({ lineKey, playbook, askFor, because }) =>
+            `${name(found)}: ${lineKey}, ${playbook === "expedite" ? `ship by ${askFor} instead` : `may ship as late as ${askFor}`}, because ${because.key} moved to ${because.to}`,
         ),
       ),
     ],
@@ -84,11 +102,11 @@ function compose(pos: readonly SurveyedPo[], now: Date): Email | null {
 export async function digest(deps: DigestDeps): Promise<{ emailed: string[]; failed: string[] }> {
   const now = deps.chase.now();
   const result = { emailed: [] as string[], failed: [] as string[] };
-  const surveyed: SurveyedPo[] = [];
+  const surveyed: DigestPo[] = [];
   for (const poKey of await deps.openPoKeys()) {
     try {
       const found = await surveyPo(deps, poKey);
-      if (found) surveyed.push(found);
+      if (found) surveyed.push({ ...found, asks: await openAsks(deps, found) });
     } catch (error) {
       result.failed.push(poKey);
       logFailure("digest.po_failed", poKey, error);

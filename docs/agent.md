@@ -1,21 +1,21 @@
 # Expediter agent and MCP tools
 
-Expediter is the Rovo agent in Lucius core. It answers "what's late and why", chases a supplier when you ask, and records your decision on a review card. The same six actions are exposed as MCP tools, so Claude Code, Cursor or any MCP client can do what the agent does in Rovo chat.
+Expediter is the Rovo agent in Lucius core. It answers "what's late and why", chases a supplier when you ask, and records your decision on a review card. The same seven actions are exposed as MCP tools, so Claude Code, Cursor or any MCP client can do what the agent does in Rovo chat.
 
 ## How the agent and MCP share one set of actions
 
-Both the `rovo:agent` and the `rovo:mcp` module list the same six `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
+Both the `rovo:agent` and the `rovo:mcp` module list the same seven `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
 
 | Manifest module | Key                    | What it holds                                              |
 | --------------- | ---------------------- | ---------------------------------------------------------- |
 | `rovo:agent`    | `expediter`            | Prompt, conversation starters, the actions, the skill      |
 | `rovo:skill`    | `chase-and-confirm`    | The chase workflow in `skills/chase-and-confirm`           |
 | `rovo:mcp`      | `lucius-expediter-mcp` | The same actions as MCP tools                              |
-| `action`        | six keys               | Entry points in `agent/handlers.ts`, logic in `actions.ts` |
+| `action`        | seven keys             | Entry points in `agent/handlers.ts`, logic in `actions.ts` |
 
 `app.rovo` (`tag`, `description`, `keywords`) is set because Forge requires it for `rovo:mcp` apps from 5 January 2027.
 
-## The six actions
+## The seven actions
 
 Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every input is validated before it reaches Jira, because the model extracts inputs from chat and can get them wrong:
 
@@ -25,6 +25,7 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 - **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is applied to its line first, like a trusted reply; a later ship date also moves the work the line blocks, and `moved` lists the items whose due date changed
 - **`supplier-profile`**: the supplier record and delivery history behind a PO, with `reliability`: the usual slip in days, its spread and how many deliveries it rests on
 
+- **`decide-build-ask`**: sends or dismisses a request Lucius drafted because the build moved; `explain-slip` lists them in `openAsks`
 - **`set-chase-autonomy`**: sets who chases the supplier behind a PO, for one playbook or all of them
 
 ## Who chases: playbooks and autonomy
@@ -41,6 +42,15 @@ Every chase has a playbook, and each supplier sets who runs it: `lead` (Lucius w
 
 A supplier with no record is treated as `assist`.
 
+## When the build moves first
+
+When a person changes a due date, Lucius walks back over "blocks" links to the PO lines behind it. A part is needed by the first dated item it blocks:
+
+- **Needed before the promised date**: Lucius drafts a request to ship by that day, and asks how many could ship by then if not all.
+- **Needed later**: Lucius drafts an offer of up to the same number of extra days, never past the day the part is now needed. A supplier who takes it doesn't move the build again, and it doesn't count as a slip in their history.
+
+On `assist`, the buyer gets an internal note on the PO and a line in the daily digest, and nothing goes to the supplier until they send it. On `lead`, Lucius sends it right away, or leaves it to the buyer if that PO was already chased in the last 24 hours. Moving the build back withdraws a request that wasn't sent.
+
 Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. Lucius walks up to 50 linked items per line and says so when a chain is longer. A confirmed or corrected card goes through the reader's own `changeProblem` check again before it's applied.
 
 ## Where the data comes from
@@ -49,7 +59,7 @@ The agent reads core's own records on the same site and keeps nothing of its own
 
 - **`lucius.po`** on the PO request (`PoProperty`): supplier id, currency, PO number
 - **`lucius.line`** on each line work item (`LineProperty`): quantities, price, status and predicted date; the promised date is the work item's due date
-- **Forge storage** through `storageKey`: `supplier:<id>`, `history:<id>` and `card:<id>`
+- **Forge storage** through `storageKey`: `supplier:<id>`, `history:<id>`, `card:<id>` and `ask:<poKey>:<lineKey>`
 
 The at-risk search filters on `luciusLineStatus`, the `status` field of `lucius.line` that the `jira:entityProperty` module indexes for JQL. Jira indexes a property only when it's written after the module is deployed, so lines created earlier need their `lucius.line` saved again.
 
@@ -59,7 +69,7 @@ Suppliers come from supplier setup or the demo loader. Review cards come from co
 
 Reads run as you (`api.asUser()`), so the agent only sees issues you can see, and a chase names only lines you can see. This follows Atlassian's [Rovo MCP tutorial](https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/). `loadPo` reads properties as the app, so the agent first fetches the PO as you and treats one you can't see as not a PO. Applying a confirmed card runs as the app after Lucius checks you can edit the PO, the same way a supplier reply moves the plan, so it can re-date linked work in projects you can't edit.
 
-Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase, or edit it for a review decision or an autonomy change, and both leave an internal note saying who and when. The write actions also refuse to run unless their confirmation input (`confirmPublicComment`, `confirmDecision` or `confirmChange`) is `true`.
+Comments post as the app, so they show as Lucius, and the review note names you from the invocation context (`context.principal.accountId`), never from chat input. Before posting, the [Authorize API](https://developer.atlassian.com/platform/forge/runtime-reference/authorize-api/) checks that you may comment on the PO for a chase or to send a build request, or edit it for a review decision, a build request or an autonomy change, and those three leave an internal note saying who and when. The write actions also refuse to run unless their confirmation input (`confirmPublicComment`, `confirmDecision` or `confirmChange`) is `true`.
 
 ## Connect an MCP client
 
@@ -87,7 +97,7 @@ Once connected, these prompts each call one action:
 
 ## Test it
 
-`vp test` runs all six actions against an in-memory Jira and store, because each action takes its outside world (`ExpediterDeps`) as an argument. `just check-ci` runs format, lint and typecheck. The manifest is checked for real only by `forge lint` and a deploy (`just deploy core`).
+`vp test` runs all seven actions against an in-memory Jira and store, because each action takes its outside world (`ExpediterDeps`) as an argument. `just check-ci` runs format, lint and typecheck. The manifest is checked for real only by `forge lint` and a deploy (`just deploy core`).
 
 ## Known gaps
 

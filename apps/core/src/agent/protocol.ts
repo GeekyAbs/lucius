@@ -32,6 +32,15 @@ export const autonomyComment = (input: {
 }): string =>
   `${input.playbook ? `${input.playbook} chases` : "The default for chases"} to ${oneLine(input.supplier)} set to ${input.autonomy} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
 
+/** The internal note that records who settled a build request. */
+export const askComment = (input: {
+  lineKey: string;
+  status: "sent" | "dismissed";
+  actor?: string;
+  decidedAt: string;
+}): string =>
+  `Request for ${input.lineKey} ${input.status} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
+
 /** The internal note that mirrors a review-card decision. */
 export function reviewComment(input: ReviewCommentInput): string {
   return [

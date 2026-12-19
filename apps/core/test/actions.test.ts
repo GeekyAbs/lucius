@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import {
+  BuildAsk,
   Change,
   HistoryEvent,
   LineSnapshot,
@@ -404,7 +405,7 @@ describe("explainSlip", () => {
     const actions = createExpediterActions(undated.deps);
     expect(await actions.explainSlip({ issueKey: "PRC-1" })).toEqual({
       ok: true,
-      data: { slips: [], openCards: [], truncated: false },
+      data: { slips: [], openCards: [], openAsks: [], truncated: false },
     });
   });
 
@@ -926,6 +927,80 @@ describe("setChaseAutonomy", () => {
     expect(await createExpediterActions(fake.deps).setChaseAutonomy(input)).toEqual({
       ok: false,
       error: "No supplier record for sup_motor.",
+    });
+  });
+});
+
+describe("decideBuildAsk", () => {
+  const ask = BuildAsk.parse({
+    poKey: "PRC-1",
+    lineKey: "PRC-12",
+    playbook: "expedite",
+    askFor: "2026-12-21",
+    because: { key: "K2-3", from: "2026-12-28", to: "2026-12-21" },
+    status: "open",
+    createdAt: NOW,
+  });
+  const world = (overrides: WorldOptions = {}) => {
+    const fake = makeWorld({
+      pos: {
+        "PRC-1": { po, lines: [line("PRC-12", { promised: "2026-12-24", predicted: null })] },
+      },
+      issues: [issue("PRC-1"), issue("PRC-12", { parent: { key: "PRC-1" } })],
+      ...overrides,
+    });
+    fake.chase.asks.set("PRC-12", ask);
+    return { fake, actions: createExpediterActions(fake.deps) };
+  };
+  const send = { lineKey: "PRC-12", decision: "send", confirmDecision: true };
+
+  test("explain-slip shows the request, and sending it emails the supplier", async () => {
+    const { fake, actions } = world();
+    expect(await actions.explainSlip({ issueKey: "PRC-1" })).toMatchObject({
+      ok: true,
+      data: { openAsks: [{ lineKey: "PRC-12", askFor: "2026-12-21" }] },
+    });
+    const context = { principal: { accountId: "acc-1" } };
+    expect(await actions.decideBuildAsk(send, context)).toMatchObject({
+      ok: true,
+      data: { status: "sent" },
+    });
+    expect(fake.comments[0]).toMatchObject({ key: "PRC-1", isPublic: true });
+    expect(fake.comments[0]?.body).toContain("Can you ship by 2026-12-21 instead");
+    expect(fake.chase.asks.get("PRC-12")?.status).toBe("sent");
+    expect(fake.comments[1]).toMatchObject({ key: "PRC-1", isPublic: false });
+    expect(fake.comments[1]?.body).toContain("Request for PRC-12 sent by account acc-1");
+    expect((await actions.decideBuildAsk(send)).ok).toBe(false);
+  });
+
+  test("dismissing sends nothing", async () => {
+    const { fake, actions } = world();
+    await actions.decideBuildAsk({ ...send, decision: "dismiss" });
+    expect(fake.comments).toMatchObject([{ key: "PRC-1", isPublic: false }]);
+    expect(fake.chase.asks.get("PRC-12")?.status).toBe("dismissed");
+  });
+
+  test("refuses without confirmation, permission or an open request", async () => {
+    expect((await world().actions.decideBuildAsk({ ...send, confirmDecision: false })).ok).toBe(
+      false,
+    );
+    expect((await world().actions.decideBuildAsk({ ...send, decision: "maybe" })).ok).toBe(false);
+    expect((await world({ canEdit: false }).actions.decideBuildAsk(send)).ok).toBe(false);
+    expect((await world({ canAdd: false }).actions.decideBuildAsk(send)).ok).toBe(false);
+    const arrived = world({
+      pos: { "PRC-1": { po, lines: [line("PRC-12", { status: "received" })] } },
+    });
+    expect((await arrived.actions.decideBuildAsk(send)).ok).toBe(false);
+    expect(await arrived.actions.explainSlip({ issueKey: "PRC-1" })).toMatchObject({
+      ok: true,
+      data: { openAsks: [] },
+    });
+    expect(arrived.fake.comments).toEqual([]);
+    const { fake, actions } = world();
+    fake.chase.asks.clear();
+    expect(await actions.decideBuildAsk(send)).toEqual({
+      ok: false,
+      error: "No open request for PRC-12.",
     });
   });
 });
