@@ -49,10 +49,12 @@ test("the work is done either way, so a failed finish or release is logged, not 
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   kvs.set.mockRejectedValueOnce(new Error("finish down"));
   kvs.delete.mockRejectedValueOnce(new Error("release down"));
-  await finish("k", 2);
-  await release("k");
+  await finish("confirm-used:secret", 2);
+  await release("confirm-used:secret");
   expect(log.mock.calls.map(([message]) => message)).toEqual([
     expect.stringContaining("finish down"),
     expect.stringContaining("release down"),
   ]);
+  // A confirm link's token works until it is used, so it stays out of the logs.
+  expect(log.mock.calls.join()).not.toContain("secret");
 });

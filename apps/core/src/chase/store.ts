@@ -26,7 +26,8 @@ export async function claim(key: string): Promise<boolean> {
 
 const bestEffort = (event: string, key: string, write: Promise<void>) =>
   write.catch((error: unknown) =>
-    console.error(JSON.stringify({ event, key, message: String(error) })),
+    // Only the kind of key: a confirm key holds the link's token.
+    console.error(JSON.stringify({ event, kind: key.split(":")[0], message: String(error) })),
   );
 
 /** Makes a claim permanent; storage drops it after `days`. Never throws: the work is already out. */
