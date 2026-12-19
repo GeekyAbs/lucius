@@ -10,8 +10,9 @@ import {
   type SlipResult,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
+import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
-import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "./links.ts";
+import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
 import { chasePublicText, reviewComment } from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
@@ -172,35 +173,44 @@ async function listAtRiskBuilds(
 }
 
 /** The PO lines behind an issue: a PO, one of its lines, or a build task they block. */
-async function linesFor(deps: ExpediterDeps, issueKey: string): Promise<LineSnapshot[]> {
+/** `poKeys` are the POs the lines were loaded from, never the lines' own user-editable `poKey`. */
+async function linesFor(
+  deps: ExpediterDeps,
+  issueKey: string,
+): Promise<{ lines: LineSnapshot[]; poKeys: string[] }> {
   const direct = await deps.loadPo(issueKey);
-  if (direct) return direct.lines;
+  if (direct) return { lines: direct.lines, poKeys: [issueKey] };
 
   const issue = await deps.getIssue(issueKey);
-  if (issue.fields.parent?.key) {
-    const parent = await deps.loadPo(issue.fields.parent.key);
-    return parent?.lines.filter((line) => line.key === issueKey) ?? [];
+  const parentKey = issue.fields.parent?.key;
+  if (parentKey) {
+    const lines = (await deps.loadPo(parentKey))?.lines.filter((line) => line.key === issueKey);
+    return lines?.length ? { lines, poKeys: [parentKey] } : { lines: [], poKeys: [] };
   }
 
   const lines: LineSnapshot[] = [];
+  const poKeys = new Set<string>();
   for (const blocker of blockingIssueKeys(issue).slice(0, MAX_LINES)) {
     const blocked = await deps.getIssue(blocker);
-    const parentKey = blocked.fields.parent?.key;
-    if (!parentKey) continue;
+    const blockerPo = blocked.fields.parent?.key;
+    if (!blockerPo) continue;
 
-    const parent = await deps.loadPo(parentKey);
+    const parent = await deps.loadPo(blockerPo);
     const line = parent?.lines.find((entry) => entry.key === blocker);
-    if (line) lines.push(line);
+    if (line) {
+      lines.push(line);
+      poKeys.add(blockerPo);
+    }
   }
-  return lines;
+  return { lines, poKeys: [...poKeys] };
 }
 
 async function explainSlip(
   deps: ExpediterDeps,
   payload: ActionPayload,
-): Promise<{ slips: SlipResult[]; truncated: boolean }> {
+): Promise<{ slips: SlipResult[]; openCards: ReviewCard[]; truncated: boolean }> {
   const issueKey = readIssueKey(payload, "issueKey", true);
-  const lines = await linesFor(deps, issueKey);
+  const { lines, poKeys } = await linesFor(deps, issueKey);
 
   const slips: SlipResult[] = [];
   let chainCut = false;
@@ -210,7 +220,8 @@ async function explainSlip(
     chainCut ||= found?.truncated ?? false;
   }
 
-  return { slips, truncated: chainCut || lines.length > MAX_LINES };
+  const openCards = (await Promise.all(poKeys.map((key) => deps.store.openCards(key)))).flat();
+  return { slips, openCards, truncated: chainCut || lines.length > MAX_LINES };
 }
 
 async function chasePo(
@@ -281,13 +292,12 @@ function parseValue(raw: string): unknown {
   }
 }
 
-// TODO(#1): the agent cannot list card ids yet; the decide step that writes cards sets the id
-// format and a by-PO lookup, then explain-slip returns the open cards.
+/** Records the buyer's decision; a confirmed or corrected change is then applied like a trusted reply. */
 async function confirmReviewCard(
   deps: ExpediterDeps,
   payload: ActionPayload,
   actor: string | undefined,
-): Promise<ReviewCard> {
+): Promise<ReviewCard & { moved: string[] }> {
   readConfirmation(payload, "confirmDecision");
   const cardId = readRequiredString(payload, "cardId", 100);
   const decision = readDecision(payload);
@@ -305,20 +315,29 @@ async function confirmReviewCard(
     throw new ActionInputError("You do not have permission to decide this review card.");
   }
 
+  // Apply before the card is saved, so a failed write leaves the card open to retry.
   let change = card.change;
-  if (value !== undefined) {
-    const parsed = Change.safeParse({ ...card.change, value: parseValue(value) });
-    if (!parsed.success) {
-      throw new ActionInputError(`"value" does not fit a ${card.change.kind} change.`);
+  let moved: string[] = [];
+  if (decision !== "dismissed") {
+    const loaded = await deps.loadPo(card.poKey);
+    if (!loaded) throw new ActionInputError(`${card.poKey} is no longer a Lucius purchase order.`);
+    if (value !== undefined) {
+      const parsed = Change.safeParse({ ...card.change, value: parseValue(value) });
+      if (!parsed.success) {
+        throw new ActionInputError(`"value" does not fit a ${card.change.kind} change.`);
+      }
+      change = parsed.data;
     }
-    const line = (await deps.loadPo(card.poKey))?.lines.find(
-      (entry) => entry.key === parsed.data.lineKey,
-    );
-    if (!line) throw new ActionInputError(`${parsed.data.lineKey} is not a line on ${card.poKey}.`);
+    const line = loaded.lines.find((entry) => entry.key === change.lineKey);
+    if (!line) throw new ActionInputError(`${change.lineKey} is not a line on ${card.poKey}.`);
+    // Re-checked on confirm too: a date can fall into the past while the card waits.
     const today = IsoDate.parse(deps.now().toISOString().slice(0, 10));
-    const problem = changeProblem(parsed.data, line, today);
-    if (problem) throw new ActionInputError(`The corrected value is rejected: ${problem}.`);
-    change = parsed.data;
+    const problem = changeProblem(change, line, today);
+    if (problem) {
+      const what = value === undefined ? "change" : "corrected value";
+      throw new ActionInputError(`The ${what} is rejected: ${problem}.`);
+    }
+    ({ moved } = await applyToLines(deps.plan, { poKey: card.poKey, ...loaded }, [change]));
   }
 
   const updated: ReviewCard = { ...card, change, status: decision };
@@ -347,7 +366,7 @@ async function confirmReviewCard(
       );
     });
 
-  return updated;
+  return { ...updated, moved };
 }
 
 async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {

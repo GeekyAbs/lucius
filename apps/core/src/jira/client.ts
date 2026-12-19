@@ -1,14 +1,15 @@
 import api, { assumeTrustedRoute, authorize } from "@forge/api";
 import { blockedIssueKeys } from "./links.ts";
-import { commentPayload } from "./protocol.ts";
+import { commentPayload } from "./comment.ts";
 
 /**
- * The slice of the Jira Cloud REST API the Expediter needs.
+ * The slice of the Jira Cloud REST API core needs.
  *
- * Reads run as the invoking user, so the agent only sees what they can see:
+ * The agent's reads run as the invoking user, so it only sees what they can see:
  * https://developer.atlassian.com/platform/forge/read-jira-issues-with-a-rovo-mcp-tool/
  * Comments are posted as the app, so they show as Lucius, after the Authorize API
- * checks the user may comment (see `canAddComments`).
+ * checks the user may comment (see `canAddComments`). The plan step (`plan/`) reads and
+ * writes as the app with `asApp`, because a supplier reply has no user behind it.
  */
 
 export interface JiraIssueLink {
@@ -70,7 +71,7 @@ interface ForgeRequestInit {
   body?: string;
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const init: ForgeRequestInit = {
     method: options.method ?? "GET",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -101,7 +102,11 @@ export interface SearchResult {
 }
 
 /** JQL results up to `maxResults`, following continuation tokens. */
-export async function searchIssues(jql: string, maxResults = 50): Promise<SearchResult> {
+export async function searchIssues(
+  jql: string,
+  maxResults = 50,
+  { asApp = false }: { asApp?: boolean } = {},
+): Promise<SearchResult> {
   const issues: JiraIssue[] = [];
   let nextPageToken: string | undefined;
   let isLast = false;
@@ -119,6 +124,7 @@ export async function searchIssues(jql: string, maxResults = 50): Promise<Search
         maxResults: Math.min(100, maxResults - issues.length),
         ...(nextPageToken ? { nextPageToken } : {}),
       },
+      asApp,
     });
 
     issues.push(...(response.issues ?? []));

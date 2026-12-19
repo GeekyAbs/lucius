@@ -1,4 +1,4 @@
-import { kvs } from "@forge/kvs";
+import { WhereConditions, kvs } from "@forge/kvs";
 import { HistoryEvent, ReviewCard, Supplier, storageKey, type SupplierId } from "@lucius/domain";
 
 /**
@@ -11,6 +11,8 @@ export interface ExpediterStore {
   getHistory(id: SupplierId): Promise<HistoryEvent[]>;
   getReviewCard(id: string): Promise<ReviewCard | undefined>;
   saveReviewCard(card: ReviewCard): Promise<void>;
+  /** Open cards raised on one PO, oldest first. */
+  openCards(poKey: string): Promise<ReviewCard[]>;
 }
 
 async function read<T>(
@@ -44,5 +46,24 @@ export const expediterStore: ExpediterStore = {
   },
   async saveReviewCard(card) {
     await kvs.set(storageKey.reviewCard(card.id), card);
+  },
+  async openCards(poKey) {
+    const cards: ReviewCard[] = [];
+    let cursor: string | undefined;
+    do {
+      let query = kvs
+        .query()
+        .where("key", WhereConditions.beginsWith(storageKey.reviewCardsOf(poKey)))
+        .limit(100);
+      if (cursor) query = query.cursor(cursor);
+      const page = await query.getMany<unknown>();
+      for (const { key, value } of page.results) {
+        const card = ReviewCard.safeParse(value).data;
+        if (!card) console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
+        else if (card.status === "open") cards.push(card);
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
+    return cards.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   },
 };

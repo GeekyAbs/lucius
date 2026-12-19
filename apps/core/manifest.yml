@@ -60,7 +60,8 @@ modules:
       actionVerb: GET
       description: |
         Explain why a purchase order, PO line or build task is late: each late
-        line behind it, promised versus predicted date, and the work it pushes.
+        line behind it, promised versus predicted date, the work it pushes, and
+        the open review cards on the PO with their ids.
       inputs:
         issueKey:
           title: Issue key
@@ -102,8 +103,10 @@ modules:
       actionVerb: UPDATE
       description: |
         Record a buyer's decision on an open review card: confirmed, corrected
-        or dismissed. Updates the card, then tries to add an internal note on
-        the PO saying who decided and when.
+        or dismissed. A confirmed or corrected change is applied to its line
+        first; a later ship date also moves the work the line blocks (price
+        and part swaps are recorded only). Then the card is updated and an
+        internal note on the PO says who decided and when.
         Set confirmDecision only after the buyer stated the decision.
       inputs:
         cardId:

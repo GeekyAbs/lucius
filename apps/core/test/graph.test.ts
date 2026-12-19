@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import type { JiraIssue } from "../src/agent/jira.ts";
+import type { JiraIssue } from "../src/jira/client.ts";
 import { loadBlockedItems } from "../src/plan/graph.ts";
 
 const chain = (n: number): Map<string, JiraIssue> =>

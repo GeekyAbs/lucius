@@ -16,6 +16,8 @@ Call `explain-slip` with the PO, PO line or build-task key, then read `slips[]`:
 - **`from` and `to`**: the promised and predicted dates
 - **`affected[]`**: the build tasks, test slots, milestones and releases the line holds up, each with its old and new due date
 
+`openCards[]` lists the review cards waiting on that PO: `id`, the `change` and its `evidence` quote, and `reasons`. Mention them, since a buyer decision may be what's holding the line.
+
 Tell the buyer the line, how many days lie between `from` and `to`, and what it pushes. Report the dates exactly as they come back, because the buyer replans builds on them. An empty `slips` means no late Lucius PO line was found behind that key, not that it's on time, so say that and ask for the PO, line or build-task key.
 
 ## 2. Confirm, then chase
@@ -30,7 +32,7 @@ The supplier reads this comment, and it shows `reason` on one line, without back
 
 When the buyer decides on a review card, call `confirm-review-card` with `confirmDecision: true` and the `cardId` they gave you:
 
-- **`confirmed`**: the extracted change is right
+- **`confirmed`**: the extracted change is right; Lucius applies it to the line, and a later ship date also re-dates the work the line blocks (`moved` lists what moved)
 - **`corrected`**: set `value` to the right value, for example `2027-01-08` for a ship date or `40` for a quantity
 - **`dismissed`**: the change should not be applied
 

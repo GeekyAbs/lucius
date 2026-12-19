@@ -1,4 +1,4 @@
-import { loadPo } from "../reader/jira.ts";
+import { loadPo } from "../jira/po.ts";
 import {
   addComment,
   blockedBuildKeys,
@@ -9,7 +9,9 @@ import {
   type CommentResult,
   type JiraIssue,
   type SearchResult,
-} from "./jira.ts";
+} from "../jira/client.ts";
+import type { PlanDeps } from "../plan/apply.ts";
+import { forgePlanDeps } from "../plan/deps.ts";
 import { expediterStore, type ExpediterStore } from "./storage.ts";
 
 /**
@@ -27,6 +29,8 @@ export interface ExpediterDeps {
   canAddComments(issueId: string): Promise<boolean>;
   canEditIssue(issueId: string): Promise<boolean>;
   store: ExpediterStore;
+  /** Applies a confirmed card as the app, after the user's edit permission is checked. */
+  plan: PlanDeps;
   now(): Date;
 }
 
@@ -50,5 +54,6 @@ export const forgeDeps: ExpediterDeps = {
   canAddComments,
   canEditIssue,
   store: expediterStore,
+  plan: forgePlanDeps,
   now: () => new Date(),
 };

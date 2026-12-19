@@ -9,8 +9,9 @@ import {
 } from "@lucius/domain";
 import { createExpediterActions } from "../src/agent/actions.ts";
 import type { ExpediterDeps } from "../src/agent/deps.ts";
-import type { JiraIssue, JiraIssueLink, SearchResult } from "../src/agent/jira.ts";
-import { blockedIssueKeys } from "../src/agent/links.ts";
+import type { JiraIssue, JiraIssueLink, SearchResult } from "../src/jira/client.ts";
+import { blockedIssueKeys } from "../src/jira/links.ts";
+import { fakePlan } from "./fake-plan.ts";
 
 const NOW = "2026-12-18T10:00:00.000Z";
 
@@ -125,6 +126,7 @@ function makeWorld(options: WorldOptions = {}) {
   );
   const comments: { key: string; body: string; isPublic: boolean }[] = [];
   const searches: string[] = [];
+  const plan = fakePlan(options.issues ?? []);
 
   const requireIssue = (key: string): JiraIssue => {
     const found = issues.get(key);
@@ -172,11 +174,14 @@ function makeWorld(options: WorldOptions = {}) {
       saveReviewCard: async (entry) => {
         cards.set(entry.id, entry);
       },
+      openCards: async (poKey) =>
+        [...cards.values()].filter((entry) => entry.poKey === poKey && entry.status === "open"),
     },
+    plan: plan.deps,
     now: () => new Date(options.now ?? NOW),
   };
 
-  return { deps, comments, cards, searches };
+  return { deps, comments, cards, searches, plan: plan.writes };
 }
 
 describe("listAtRiskBuilds", () => {
@@ -213,6 +218,7 @@ describe("listAtRiskBuilds", () => {
                 kind: "task",
                 summary: "Motor bring-up",
                 ownerAccountId: "acc-owner",
+                ownerName: null,
                 via: "PRC-12",
                 oldDue: "2026-12-15",
                 newDue: "2026-12-25",
@@ -347,6 +353,17 @@ describe("explainSlip", () => {
     expect(result.ok && result.data.truncated).toBe(true);
   });
 
+  test("lists the open review cards on the PO", async () => {
+    const open = card({ id: "PRC-1:10001:1" });
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, lineIssue],
+      cards: [open, card({ id: "PRC-1:10001:2", status: "dismissed" })],
+    });
+    const result = await createExpediterActions(fake.deps).explainSlip({ issueKey: "PRC-12" });
+    expect(result.ok && result.data.openCards).toEqual([open]);
+  });
+
   test("explains a PO from all of its lines", async () => {
     const actions = createExpediterActions(world().deps);
     const result = await actions.explainSlip({ issueKey: "PRC-1" });
@@ -379,7 +396,7 @@ describe("explainSlip", () => {
     const actions = createExpediterActions(undated.deps);
     expect(await actions.explainSlip({ issueKey: "PRC-1" })).toEqual({
       ok: true,
-      data: { slips: [], truncated: false },
+      data: { slips: [], openCards: [], truncated: false },
     });
   });
 
@@ -519,7 +536,11 @@ describe("confirmReviewCard", () => {
   const poIssue = issue("PRC-1");
 
   test("records the decision on the card and in an internal note", async () => {
-    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
+      cards: [card()],
+    });
     const actions = createExpediterActions(fake.deps);
 
     const result = await actions.confirmReviewCard(
@@ -535,7 +556,11 @@ describe("confirmReviewCard", () => {
   });
 
   test("takes the actor from the invocation, never the payload", async () => {
-    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
+      cards: [card()],
+    });
     const actions = createExpediterActions(fake.deps);
 
     // A crafted payload, not something Rovo's types allow.
@@ -567,7 +592,11 @@ describe("confirmReviewCard", () => {
   });
 
   test("checks every input before saving", async () => {
-    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
+      cards: [card()],
+    });
     const actions = createExpediterActions(fake.deps);
 
     const result = await actions.confirmReviewCard({
@@ -596,7 +625,12 @@ describe("confirmReviewCard", () => {
   });
 
   test("requires the caller to be able to edit the PO", async () => {
-    const fake = makeWorld({ issues: [poIssue], cards: [card()], canEdit: false });
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
+      cards: [card()],
+      canEdit: false,
+    });
     const actions = createExpediterActions(fake.deps);
     const result = await actions.confirmReviewCard({
       cardId: "card_1",
@@ -610,7 +644,11 @@ describe("confirmReviewCard", () => {
   });
 
   test("requires a value when correcting", async () => {
-    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
+      cards: [card()],
+    });
     const actions = createExpediterActions(fake.deps);
     expect(
       (
@@ -626,7 +664,7 @@ describe("confirmReviewCard", () => {
   const correctable = (overrides: WorldOptions = {}) =>
     makeWorld({
       pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
-      issues: [poIssue],
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
       cards: [card()],
       ...overrides,
     });
@@ -635,6 +673,34 @@ describe("confirmReviewCard", () => {
     decision: "corrected",
     value,
     confirmDecision: true,
+  });
+
+  test("a confirmed card moves the work the line blocks", async () => {
+    const fake = correctable({
+      issues: [
+        poIssue,
+        issue("PRC-12", { parent: { key: "PRC-1" }, issuelinks: [blocks("K2-7")] }),
+        issue("K2-7", { duedate: "2027-01-05" }),
+      ],
+    });
+    const result = await createExpediterActions(fake.deps).confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      confirmDecision: true,
+    });
+    expect(result.ok && result.data.moved).toEqual(["K2-7"]);
+    expect(fake.plan.due.get("K2-7")).toBe("2027-01-25");
+  });
+
+  test("a confirmed date that has passed while the card waited is rejected and stays open", async () => {
+    const fake = correctable({ now: "2027-01-02T10:00:00.000Z" });
+    const result = await createExpediterActions(fake.deps).confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      confirmDecision: true,
+    });
+    expect(result).toEqual({ ok: false, error: "The change is rejected: date_in_past." });
+    expect(fake.cards.get("card_1")?.status).toBe("open");
   });
 
   test("applies a corrected value to the card's change", async () => {
@@ -648,6 +714,7 @@ describe("confirmReviewCard", () => {
       change: { ...change, value: "2026-12-31" },
     });
     expect(fake.cards.get("card_1")?.change.value).toBe("2026-12-31");
+    expect(fake.plan.due.get("PRC-12")).toBe("2026-12-31");
   });
 
   test("rejects a value that does not fit the change or the line", async () => {
@@ -676,7 +743,12 @@ describe("confirmReviewCard", () => {
 
   test("a failed note does not undo the saved decision", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const fake = makeWorld({ issues: [poIssue], cards: [card()], failComment: true });
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
+      cards: [card()],
+      failComment: true,
+    });
     const actions = createExpediterActions(fake.deps);
 
     const result = await actions.confirmReviewCard({
@@ -691,7 +763,11 @@ describe("confirmReviewCard", () => {
   });
 
   test("rejects an unknown decision", async () => {
-    const fake = makeWorld({ issues: [poIssue], cards: [card()] });
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
+      cards: [card()],
+    });
     const actions = createExpediterActions(fake.deps);
     expect(
       (

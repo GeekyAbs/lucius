@@ -1,0 +1,162 @@
+import { describe, expect, test } from "vite-plus/test";
+import { Change, IssueKey, LineSnapshot, PoProperty, type CheckedReply } from "@lucius/domain";
+import type { JiraIssue } from "../src/jira/client.ts";
+import { applyReply } from "../src/plan/apply.ts";
+import { adfText, fakePlan } from "./fake-plan.ts";
+
+const issue = (key: string, fields: Partial<JiraIssue["fields"]> = {}): JiraIssue => ({
+  id: `id-${key}`,
+  key,
+  fields: { summary: key, ...fields },
+});
+const blocks = (...keys: string[]) =>
+  keys.map((key) => ({ id: `l-${key}`, type: { name: "Blocks" }, outwardIssue: { key } }));
+
+const po = PoProperty.parse({
+  poNumber: "PO-1042",
+  supplierId: "sup_jadecrest",
+  currency: "USD",
+  orderedOn: "2026-12-01",
+});
+const line = LineSnapshot.parse({
+  key: "PRC-2",
+  poKey: "PRC-1",
+  lineNo: 1,
+  partNumber: "MC-400",
+  description: "motor controller",
+  qtyOrdered: 60,
+  qtyConfirmed: null,
+  uom: "ea",
+  unitPrice: { amountMinor: 12000, currency: "USD" },
+  promised: "2026-12-22",
+  predicted: null,
+  status: "pending",
+});
+const target = { poKey: IssueKey.parse("PRC-1"), po, lines: [line] };
+
+const jira = [
+  issue("PRC-2", { issuelinks: blocks("K2-7") }),
+  issue("K2-7", {
+    duedate: "2027-01-05",
+    assignee: { accountId: "acc-build" },
+    issuelinks: blocks("K2-20"),
+  }),
+  issue("K2-20", {
+    duedate: "2027-01-12",
+    issuetype: { name: "Milestone" },
+    assignee: { accountId: "acc-pm" },
+  }),
+];
+
+const change = (kind: string, value: unknown, evidence: string, confidence = 0.9) =>
+  Change.parse({ lineKey: "PRC-2", kind, value, evidence, confidence });
+const reply = (changes: Change[], unclear: string[] = []): CheckedReply => ({
+  result: { changes, unclear: unclear.map((question) => ({ question, evidence: null })) },
+  dropped: [],
+});
+
+describe("applyReply", () => {
+  test("a slipped ship date re-dates the line, the task and the milestone, and tells each owner", async () => {
+    const { deps, writes } = fakePlan(jira);
+    const late = change("ship_date", "2026-12-29", "we can only ship on Dec 29");
+
+    const summary = await applyReply(deps, target, "10001", reply([late]));
+
+    expect(writes.lines).toMatchObject([{ key: "PRC-2", status: "delayed" }]);
+    expect(Object.fromEntries(writes.due)).toEqual({
+      "PRC-2": "2026-12-29",
+      "K2-7": "2027-01-12",
+      "K2-20": "2027-01-19",
+    });
+    const [task, milestone, note] = writes.comments;
+    expect(task?.key).toBe("K2-7");
+    expect(task?.internal).toBeUndefined();
+    expect(adfText(task!.body)).toContain(
+      "@acc-build Lucius moved this from 2027-01-05 to 2027-01-12",
+    );
+    expect(adfText(task!.body)).toContain('Jadecrest wrote: "we can only ship on Dec 29"');
+    expect(adfText(milestone!.body)).toContain("@acc-pm Lucius moved this");
+    expect(adfText(milestone!.body)).toContain("Blocked by K2-7, which waits on PRC-2");
+    expect(note).toMatchObject({ key: "PRC-1", internal: true });
+    expect(adfText(note!.body)).toContain(
+      "PRC-2 is now delayed, 2026-12-22 to 2026-12-29, moving 2 items",
+    );
+    expect(summary.cards).toEqual([]);
+    expect(summary.moved).toEqual(["K2-7", "K2-20"]);
+  });
+
+  test("a failed owner note is logged, the date still counts as moved", async () => {
+    const { deps, writes } = fakePlan(jira);
+    deps.comment = async (key) => {
+      if (key === "K2-7") throw new Error("Jira 500");
+    };
+    const summary = await applyReply(
+      deps,
+      target,
+      "10006",
+      reply([change("ship_date", "2026-12-29", "Dec 29")]),
+    );
+    expect(summary).toMatchObject({ moved: ["K2-7", "K2-20"], failed: [] });
+    expect(writes.due.get("K2-7")).toBe("2027-01-12");
+  });
+
+  test("price changes and unsure reads become review cards, not edits", async () => {
+    const { deps, writes } = fakePlan(jira);
+    const price = change("price", { amountMinor: 13000, currency: "USD" }, "new price 130");
+    const unsure = change("quantity", 40, "maybe forty", 0.4);
+
+    await applyReply(deps, target, "10002", reply([price, unsure], ["Which week in January?"]));
+
+    expect(writes.lines).toEqual([]);
+    expect(writes.due.size).toBe(0);
+    expect(writes.cards.map((card) => [card.id, card.status, card.commentId])).toEqual([
+      ["PRC-1:10002:1", "open", "10002"],
+      ["PRC-1:10002:2", "open", "10002"],
+    ]);
+    const note = adfText(writes.comments[0]!.body);
+    expect(note).toContain("Review card PRC-1:10002:1: price on PRC-2, price changes need a buyer");
+    expect(note).toContain("Unclear: Which week in January?");
+  });
+
+  test("an earlier date or a confirmation moves only the line", async () => {
+    const { deps, writes } = fakePlan(jira);
+    const early = change("ship_date", "2026-12-20", "ready on the 20th");
+
+    await applyReply(
+      deps,
+      target,
+      "10003",
+      reply([early, change("confirmation", null, "confirmed")]),
+    );
+
+    expect(writes.lines).toMatchObject([{ status: "confirmed", qtyConfirmed: 60 }]);
+    expect(Object.fromEntries(writes.due)).toEqual({ "PRC-2": "2026-12-20" });
+    expect(writes.comments.map((c) => c.key)).toEqual(["PRC-1"]);
+  });
+
+  test("a reply with nothing in it writes nothing", async () => {
+    const { deps, writes } = fakePlan(jira);
+    await applyReply(deps, target, "10004", reply([]));
+    expect(writes).toMatchObject({ lines: [], cards: [], comments: [] });
+  });
+
+  test("an item Lucius cannot edit is reported, the rest still move", async () => {
+    const { deps, writes } = fakePlan(jira);
+    const plan = { ...deps };
+    deps.setDue = async (key, due) => {
+      if (key === "K2-7") throw new Error("Jira 403");
+      await plan.setDue(key, due);
+    };
+
+    const summary = await applyReply(
+      deps,
+      target,
+      "10005",
+      reply([change("ship_date", "2026-12-29", "Dec 29")]),
+    );
+
+    expect([...writes.due.keys()]).toEqual(["PRC-2", "K2-20"]);
+    expect(summary.moved).toEqual(["K2-20"]);
+    expect(adfText(writes.comments.at(-1)!.body)).toContain("Could not re-date: K2-7.");
+  });
+});
