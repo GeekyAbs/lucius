@@ -12,8 +12,12 @@
     "@forge/api": "catalog:",
     "@forge/kvs": "catalog:",
     "@forge/llm": "catalog:",
+    "@forge/react": "catalog:",
+    "@forge/resolver": "catalog:",
     "@lucius/domain": "workspace:*",
     "@types/node": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
