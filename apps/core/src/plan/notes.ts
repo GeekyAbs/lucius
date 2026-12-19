@@ -33,7 +33,12 @@ export function ownerNote(item: AffectedItem, slip: SlipResult, cause: SlipCause
 }
 
 export interface ReplySummary {
-  applied: { lineKey: string; status: string; slip: SlipResult | null }[];
+  applied: {
+    lineKey: string;
+    status: string;
+    slip: SlipResult | null;
+    predicted: string | null;
+  }[];
   /** Keys whose due date Lucius changed. */
   moved: string[];
   /** Lines whose blocked chain was longer than Lucius walks; the rest needs a person. */
@@ -49,11 +54,12 @@ export function poNote(
   heading = "Lucius read the supplier's reply.",
 ): AdfDoc | null {
   const rows: Inline[][] = [];
-  for (const { lineKey, status, slip } of summary.applied) {
+  for (const { lineKey, status, slip, predicted } of summary.applied) {
     const moved = slip
       ? `, ${slip.from} to ${slip.to}, moving ${plural(slip.affected.length, "item")}`
       : "";
-    rows.push([`${lineKey} is now ${status}${moved}.`]);
+    const likely = predicted ? ` Going by past deliveries, more likely ${predicted}.` : "";
+    rows.push([`${lineKey} is now ${status}${moved}.${likely}`]);
   }
   for (const card of summary.cards) {
     rows.push([

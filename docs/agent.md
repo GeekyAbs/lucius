@@ -23,7 +23,7 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 - **`explain-slip`**: the late lines behind a PO, a PO line or a build task, in the same shape, plus the open review cards on that PO with their ids
 - **`chase-po`**: posts one public comment on the PO that lists each line with its own confirm link; a PO is chased at most once in 24 hours, whoever asks, but a supplier with several POs gets one per PO
 - **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is applied to its line first, like a trusted reply; a later ship date also moves the work the line blocks, and `moved` lists the items whose due date changed
-- **`supplier-profile`**: the supplier record and delivery history behind a PO
+- **`supplier-profile`**: the supplier record and delivery history behind a PO, with `reliability`: the usual slip in days, its spread and how many deliveries it rests on
 
 Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. Lucius walks up to 50 linked items per line and says so when a chain is longer. A confirmed or corrected card goes through the reader's own `changeProblem` check again before it's applied.
 
@@ -37,7 +37,7 @@ The agent reads core's own records on the same site and keeps nothing of its own
 
 The at-risk search filters on `luciusLineStatus`, the `status` field of `lucius.line` that the `jira:entityProperty` module indexes for JQL. Jira indexes a property only when it's written after the module is deployed, so lines created earlier need their `lucius.line` saved again.
 
-Suppliers come from supplier setup or the demo loader. Review cards come from core's decide step, one per supplier change it won't apply on its own, with ids `<poKey>:<commentId>:<n>`. History comes later in #1, so on a fresh site `supplier-profile` has no history yet.
+Suppliers come from supplier setup or the demo loader. Review cards come from core's decide step, one per supplier change it won't apply on its own, with ids `<poKey>:<commentId>:<n>`. History grows as suppliers promise and deliver: every new ship date is kept, and closing a PO line in Jira records the day it arrived. The predicted date is the promise plus the supplier's median slip once they have three deliveries, refreshed every hour. It is never in the past: an overdue line is predicted for today, with or without a history.
 
 ## Who the agent acts as
 

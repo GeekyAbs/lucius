@@ -173,6 +173,7 @@ function makeWorld(options: WorldOptions = {}) {
     canAddComments: async () => options.canAdd ?? true,
     canEditIssue: async () => options.canEdit ?? true,
     store: {
+      updateHistory: async () => {},
       getSupplier: async (id) => suppliers.get(id),
       getHistory: async (id) => histories.get(id) ?? [],
       getReviewCard: async (id) => cards.get(id),
@@ -835,7 +836,7 @@ describe("supplierProfile", () => {
 
     expect(result).toEqual({
       ok: true,
-      data: { supplier, history: [history], openLines: 1 },
+      data: { supplier, history: [history], reliability: null, openLines: 1 },
     });
   });
 

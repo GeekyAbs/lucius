@@ -1,5 +1,13 @@
-import { describe, expect, test } from "vite-plus/test";
-import { Change, IssueKey, LineSnapshot, PoProperty, type CheckedReply } from "@lucius/domain";
+import { describe, expect, test, vi } from "vite-plus/test";
+import {
+  Change,
+  IsoDate,
+  IssueKey,
+  LineSnapshot,
+  PoProperty,
+  type CheckedReply,
+} from "@lucius/domain";
+import { kestrelWorld } from "@lucius/domain/fixtures";
 import type { JiraIssue } from "../src/jira/client.ts";
 import { applyReply } from "../src/plan/apply.ts";
 import { adfText, fakePlan } from "./fake-plan.ts";
@@ -158,5 +166,59 @@ describe("applyReply", () => {
     expect([...writes.due.keys()]).toEqual(["PRC-2", "K2-20"]);
     expect(summary.moved).toEqual(["K2-20"]);
     expect(adfText(writes.comments.at(-1)!.body)).toContain("Could not re-date: K2-7.");
+  });
+});
+
+describe("predicted dates", () => {
+  const today = IsoDate.parse("2026-12-19");
+  const past = kestrelWorld(today).history.filter((e) => e.supplierId === "sup_jadecrest");
+  const slip = reply([change("ship_date", "2026-12-29", "ship on December 29")]);
+
+  test("a new promise gets this supplier's usual 4 days on top, and joins the history", async () => {
+    const { deps, writes } = fakePlan(jira, undefined, past);
+    await applyReply(deps, target, "10001", slip);
+    expect(writes.lines[0]).toMatchObject({ promised: "2026-12-29", predicted: "2027-01-02" });
+    expect(adfText(writes.comments.at(-1)!.body)).toContain("more likely 2027-01-02");
+    expect(writes.history.slice(past.length)).toMatchObject([
+      { kind: "promise", poNumber: "PO-1042", lineNo: 1, promised: "2026-12-22" },
+      { kind: "promise", poNumber: "PO-1042", lineNo: 1, promised: "2026-12-29" },
+    ]);
+  });
+
+  test("without a track record the prediction stays empty", async () => {
+    const { deps, writes } = fakePlan(jira);
+    await applyReply(deps, target, "10001", slip);
+    expect(writes.lines[0]?.predicted).toBeNull();
+  });
+
+  test("a history that cannot be read does not block the reply", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps, writes } = fakePlan(jira, undefined, past);
+    deps.getHistory = async () => {
+      throw new Error("storage down");
+    };
+    await applyReply(deps, target, "10001", slip);
+    expect(writes.due.get("K2-7")).toBe("2027-01-12");
+    expect(writes.lines[0]?.predicted).toBeNull();
+    log.mockRestore();
+  });
+
+  test("the note credits past deliveries only when there are some", async () => {
+    const overdue = { ...target, lines: [LineSnapshot.parse({ ...line, promised: "2026-12-10" })] };
+    const { deps, writes } = fakePlan(jira);
+    await applyReply(deps, overdue, "10001", reply([change("quantity", 40, "40 of 60")]));
+    expect(writes.lines[0]?.predicted).toBe("2026-12-19");
+    expect(adfText(writes.comments.at(-1)!.body)).not.toContain("past deliveries");
+  });
+
+  test("a history that cannot be saved does not undo the plan", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { deps, writes } = fakePlan(jira, undefined, past);
+    deps.updateHistory = async () => {
+      throw new Error("storage down");
+    };
+    await applyReply(deps, target, "10001", slip);
+    expect(writes.due.get("K2-7")).toBe("2027-01-12");
+    log.mockRestore();
   });
 });

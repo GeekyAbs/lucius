@@ -2,7 +2,7 @@ import { IssueKey, LineSnapshot, PoProperty, type ReviewCard, type Supplier } fr
 import type { SurveyDeps } from "../src/chase/survey.ts";
 import { fakeChase } from "./fake-chase.ts";
 
-const po = PoProperty.parse({
+export const po = PoProperty.parse({
   poNumber: "PO-1042",
   supplierId: "sup_jadecrest",
   currency: "USD",

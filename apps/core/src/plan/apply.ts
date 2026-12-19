@@ -1,21 +1,27 @@
 import {
   applyChanges,
   decide,
+  predictDate,
+  recordPromise,
+  supplierDrift,
   lineSlip,
   reviewCardId,
+  IsoDate,
   IsoDateTime,
   type Change,
   type CheckedReply,
-  type IsoDate,
+  type HistoryEvent,
   type IssueKey,
   type LineSnapshot,
   type PoProperty,
   type ReviewCard,
   type SlipResult,
+  type SupplierId,
 } from "@lucius/domain";
 import type { AdfDoc } from "../jira/comment.ts";
 import type { JiraIssue } from "../jira/client.ts";
 import { blockedIssueKeys } from "../jira/links.ts";
+import { logFailure } from "../log.ts";
 import { loadBlockedItems } from "./graph.ts";
 import { ownerNote, poNote, type ReplySummary } from "./notes.ts";
 
@@ -28,6 +34,11 @@ export interface PlanDeps {
   /** `internal` set means a JSM request, where visibility is explicit; unset for plain issues. */
   comment(key: string, body: AdfDoc, internal?: boolean): Promise<void>;
   saveCard(card: ReviewCard): Promise<void>;
+  getHistory(supplierId: SupplierId): Promise<HistoryEvent[]>;
+  updateHistory(
+    supplierId: SupplierId,
+    change: (latest: readonly HistoryEvent[]) => readonly HistoryEvent[],
+  ): Promise<void>;
   supplierName(po: PoProperty): Promise<string>;
   now(): Date;
 }
@@ -37,8 +48,6 @@ interface Po {
   po: PoProperty;
   lines: LineSnapshot[];
 }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : "unknown error");
 
 /** Apply changes to their lines, then move and tell everything a slipped line blocks. */
 export async function applyToLines(
@@ -51,10 +60,18 @@ export async function applyToLines(
   const moved: string[] = [];
   const failed: string[] = [];
   const cut: string[] = [];
+  const at = IsoDateTime.parse(deps.now().toISOString());
+  const today = IsoDate.parse(at.slice(0, 10));
+  // Predictions are a bonus: without the history the reply still moves the plan.
+  const history = await deps.getHistory(po.supplierId).catch((error: unknown) => {
+    logFailure("plan.history_unread", po.supplierId, error);
+    return [];
+  });
+  const drift = supplierDrift(history);
   for (const line of lines) {
-    const { line: next, slipDays } = applyChanges(line, changes);
-    if (next === line) continue;
-
+    const { line: changed, slipDays } = applyChanges(line, changes);
+    if (changed === line) continue;
+    const next = { ...changed, predicted: predictDate(changed.promised, drift, today) };
     // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;
     if (slipDays > 0) {
@@ -69,10 +86,22 @@ export async function applyToLines(
     }
 
     await deps.saveLine(next);
-    if (next.promised && next.promised !== line.promised) {
-      await deps.setDue(line.key, next.promised);
+    const { promised } = next;
+    if (promised && promised !== line.promised) {
+      await deps.setDue(line.key, promised);
+      const order = { supplierId: po.supplierId, poNumber: po.poNumber, lineNo: line.lineNo };
+      await deps
+        .updateHistory(po.supplierId, (latest) =>
+          recordPromise(latest, order, { from: line.promised, to: promised, at }),
+        )
+        .catch((error: unknown) => logFailure("plan.history_failed", line.key, error));
     }
-    applied.push({ lineKey: line.key, status: next.status, slip });
+    applied.push({
+      lineKey: line.key,
+      status: next.status,
+      slip,
+      predicted: drift && next.predicted,
+    });
     if (!slip) continue;
 
     const quote = changes.find((c) => c.lineKey === line.key && c.kind === "ship_date");
@@ -89,15 +118,11 @@ export async function applyToLines(
         moved.push(item.key);
       } catch (error) {
         failed.push(item.key);
-        console.error(
-          JSON.stringify({ event: "plan.redate_failed", key: item.key, message: message(error) }),
-        );
+        logFailure("plan.redate_failed", item.key, error);
         continue;
       }
       await deps.comment(item.key, ownerNote(item, slip, cause)).catch((error: unknown) => {
-        console.error(
-          JSON.stringify({ event: "plan.note_failed", key: item.key, message: message(error) }),
-        );
+        logFailure("plan.note_failed", item.key, error);
       });
     }
   }

@@ -21,10 +21,18 @@ export async function commentText(issueKey: string, commentId: string): Promise<
   return adfToText(body);
 }
 
+/** Resolutions that mean the part is not coming; the line is then left out altogether. */
+const CANCELLED = /^(won.?t (do|fix)|cancell?ed|declined|duplicate|rejected)$/i;
+
+export interface LoadedPo {
+  po: PoProperty;
+  lines: LineSnapshot[];
+  /** Lines closed in Jira, with the day that happened: the part has arrived. */
+  closedOn: Map<string, IsoDate>;
+}
+
 /** The PO behind a request, or null when the issue is not a Lucius PO. Properties are user-editable, so they are parsed. */
-export async function loadPo(
-  issueKey: string,
-): Promise<{ po: PoProperty; lines: LineSnapshot[] } | null> {
+export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
   const propRes = await api
     .asApp()
     .requestJira(route`/rest/api/3/issue/${issueKey}/properties/${PROPERTY.po}`);
@@ -36,7 +44,12 @@ export async function loadPo(
 
   type Found = {
     key: string;
-    fields: { duedate: string | null };
+    fields: {
+      duedate: string | null;
+      resolution?: { name?: string } | null;
+      status?: { statusCategory?: { key?: string } };
+      statuscategorychangedate?: string | null;
+    };
     properties?: Record<string, unknown>;
   };
   const issues: Found[] = [];
@@ -47,7 +60,7 @@ export async function loadPo(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         jql: `parent = "${issueKey}"`,
-        fields: ["duedate"],
+        fields: ["duedate", "resolution", "status", "statuscategorychangedate"],
         properties: [PROPERTY.line],
         maxResults: 100,
         nextPageToken,
@@ -58,7 +71,8 @@ export async function loadPo(
     nextPageToken = page.nextPageToken;
   } while (nextPageToken);
 
-  const lines = issues.flatMap((issue) => {
+  const onOrder = issues.filter(({ fields }) => !CANCELLED.test(fields.resolution?.name ?? ""));
+  const lines = onOrder.flatMap((issue) => {
     const due = IsoDate.safeParse(issue.fields.duedate);
     const line = LineSnapshot.safeParse({
       ...(issue.properties?.[PROPERTY.line] as object),
@@ -67,7 +81,13 @@ export async function loadPo(
     });
     return line.success ? [line.data] : [];
   });
-  return { po: po.data, lines };
+  const closedOn = new Map(
+    onOrder.flatMap(({ key, fields }): [string, IsoDate][] => {
+      const day = IsoDate.safeParse(fields.statuscategorychangedate?.slice(0, 10));
+      return fields.status?.statusCategory?.key === "done" && day.success ? [[key, day.data]] : [];
+    }),
+  );
+  return { po: po.data, lines, closedOn };
 }
 
 /** Connect's app user from the `lucius.connect` project marker, or null when Connect is not installed. */
