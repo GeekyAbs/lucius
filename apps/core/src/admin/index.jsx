@@ -71,6 +71,8 @@ export default function AdminPage() {
       setTeams(list);
       setStatus(`Teams for ${poKey}: ${list.length}.`);
     } catch (error) {
+      // Do not leave the previous PO's teams on screen under an error.
+      setTeams([]);
       setStatus(`Error: ${message(error)}`);
     }
   };

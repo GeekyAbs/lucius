@@ -8,6 +8,7 @@ import {
   teamFromLabels,
   workTeams,
   type GraphSpace,
+  type GraphTeam,
   type WorkTeam,
 } from "@lucius/domain";
 import type { JiraIssue } from "../jira/client.ts";
@@ -62,18 +63,29 @@ export async function teamsForPo(deps: TeamsDeps, poKey: string): Promise<WorkTe
   for (const key of [...blocked].slice(0, MAX_ITEMS)) issues.push(await deps.getIssue(key));
 
   const names = issues.flatMap((issue) => teamFromLabels(issue.fields.labels) ?? []);
-  const projectKey = issues.find((issue) => issue.fields.project?.key)?.fields.project?.key;
-  const project = projectKey ? await deps.findProject(projectKey) : null;
 
-  const graphTeams = project
-    ? await allPages(
-        deps,
-        TEAMS_BY_SPACE_QUERY,
-        "atlassianTeamsBySpace",
-        { spaceAri: jiraSpaceAri(deps.cloudId, project.id) },
-        parseTeamsBySpace,
-      )
-    : [];
+  // Blocked work can span projects, so ask each distinct project's space and merge.
+  const projectKeys = [
+    ...new Set(issues.flatMap((issue) => issue.fields.project?.key ?? [])),
+  ].slice(0, MAX_ITEMS);
+  const graphTeams: GraphTeam[] = [];
+  const seenTeams = new Set<string>();
+  for (const key of projectKeys) {
+    const project = await deps.findProject(key);
+    if (!project) continue;
+    const found = await allPages(
+      deps,
+      TEAMS_BY_SPACE_QUERY,
+      "atlassianTeamsBySpace",
+      { spaceAri: jiraSpaceAri(deps.cloudId, project.id) },
+      parseTeamsBySpace,
+    );
+    for (const team of found) {
+      if (seenTeams.has(team.ari)) continue;
+      seenTeams.add(team.ari);
+      graphTeams.push(team);
+    }
+  }
 
   const spacesByTeam = new Map<string, GraphSpace[]>();
   for (const team of graphTeams) {
