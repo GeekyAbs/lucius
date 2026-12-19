@@ -48,15 +48,19 @@ export function supplierDrift(history: readonly HistoryEvent[]): Drift | null {
   };
 }
 
-/** When a promise will really land. A part that has not arrived cannot be predicted into the past. */
+/**
+ * When a promise will really land. A part that has not arrived cannot be predicted into the past,
+ * so an overdue line is expected today at the earliest, track record or not.
+ */
 export function predictDate(
   promised: IsoDate | null,
   drift: Drift | null,
   today: IsoDate,
 ): IsoDate | null {
-  if (!promised || !drift) return null;
-  const predicted = addDays(promised, drift.days);
-  return daysBetween(predicted, today) > 0 ? today : predicted;
+  if (!promised) return null;
+  const likely = addDays(promised, drift?.days ?? 0);
+  if (daysBetween(likely, today) > 0) return today;
+  return drift ? likely : null;
 }
 
 const sameLine = (event: HistoryEvent, line: OrderLine) =>

@@ -1,4 +1,4 @@
-import { loadPo } from "../jira/po.ts";
+import { loadPo, type LoadedPo } from "../jira/po.ts";
 import {
   addComment,
   blockedBuildKeys,
@@ -23,7 +23,7 @@ import { expediterStore, type ExpediterStore } from "./storage.ts";
  * in-memory Jira and store with no Forge runtime.
  */
 export interface ExpediterDeps {
-  loadPo(issueKey: string): ReturnType<typeof loadPo>;
+  loadPo(issueKey: string): Promise<Pick<LoadedPo, "po" | "lines"> | null>;
   getIssue(key: string): Promise<JiraIssue>;
   searchIssues(jql: string, maxResults?: number): Promise<SearchResult>;
   addComment(key: string, body: string | AdfDoc, isPublic?: boolean): Promise<CommentResult>;

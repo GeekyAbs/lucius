@@ -6,12 +6,17 @@ import { request, searchIssues } from "../jira/client.ts";
 import { unreceivedLinesJql } from "../jira/links.ts";
 import { owners } from "../jira/owners.ts";
 import { loadPo } from "../jira/po.ts";
+import { forgePlanDeps } from "../plan/deps.ts";
+import { refreshLines } from "../plan/refresh.ts";
 
 const MAX_LINES = 1000;
 
 const deps: DigestDeps = {
   chase: forgeChaseDeps,
-  loadPo,
+  async loadPo(poKey) {
+    const loaded = await loadPo(poKey);
+    return loaded && { po: loaded.po, lines: await refreshLines(forgePlanDeps, loaded) };
+  },
   owners,
   async openPoKeys() {
     const found = await searchIssues(unreceivedLinesJql(), MAX_LINES, { asApp: true });

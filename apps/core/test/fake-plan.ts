@@ -1,16 +1,21 @@
-import type { IsoDate, LineSnapshot, ReviewCard } from "@lucius/domain";
+import type { HistoryEvent, IsoDate, LineSnapshot, ReviewCard } from "@lucius/domain";
 import type { JiraIssue } from "../src/jira/client.ts";
 import type { AdfDoc } from "../src/jira/comment.ts";
 import type { PlanDeps } from "../src/plan/apply.ts";
 
 /** An in-memory Jira for the plan step: issues by key, and a log of every write. */
-export function fakePlan(issues: JiraIssue[], now = "2026-12-19T10:00:00.000Z") {
+export function fakePlan(
+  issues: JiraIssue[],
+  now = "2026-12-19T10:00:00.000Z",
+  past: readonly HistoryEvent[] = [],
+) {
   const byKey = new Map(issues.map((issue) => [issue.key, issue]));
   const writes = {
     lines: [] as LineSnapshot[],
     due: new Map<string, IsoDate>(),
     comments: [] as { key: string; body: AdfDoc; internal?: boolean }[],
     cards: [] as ReviewCard[],
+    history: past,
   };
   const deps: PlanDeps = {
     fetchIssues: async (keys) => keys.flatMap((key) => byKey.get(key) ?? []),
@@ -26,6 +31,10 @@ export function fakePlan(issues: JiraIssue[], now = "2026-12-19T10:00:00.000Z") 
     },
     saveCard: async (card) => {
       writes.cards.push(card);
+    },
+    getHistory: async () => [...writes.history],
+    saveHistory: async (_supplier, events) => {
+      writes.history = events;
     },
     supplierName: async () => "Jadecrest",
     now: () => new Date(now),

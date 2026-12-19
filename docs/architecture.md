@@ -30,7 +30,7 @@ Connect has no screens of its own except an admin page. It posts every result as
 ## Data
 
 - **PO:** a Jira Service Management request; the supplier is a customer on it.
-- **PO line:** a child work item with due date (promised), predicted date, quantities, price, status, and "blocks" links to build work.
+- **PO line:** a child work item with due date (promised), predicted date, quantities, price, status, and "blocks" links to build work. Closing it in Jira means the part arrived.
 - **Build plan:** a Jira project with build tasks, test slots, milestones and a release.
 - **Forge storage:** suppliers, parts and alternates, supplier history, review queue, chase schedule.
 

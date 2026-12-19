@@ -9,6 +9,7 @@ import { HistoryEvent, ReviewCard, Supplier, storageKey, type SupplierId } from 
 export interface ExpediterStore {
   getSupplier(id: SupplierId): Promise<Supplier | undefined>;
   getHistory(id: SupplierId): Promise<HistoryEvent[]>;
+  saveHistory(id: SupplierId, events: readonly HistoryEvent[]): Promise<void>;
   getReviewCard(id: string): Promise<ReviewCard | undefined>;
   saveReviewCard(card: ReviewCard): Promise<void>;
   /** Open cards raised on one PO, oldest first. */
@@ -43,6 +44,9 @@ export const expediterStore: ExpediterStore = {
       console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
     }
     return events;
+  },
+  async saveHistory(id, events) {
+    await kvs.set(storageKey.history(id), events);
   },
   async saveReviewCard(card) {
     await kvs.set(storageKey.reviewCard(card.id), card);

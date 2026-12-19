@@ -62,6 +62,10 @@ describe("predictDate", () => {
     expect(predictDate(date("2026-12-01"), drift, today)).toBe("2026-12-19");
   });
 
+  test("an overdue part is late even with no track record", () => {
+    expect(predictDate(date("2026-12-18"), null, today)).toBe("2026-12-19");
+  });
+
   test("is unknown without a promise or a track record", () => {
     expect(predictDate(null, drift, today)).toBeNull();
     expect(predictDate(date("2026-12-29"), null, today)).toBeNull();

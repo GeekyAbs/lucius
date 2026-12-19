@@ -6,6 +6,7 @@ import {
   changeProblem,
   daysBetween,
   lineSlip,
+  supplierDrift,
   type LineSnapshot,
   type ReviewCard,
   type SlipResult,
@@ -396,6 +397,7 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
   return {
     supplier,
     history,
+    reliability: supplierDrift(history),
     openLines: loaded.lines.filter((line) => line.status !== "received").length,
   };
 }
