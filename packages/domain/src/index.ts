@@ -37,3 +37,40 @@ export {
   withinOrder,
 } from "./model/po.ts";
 export { Autonomy, Contact, Supplier } from "./model/supplier.ts";
+export {
+  DEMO_TEAMS,
+  DemoTeam,
+  GraphSpace,
+  TeamName,
+  WorkTeam,
+  teamFromLabels,
+  teamLabel,
+} from "./model/team.ts";
+export {
+  Scorecard,
+  ScorecardResult,
+  SupplierScore,
+  buildScorecard,
+  renderScorecardHtml,
+  scorecardPageTitle,
+  weekOf,
+} from "./model/scorecard.ts";
+export type { ScorecardInput, ScorecardLine } from "./model/scorecard.ts";
+export { SetupCheck, SetupCheckId, SetupChecklist, buildSetupChecklist } from "./model/setup.ts";
+export type { SetupCheckInput } from "./model/setup.ts";
+export {
+  PO_PROJECT_KEY,
+  PROCUREMENT_SERVICE_DESK_KEY,
+  SeedState,
+  SimulatorReplyView,
+} from "./model/demo.ts";
+export {
+  GraphTeam,
+  SPACES_BY_TEAM_QUERY,
+  TEAMS_BY_SPACE_QUERY,
+  jiraSpaceAri,
+  jiraWorkItemAri,
+  parseSpacesByTeam,
+  parseTeamsBySpace,
+  workTeams,
+} from "./graph/teams.ts";

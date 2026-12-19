@@ -18,6 +18,11 @@ export const storageKey = {
   /** Set once a supplier reply has been decided, so a retried trigger does not apply it twice. */
   replyHandled: (commentId: string) => `reply-handled:${commentId}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
+  demoTeams: () => "demo:teams",
+  seedState: () => "seed:state",
+  scorecard: () => "scorecard:latest",
+  scorecardPage: () => "scorecard:page",
+  graphConnection: () => "graph:connection",
 } as const;
 
 /** Review card ids name the PO and the reply they came from, so cards list by PO. */
