@@ -3,7 +3,7 @@ import { GraphSpace, type WorkTeam } from "../model/team.ts";
 
 /** Curated Teamwork Graph query: Atlassian teams linked to a Jira project space. */
 export const TEAMS_BY_SPACE_QUERY = `query LuciusTeamsBySpace($spaceAri: ID!) {
-  atlassianTeamsBySpace(spaceAri: $spaceAri, first: 50) {
+  atlassianTeamsBySpace(spaceAri: $spaceAri, first: 25) {
     edges {
       node {
         id
@@ -15,7 +15,7 @@ export const TEAMS_BY_SPACE_QUERY = `query LuciusTeamsBySpace($spaceAri: ID!) {
 
 /** Curated Teamwork Graph query: Jira and Confluence spaces linked from a team. */
 export const SPACES_BY_TEAM_QUERY = `query LuciusSpacesByTeam($teamAri: ID!) {
-  spacesByAtlassianTeam(teamAri: $teamAri, first: 50) {
+  spacesByAtlassianTeam(teamAri: $teamAri, first: 25) {
     edges {
       node {
         __typename
