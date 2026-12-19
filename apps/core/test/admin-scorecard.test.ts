@@ -14,43 +14,44 @@ import {
 } from "../src/admin/scorecard.ts";
 
 const supplier = kestrelWorld(IsoDate.parse("2026-12-20")).suppliers[0]!;
+const supplierId = supplier.id;
 
 const history: HistoryEvent[] = [
   {
     kind: "promise",
-    supplierId: "sup_jadecrest" as SupplierId,
+    supplierId,
     poNumber: "KR-PO-1",
     lineNo: 1,
-    promised: "2026-12-01" as never,
+    promised: IsoDate.parse("2026-12-01"),
     at: "2026-11-20T00:00:00.000Z" as never,
   },
   {
     kind: "actual",
-    supplierId: "sup_jadecrest" as SupplierId,
+    supplierId,
     poNumber: "KR-PO-1",
     lineNo: 1,
-    received: "2026-12-01" as never,
+    received: IsoDate.parse("2026-12-01"),
     at: "2026-12-01T00:00:00.000Z" as never,
   },
   {
     kind: "promise",
-    supplierId: "sup_jadecrest" as SupplierId,
+    supplierId,
     poNumber: "KR-PO-1",
     lineNo: 2,
-    promised: "2026-12-03" as never,
+    promised: IsoDate.parse("2026-12-03"),
     at: "2026-11-25T00:00:00.000Z" as never,
   },
   {
     kind: "actual",
-    supplierId: "sup_jadecrest" as SupplierId,
+    supplierId,
     poNumber: "KR-PO-1",
     lineNo: 2,
-    received: "2026-12-05" as never,
+    received: IsoDate.parse("2026-12-05"),
     at: "2026-12-05T00:00:00.000Z" as never,
   },
   {
     kind: "reply",
-    supplierId: "sup_jadecrest" as SupplierId,
+    supplierId,
     poNumber: "KR-PO-1",
     hours: 12,
     at: "2026-12-02T00:00:00.000Z" as never,
@@ -59,33 +60,55 @@ const history: HistoryEvent[] = [
 
 const line: ScorecardLine = {
   poKey: "PRC-1",
-  supplierId: "sup_jadecrest" as SupplierId,
+  supplierId: supplierId as SupplierId,
   status: "confirmed",
-  promised: "2026-12-10" as never,
-  predicted: "2026-12-14" as never,
+  promised: IsoDate.parse("2026-12-10"),
+  predicted: IsoDate.parse("2026-12-14"),
 };
 
-function fakeScorecardDeps(existing: ScorecardPage | null = null) {
+function fakeScorecardDeps(
+  existing: ScorecardPage | null = null,
+  options: { lockHeld?: boolean; pageVersion?: number | null } = {},
+) {
   let savedPage = existing;
   let savedScorecard: ScorecardResult | null = null;
-  const created: { spaceId: string; title: string; html: string }[] = [];
-  const updated: { pageId: string; version: number; title: string }[] = [];
+  let releases = 0;
+  const created: { spaceId: string; spaceKey: string; title: string; html: string }[] = [];
+  const updated: { pageId: string; spaceKey: string; version: number; title: string }[] = [];
 
   const deps: ScorecardDeps = {
     now: () => new Date("2026-12-20T09:00:00Z"),
+    claimLock: async () => options.lockHeld !== true,
+    releaseLock: async () => {
+      releases += 1;
+    },
     listSuppliers: async () => [supplier],
     history: async () => history,
     openLines: async () => [line],
-    findSpace: async (key) => (key === "SUP" ? { id: "space-1" } : null),
+    findSpace: async (key) =>
+      key === "SUP" ? { id: "space-1" } : key === "OPS" ? { id: "space-2" } : null,
     savedPage: async () => savedPage,
-    pageVersion: async () => 4,
+    pageVersion: async () => (options.pageVersion === undefined ? 4 : options.pageVersion),
     createPage: async (input) => {
       created.push(input);
-      return { pageId: "page-1", pageUrl: "/wiki/spaces/SUP/pages/page-1" };
+      return {
+        pageId: "page-1",
+        pageUrl: "/wiki/spaces/SUP/pages/page-1",
+        spaceKey: input.spaceKey,
+      };
     },
     updatePage: async (input) => {
-      updated.push({ pageId: input.pageId, version: input.version, title: input.title });
-      return { pageId: input.pageId, pageUrl: "/wiki/spaces/SUP/pages/page-1" };
+      updated.push({
+        pageId: input.pageId,
+        spaceKey: input.spaceKey,
+        version: input.version,
+        title: input.title,
+      });
+      return {
+        pageId: input.pageId,
+        pageUrl: "/wiki/spaces/SUP/pages/page-1",
+        spaceKey: input.spaceKey,
+      };
     },
     savePage: async (page) => {
       savedPage = page;
@@ -98,6 +121,9 @@ function fakeScorecardDeps(existing: ScorecardPage | null = null) {
     deps,
     created,
     updated,
+    get releases() {
+      return releases;
+    },
     get savedPage() {
       return savedPage;
     },
@@ -117,7 +143,7 @@ describe("scorecard refresh", () => {
     expect(result.pageId).toBe("page-1");
     expect(result.suppliers).toEqual([
       expect.objectContaining({
-        supplierName: "Jadecrest Motion Co.",
+        supplierName: supplier.name,
         openPos: 1,
         openLines: 1,
         lateLines: 1,
@@ -131,30 +157,78 @@ describe("scorecard refresh", () => {
     expect(fake.created).toEqual([
       expect.objectContaining({
         spaceId: "space-1",
+        spaceKey: "SUP",
         title: "Supplier scorecard — week of 2026-12-14",
       }),
     ]);
-    expect(fake.created[0]?.html).toContain("Jadecrest Motion Co.");
+    expect(fake.created[0]?.html).toContain(supplier.name);
     expect(fake.savedPage).toEqual({
       pageId: "page-1",
       pageUrl: "/wiki/spaces/SUP/pages/page-1",
+      spaceKey: "SUP",
     });
     expect(fake.savedScorecard).toEqual(result);
+    expect(fake.releases).toBe(1);
   });
 
   test("updates the saved page with the next version instead of creating another", async () => {
-    const fake = fakeScorecardDeps({ pageId: "page-1", pageUrl: "/wiki/spaces/SUP/pages/page-1" });
+    const fake = fakeScorecardDeps({
+      pageId: "page-1",
+      pageUrl: "/wiki/spaces/SUP/pages/page-1",
+      spaceKey: "SUP",
+    });
     await refreshScorecard(fake.deps, "SUP");
 
     expect(fake.created).toHaveLength(0);
     expect(fake.updated).toEqual([
-      { pageId: "page-1", version: 4, title: "Supplier scorecard — week of 2026-12-14" },
+      {
+        pageId: "page-1",
+        spaceKey: "SUP",
+        version: 4,
+        title: "Supplier scorecard — week of 2026-12-14",
+      },
     ]);
+    expect(fake.releases).toBe(1);
+  });
+
+  test("replaces a saved page that was deleted", async () => {
+    const fake = fakeScorecardDeps(
+      { pageId: "gone", pageUrl: null, spaceKey: "SUP" },
+      { pageVersion: null },
+    );
+    await refreshScorecard(fake.deps, "SUP");
+
+    expect(fake.updated).toHaveLength(0);
+    expect(fake.created).toHaveLength(1);
+    expect(fake.savedPage).toMatchObject({ pageId: "page-1", spaceKey: "SUP" });
+  });
+
+  test("creates a page in a newly requested space instead of reusing another space's page", async () => {
+    const fake = fakeScorecardDeps({
+      pageId: "page-1",
+      pageUrl: "/wiki/spaces/SUP/pages/page-1",
+      spaceKey: "SUP",
+    });
+    await refreshScorecard(fake.deps, "OPS");
+
+    expect(fake.updated).toHaveLength(0);
+    expect(fake.created).toEqual([
+      expect.objectContaining({ spaceId: "space-2", spaceKey: "OPS" }),
+    ]);
+    expect(fake.savedPage).toMatchObject({ spaceKey: "OPS" });
+  });
+
+  test("refuses a second refresh while one is running and releases nothing", async () => {
+    const fake = fakeScorecardDeps(null, { lockHeld: true });
+    await expect(refreshScorecard(fake.deps, "SUP")).rejects.toThrow(/already running/);
+    expect(fake.created).toHaveLength(0);
+    expect(fake.releases).toBe(0);
   });
 
   test("names an unknown Confluence space", async () => {
     const fake = fakeScorecardDeps();
     await expect(refreshScorecard(fake.deps, "NOPE")).rejects.toThrow(/NOPE/);
     expect(fake.created).toHaveLength(0);
+    expect(fake.releases).toBe(1);
   });
 });
