@@ -85,6 +85,8 @@ modules:
       handler: index.decideBuildAsk
     - key: set-chase-autonomy-fn
       handler: index.setChaseAutonomy
+    - key: admin-resolver-fn
+      handler: index.demoAdminResolver
   action:
     - key: list-at-risk-builds
       name: List at-risk builds
@@ -252,6 +254,13 @@ modules:
         - path: status
           type: string
           searchAlias: luciusLineStatus
+  jira:adminPage:
+    - key: demo-admin
+      resource: admin-page
+      title: Lucius demo
+      render: native
+      resolver:
+        function: admin-resolver-fn
   rovo:skill:
     - key: chase-and-confirm
       source:
@@ -311,6 +320,9 @@ modules:
         - supplier-profile
         - decide-build-ask
         - set-chase-autonomy
+resources:
+  - key: admin-page
+    path: src/admin/index.jsx
 app:
   id: ari:cloud:ecosystem::app/6243375d-5b24-439a-9f8d-943dd6b9adee
   rovo:
@@ -332,3 +344,18 @@ permissions:
     - read:jira-work
     - write:jira-work
     - storage:app
+    # Demo loader: create the K2 project and read/write the Procurement requests.
+    - manage:jira-configuration
+    - read:servicedesk-request
+    - write:servicedesk-request
+    - read:requesttype:jira-service-management
+    # Supplier scorecard page.
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
+    # Teamwork Graph curated queries.
+    - read:graph:issue:jira
+    - read:graph:project:jira
+    - read:graph:team:atlassian
+    - read:graph:user:atlassian
+    - read:graph:page:confluence
