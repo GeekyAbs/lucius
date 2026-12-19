@@ -22,7 +22,7 @@ export async function commentText(issueKey: string, commentId: string): Promise<
 }
 
 /** Resolutions that mean the part is not coming; the line is then left out altogether. */
-const CANCELLED = /won.?t|cancel|declined|duplicate|rejected|cannot/i;
+const CANCELLED = /^(won.?t (do|fix)|cancell?ed|declined|duplicate|rejected)$/i;
 
 export interface LoadedPo {
   po: PoProperty;

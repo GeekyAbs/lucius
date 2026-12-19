@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { IsoDate, type LineSnapshot } from "@lucius/domain";
 import { kestrelWorld } from "@lucius/domain/fixtures";
 import { refreshLines } from "../src/plan/refresh.ts";
@@ -10,7 +10,7 @@ const past = kestrelWorld(today).history.filter((e) => e.supplierId === "sup_jad
 const setup = (lines: LineSnapshot[], closed: Record<string, string> = {}) => {
   const { deps, writes } = fakePlan([], undefined, past);
   const closedOn = new Map(Object.entries(closed).map(([key, on]) => [key, IsoDate.parse(on)]));
-  return { run: () => refreshLines(deps, { po, lines, closedOn }), writes };
+  return { run: () => refreshLines(deps, { po, lines, closedOn }), deps, writes };
 };
 
 describe("refreshLines", () => {
@@ -39,6 +39,23 @@ describe("refreshLines", () => {
       { kind: "actual", received: "2026-12-18" },
     ]);
   });
+
+  test.each(["updateHistory", "getHistory"] as const)(
+    "with %s down the lines still come back, and nothing is saved until it works",
+    async (broken) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const open = line("PRC-1", "PRC-3", { promised: "2026-12-29", predicted: "2027-01-02" });
+      const { run, deps, writes } = setup([line("PRC-1", "PRC-2"), open], {
+        "PRC-2": "2026-12-18",
+      });
+      deps[broken] = async () => {
+        throw new Error("storage down");
+      };
+      expect(await run()).toEqual([expect.objectContaining({ status: "received" }), open]);
+      expect(writes.lines).toEqual([]);
+      log.mockRestore();
+    },
+  );
 
   test("a received line is left alone", async () => {
     const { run, writes } = setup([line("PRC-1", "PRC-2", { status: "received" })], {

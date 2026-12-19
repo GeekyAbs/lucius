@@ -50,13 +50,15 @@ test("a closed line has arrived, a cancelled one is off the order", async () => 
             line("PRC-4", "done", null),
             line("PRC-5", "done", "Won't Do"),
             line("PRC-6", "done", "Canceled"),
+            line("PRC-7", "done", "Not a Duplicate"),
           ],
         }),
   );
   const loaded = await loadPo("PRC-1");
-  expect(loaded?.lines.map(({ key }) => key)).toEqual(["PRC-2", "PRC-3", "PRC-4"]);
+  expect(loaded?.lines.map(({ key }) => key)).toEqual(["PRC-2", "PRC-3", "PRC-4", "PRC-7"]);
   expect(Object.fromEntries(loaded!.closedOn)).toEqual({
     "PRC-3": "2026-12-18",
     "PRC-4": "2026-12-18",
+    "PRC-7": "2026-12-18",
   });
 });
