@@ -8,7 +8,7 @@ Lucius is two Forge apps. Everything that leaves Atlassian lives in the second o
 | ----------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
 | Reply reader      | `trigger` on comment created, `llm`   | Turns a supplier reply into changes with quotes and confidence                         |
 | Watcher           | `scheduledTrigger`                    | Finds lines to chase; sends the daily buyer digest; refreshes the Confluence scorecard |
-| One-click confirm | static `webtrigger`                   | Records a supplier's button click from the chase email                                 |
+| One-click confirm | static `webtrigger`                   | Opens a page from the chase email; its button confirms a line or sends a new ship date |
 | PO panel          | `jira:issuePanel`                     | Lines, promised vs predicted dates, quotes, review cards                               |
 | Build-task panel  | `jira:issuePanel` (Custom UI)         | "At risk because of", slip chain                                                       |
 | Supply board      | `jira:projectPage`, `jira:globalPage` | Open lines, at-risk builds, supplier cards                                             |

@@ -43,6 +43,7 @@ Each error tells you what to ask the buyer next:
 - **`"poKey" is not a Jira issue key`** or similar: ask for the real key and don't retry with a guess
 - **`is not a Lucius purchase order`**: the key may be a line or a build task, so ask for the PO
 - **`No open line on PRC-1 left to chase`** or **`Already received, nothing to chase: …`**: those lines are received or not visible to the buyer, so tell them
+- **`PRC-1 was already chased in the last 24 hours`**: nothing was sent, so say so and offer to try again tomorrow
 - **`These lines are not on PRC-1: …`**: the lines moved or were mistyped, so list them back
 - **`You do not have permission …`**: say so and don't retry
 - **`No review card …`** or **`… is already confirmed`**, **`corrected`** or **`dismissed`**: the id is wrong or the card was decided, so ask for the current one

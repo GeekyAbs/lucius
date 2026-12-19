@@ -2,6 +2,7 @@ import {
   Change,
   IsoDate,
   IssueKey,
+  afterReply,
   changeProblem,
   daysBetween,
   lineSlip,
@@ -346,6 +347,8 @@ async function confirmReviewCard(
       throw new ActionInputError(`The ${what} is rejected: ${problem}.`);
     }
     ({ moved } = await applyToLines(deps.plan, { poKey: card.poKey, ...loaded }, [change]));
+    const chase = await deps.chase.getState(card.poKey);
+    await deps.chase.saveState(card.poKey, afterReply(chase, [change]));
   }
 
   const updated: ReviewCard = { ...card, change, status: decision };

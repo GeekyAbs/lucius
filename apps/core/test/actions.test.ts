@@ -186,7 +186,7 @@ function makeWorld(options: WorldOptions = {}) {
     now: () => new Date(options.now ?? NOW),
   };
 
-  return { deps, comments, cards, searches, plan: plan.writes };
+  return { deps, comments, cards, searches, plan: plan.writes, chase: chase.world };
 }
 
 describe("listAtRiskBuilds", () => {
@@ -549,6 +549,22 @@ describe("chasePo", () => {
 });
 
 describe("confirmReviewCard", () => {
+  test("a confirmed check-back keeps the line quiet until then", async () => {
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [issue("PRC-1"), issue("PRC-12")],
+      cards: [card({ change: { ...change, kind: "check_back", value: "2026-12-24" } })],
+    });
+    const actions = createExpediterActions(fake.deps);
+    const result = await actions.confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      confirmDecision: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(fake.chase.states.get("PRC-1")?.checkBack).toEqual({ "PRC-12": "2026-12-24" });
+  });
+
   const poIssue = issue("PRC-1");
 
   test("records the decision on the card and in an internal note", async () => {
