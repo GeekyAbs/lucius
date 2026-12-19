@@ -126,6 +126,17 @@ describe("planMoved", () => {
     expect(world.asks.get("PRC-2")?.askFor).toBe("2027-01-01");
   });
 
+  test("moving the gate back after the buyer said no stays quiet too", async () => {
+    const due = { "K2-1": "2026-12-26", "K2-3": "2026-12-21" };
+    const { world, move } = setup({ due });
+    await move("K2-3", "2026-12-28", "2026-12-21", "1");
+    world.asks.set("PRC-2", { ...world.asks.get("PRC-2")!, status: "dismissed" });
+    due["K2-3"] = "2026-12-28";
+    await move("K2-3", "2026-12-21", "2026-12-28", "2");
+    expect(world.comments).toHaveLength(1);
+    expect(world.asks.get("PRC-2")?.playbook).toBe("expedite");
+  });
+
   test("a part that already arrived is left alone", async () => {
     const due = { "K2-1": "2026-12-26", "K2-3": "2026-12-21" };
     const { world, move } = setup({ due, status: "received" });

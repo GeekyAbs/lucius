@@ -100,16 +100,19 @@ async function askForLine(deps: ReverseDeps, move: PlanMove, issue: JiraIssue): 
   const before = earliestDue(items.map(({ key, due }) => (key === move.key ? move.from : due)));
   if (before === after) return;
 
-  const last = (await deps.chase.getAsks(poKey)).find(
-    (ask) => ask.lineKey === line.key && ask.status !== "dismissed",
-  );
+  const stored = (await deps.chase.getAsks(poKey)).find((ask) => ask.lineKey === line.key);
+  const last = stored?.status === "dismissed" ? undefined : stored;
   const offered = last?.playbook === "push_out" ? last.askFor : null;
   const wanted = buildAsk(line.promised, before, after, offered);
   const supplier = (await deps.chase.getSupplier(loaded.po.supplierId)) ?? null;
   const autonomy = wanted && autonomyFor(supplier, wanted.playbook);
   // Undoing a pull-in only withdraws it; that is no reason to offer the supplier extra days.
+  const { because } = stored ?? {};
   const undone =
-    last?.status === "open" && last.playbook === "expedite" && wanted?.playbook === "push_out";
+    wanted?.playbook === "push_out" &&
+    stored?.playbook === "expedite" &&
+    (stored.status === "open" ||
+      (stored.status === "dismissed" && because?.key === move.key && because.from === move.to));
   if (!wanted || autonomy === "off" || undone) {
     if (last && (last.status === "open" || offered)) {
       await deps.chase.saveAsk({ ...last, status: "dismissed" });
