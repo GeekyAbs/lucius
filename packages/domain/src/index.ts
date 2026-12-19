@@ -26,7 +26,17 @@ export {
 } from "./primitives/ids.ts";
 export { PROPERTY, reviewCardId, storageKey } from "./keys.ts";
 export { CONFIDENT, applyChanges, decide } from "./model/decide.ts";
-export { AffectedItem, HistoryEvent, ReviewCard, SlipResult, lineSlip } from "./model/plan.ts";
+export {
+  AffectedItem,
+  HistoryEvent,
+  PLAN_LABEL,
+  PlanKind,
+  ReviewCard,
+  SlipResult,
+  lineSlip,
+  planKindFromLabels,
+  planKindLabel,
+} from "./model/plan.ts";
 export type { BlockedItem } from "./model/plan.ts";
 export {
   LineProperty,

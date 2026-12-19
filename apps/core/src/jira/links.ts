@@ -1,4 +1,4 @@
-import type { AffectedItem } from "@lucius/domain";
+import { planKindFromLabels, type AffectedItem } from "@lucius/domain";
 import type { JiraIssue } from "./client.ts";
 
 /**
@@ -44,8 +44,10 @@ export function blockingIssueKeys(issue: JiraIssue): string[] {
   return linkedKeys(issue, "inward");
 }
 
-/** Map a Jira issue type onto the plan model's affected-item kinds. */
+/** Map a build item onto the plan model's affected-item kinds: label first, then issue type. */
 export function affectedKind(issue: JiraIssue): AffectedItem["kind"] {
+  const labelled = planKindFromLabels(issue.fields.labels);
+  if (labelled) return labelled;
   const name = issue.fields.issuetype?.name ?? "";
   if (/\btests?\b/i.test(name)) return "test";
   if (/\bmilestones?\b/i.test(name)) return "milestone";
