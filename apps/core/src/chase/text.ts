@@ -12,6 +12,7 @@ export function chaseText(input: {
   today: IsoDate;
 }): AdfDoc {
   const { po, contactName, lines, reason, today } = input;
+  const why = oneLine((reason ?? "").replace(/`/g, ""));
   const rows = lines.map(({ line, url }): Inline[] => {
     const late = line.promised !== null && daysBetween(line.promised, today) > 0;
     const date = line.promised
@@ -32,7 +33,7 @@ export function chaseText(input: {
     [contactName ? `Hello ${contactName},` : "Hello,"],
     [`We need an update on purchase order ${po.poNumber}.`],
     ...rows,
-    reason ? [`Reason: ${oneLine(reason).replace(/`/g, "")}`] : [],
+    why ? [`Reason: ${why}`] : [],
     ["You can also reply to this email with the ship date and the quantity you can commit to."],
     ["Sent by Lucius, an automated assistant, on behalf of the buyer."],
   ]);

@@ -1,26 +1,41 @@
 import { kvs } from "@forge/kvs";
 import { ChaseState, ConfirmLink, NEW_CHASE, storageKey } from "@lucius/domain";
 
+/** Longer than any function may run, so a claim this old belongs to a run that died. */
+const LEASE_MS = 15 * 60_000;
+
 /**
- * Takes `key` if nobody has it. Scheduled and event triggers can fire twice, so whatever
- * must happen once is claimed first and released if it fails.
+ * Takes `key` if nobody has it. Triggers can fire twice, so whatever must happen once is
+ * claimed first, then finished, or released if it failed.
  * https://developer.atlassian.com/platform/forge/storage-reference/kvs-api/
  */
-export async function claim(key: string, days: number): Promise<boolean> {
+export async function claim(key: string): Promise<boolean> {
+  const held = { until: Date.now() + LEASE_MS };
   try {
-    await kvs.set(key, new Date().toISOString(), {
-      keyPolicy: "FAIL_IF_EXISTS",
-      ttl: { unit: "DAYS", value: days },
-    });
+    await kvs.set(key, held, { keyPolicy: "FAIL_IF_EXISTS" });
     return true;
   } catch (error) {
     // The docs name no error code for a taken key, so look.
-    if ((await kvs.get(key)) !== undefined) return false;
-    throw error;
+    const holder = await kvs.get<{ until?: number }>(key);
+    if (holder === undefined) throw error;
+    if (holder.until === undefined || holder.until > Date.now()) return false;
+    await kvs.set(key, held);
+    return true;
   }
 }
 
-export const release = (key: string): Promise<void> => kvs.delete(key);
+/** Makes a claim permanent; storage drops it after `days`. */
+export const finish = (key: string, days: number): Promise<void> =>
+  kvs.set(key, { done: true }, { ttl: { unit: "DAYS", value: days } });
+
+/** Best effort: a claim that cannot be released runs out on its own. */
+export async function release(key: string): Promise<void> {
+  try {
+    await kvs.delete(key);
+  } catch (error) {
+    console.error(JSON.stringify({ event: "claim.release_failed", key, message: String(error) }));
+  }
+}
 
 export async function getState(poKey: string): Promise<ChaseState> {
   const key = storageKey.chase(poKey);

@@ -3,6 +3,7 @@ import {
   Change,
   HistoryEvent,
   LineSnapshot,
+  NEW_CHASE,
   PoProperty,
   ReviewCard,
   Supplier,
@@ -555,6 +556,7 @@ describe("confirmReviewCard", () => {
       issues: [issue("PRC-1"), issue("PRC-12")],
       cards: [card({ change: { ...change, kind: "check_back", value: "2026-12-24" } })],
     });
+    fake.chase.states.set("PRC-1", { ...NEW_CHASE, unanswered: 2 });
     const actions = createExpediterActions(fake.deps);
     const result = await actions.confirmReviewCard({
       cardId: "card_1",
@@ -562,7 +564,11 @@ describe("confirmReviewCard", () => {
       confirmDecision: true,
     });
     expect(result.ok).toBe(true);
-    expect(fake.chase.states.get("PRC-1")?.checkBack).toEqual({ "PRC-12": "2026-12-24" });
+    // The buyer decided, the supplier did not write, so the silence still counts.
+    expect(fake.chase.states.get("PRC-1")).toMatchObject({
+      unanswered: 2,
+      checkBack: { "PRC-12": "2026-12-24" },
+    });
   });
 
   const poIssue = issue("PRC-1");

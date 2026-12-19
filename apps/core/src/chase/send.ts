@@ -15,8 +15,8 @@ const LINK_DAYS = 14;
 const DAY_MS = 86_400_000;
 
 export class ChaseTooSoonError extends Error {
-  constructor(poKey: string) {
-    super(`${poKey} was already chased in the last 24 hours.`);
+  constructor(message: string) {
+    super(message);
     this.name = "ChaseTooSoonError";
   }
 }
@@ -30,8 +30,14 @@ export async function sendChase(
   const now = deps.now();
   const state = await deps.getState(poKey);
   const slot = storageKey.chaseSlot(poKey, state.lastChasedAt);
-  if (tooSoon(state, now) || !(await deps.claim(slot, 2))) throw new ChaseTooSoonError(poKey);
+  if (tooSoon(state, now)) {
+    throw new ChaseTooSoonError(`${poKey} was already chased in the last 24 hours.`);
+  }
+  if (!(await deps.claim(slot))) {
+    throw new ChaseTooSoonError(`${poKey} is being chased right now.`);
+  }
 
+  let posting = false;
   try {
     const [url, supplier] = await Promise.all([deps.confirmUrl(), deps.getSupplier(po.supplierId)]);
     const expiresAt = IsoDateTime.parse(new Date(now.getTime() + LINK_DAYS * DAY_MS).toISOString());
@@ -55,11 +61,16 @@ export async function sendChase(
     // Counted before it is posted: a crash in between costs a day, not a second email.
     const keys = lines.map(({ line }) => line.key);
     await deps.saveState(poKey, afterChase(state, keys, now));
+    posting = true;
     const { id } = await deps.comment(poKey, body, true);
     return { commentId: id };
   } catch (error) {
-    await deps.saveState(poKey, state);
-    await deps.release(slot);
+    // Undone only when Jira surely has no comment; otherwise the supplier could get two emails.
+    const status = (error as { status?: number }).status ?? 0;
+    if (!posting || (status >= 400 && status < 500)) {
+      await deps.release(slot);
+      await deps.saveState(poKey, state);
+    }
     throw error;
   }
 }

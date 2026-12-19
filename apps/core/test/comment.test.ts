@@ -86,7 +86,7 @@ describe("onComment", () => {
     readReply.mockRejectedValueOnce(Object.assign(new Error("quota"), { status: 429 }));
     await onComment(event);
     expect(applyReply).not.toHaveBeenCalled();
-    expect(store.has("reply-handled:10001")).toBe(false);
+    expect(store.size).toBe(0);
   });
 
   test("a Jira 429 while applying is not mistaken for the LLM quota", async () => {

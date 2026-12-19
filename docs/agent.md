@@ -21,7 +21,7 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 
 - **`list-at-risk-builds`**: open PO lines predicted after their promised date, worst first, each with the work it blocks and that work's old and new due dates
 - **`explain-slip`**: the late lines behind a PO, a PO line or a build task, in the same shape, plus the open review cards on that PO with their ids
-- **`chase-po`**: posts one public comment on the PO that lists each line with its own confirm link; a PO is chased at most once in 24 hours, whoever asks
+- **`chase-po`**: posts one public comment on the PO that lists each line with its own confirm link; a PO is chased at most once in 24 hours, whoever asks, but a supplier with several POs gets one per PO
 - **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is applied to its line first, like a trusted reply; a later ship date also moves the work the line blocks, and `moved` lists the items whose due date changed
 - **`supplier-profile`**: the supplier record and delivery history behind a PO
 

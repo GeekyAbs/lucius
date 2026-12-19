@@ -4,7 +4,7 @@ import type { ChaseState, ConfirmLink, ReviewCard, Supplier, SupplierId } from "
 import { expediterStore } from "../agent/storage.ts";
 import { addComment, type CommentResult } from "../jira/client.ts";
 import type { AdfDoc } from "../jira/comment.ts";
-import { claim, getLink, getState, release, saveLink, saveState } from "./store.ts";
+import { claim, finish, getLink, getState, release, saveLink, saveState } from "./store.ts";
 
 /** Everything a chase touches, so tests run on an in-memory one. */
 export interface ChaseDeps {
@@ -12,7 +12,8 @@ export interface ChaseDeps {
   saveState(poKey: string, state: ChaseState): Promise<void>;
   getLink(token: string): Promise<ConfirmLink | undefined>;
   saveLink(token: string, link: ConfirmLink, days: number): Promise<void>;
-  claim(key: string, days: number): Promise<boolean>;
+  claim(key: string): Promise<boolean>;
+  finish(key: string, days: number): Promise<void>;
   release(key: string): Promise<void>;
   getSupplier(id: SupplierId): Promise<Supplier | undefined>;
   openCards(poKey: string): Promise<ReviewCard[]>;
@@ -28,6 +29,7 @@ export const forgeChaseDeps: ChaseDeps = {
   getLink,
   saveLink,
   claim,
+  finish,
   release,
   getSupplier: (id) => expediterStore.getSupplier(id),
   openCards: (poKey) => expediterStore.openCards(poKey),

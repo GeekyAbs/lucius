@@ -18,7 +18,14 @@ export interface ConfirmDeps {
 }
 
 /** Keys of the static pages in the manifest. `form-date` only asks for a date. */
-export type ConfirmPage = "form" | "form-date" | "bad-date" | "recorded" | "answered" | "rejected";
+export type ConfirmPage =
+  | "form"
+  | "form-date"
+  | "bad-date"
+  | "recorded"
+  | "answered"
+  | "rejected"
+  | "failed";
 
 /** A supplier's confirm link. Mail scanners open links, so only the form's POST records anything. */
 export async function answerLink(
@@ -57,13 +64,14 @@ export async function answerLink(
   if (!change || changeProblem(change, line, today)) return "bad-date";
 
   const used = storageKey.confirmUsed(token);
-  if (!(await chase.claim(used, 30))) return "answered";
+  if (!(await chase.claim(used))) return "answered";
   try {
+    await chase.saveState(link.poKey, afterReply(await chase.getState(link.poKey), [change]));
     await applyLinkAnswer(plan, { poKey: link.poKey, ...loaded }, change);
   } catch (error) {
     await chase.release(used);
     throw error;
   }
-  await chase.saveState(link.poKey, afterReply(await chase.getState(link.poKey), [change]));
+  await chase.finish(used, 30);
   return "recorded";
 }

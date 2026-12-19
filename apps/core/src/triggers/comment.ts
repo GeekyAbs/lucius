@@ -6,7 +6,7 @@ import {
   parseLuciusBlock,
   storageKey,
 } from "@lucius/domain";
-import { claim, getState, release, saveState } from "../chase/store.ts";
+import { claim, finish, getState, release, saveState } from "../chase/store.ts";
 import { applyReply } from "../plan/apply.ts";
 import { forgePlanDeps } from "../plan/deps.ts";
 import { isQuotaError, readReply } from "../reader/extract.ts";
@@ -38,7 +38,7 @@ export async function onComment(event: CommentEvent): Promise<void> {
 
   // The same event can arrive twice, even at once; only the first may read and apply it.
   const handled = storageKey.replyHandled(event.comment.id);
-  if (!(await claim(handled, 90))) return;
+  if (!(await claim(handled))) return;
   try {
     const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
     const read = await readReply(text, loaded.lines, today).catch((error: unknown) => {
@@ -59,6 +59,7 @@ export async function onComment(event: CommentEvent): Promise<void> {
       const target = { poKey: IssueKey.parse(key), ...loaded };
       await applyReply(forgePlanDeps, target, event.comment.id, read.checked);
     }
+    await finish(handled, 90);
   } catch (error) {
     await release(handled);
     throw error;

@@ -80,12 +80,26 @@ describe("sendChase", () => {
     expect(world.comments).toHaveLength(1);
   });
 
-  test("a failed comment leaves the PO free to chase again", async () => {
+  test("a comment Jira refused leaves the PO free to chase again", async () => {
     const { deps, world } = fakeChase();
-    world.failComment = true;
-    await expect(sendChase(deps, chase)).rejects.toThrow("Jira 500");
-    world.failComment = false;
+    world.commentError = Object.assign(new Error("Jira 403"), { status: 403 });
+    await expect(sendChase(deps, chase)).rejects.toThrow("Jira 403");
+    world.commentError = null;
     await sendChase(deps, chase);
     expect(world.states.get("PRC-1")?.unanswered).toBe(1);
+  });
+
+  test("a comment that may have gone out is not sent again", async () => {
+    const { deps, world } = fakeChase();
+    world.commentError = new Error("socket hang up");
+    await expect(sendChase(deps, chase)).rejects.toThrow("socket hang up");
+    world.commentError = null;
+    await expect(sendChase(deps, chase)).rejects.toThrow(ChaseTooSoonError);
+  });
+
+  test("a reason with nothing left after cleaning is dropped", async () => {
+    const { deps, world } = fakeChase();
+    await sendChase(deps, { ...chase, reason: "```" });
+    expect(adfText(world.comments[0]!.body)).not.toContain("Reason");
   });
 });

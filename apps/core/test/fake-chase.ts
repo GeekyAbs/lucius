@@ -8,7 +8,7 @@ import {
 import type { ChaseDeps } from "../src/chase/deps.ts";
 import type { AdfDoc } from "../src/jira/comment.ts";
 
-/** In-memory storage and comments for the chase, with the same claim rule as Forge storage. */
+/** In-memory storage and comments for the chase, where a claim holds until released. Leases are tested in store.test.ts. */
 export function fakeChase(
   options: { now?: string; supplier?: Supplier; cards?: ReviewCard[] } = {},
 ) {
@@ -18,7 +18,7 @@ export function fakeChase(
     links: new Map<string, ConfirmLink>(),
     claims: new Set<string>(),
     comments: [] as { key: string; body: AdfDoc; isPublic: boolean }[],
-    failComment: false,
+    commentError: null as Error | null,
   };
   let tokens = 0;
   const deps: ChaseDeps = {
@@ -31,13 +31,14 @@ export function fakeChase(
       world.claims.add(key);
       return true;
     },
+    finish: async () => {},
     release: async (key) => void world.claims.delete(key),
     getSupplier: async () => options.supplier,
     openCards: async () => options.cards ?? [],
     confirmUrl: async () => "https://confirm.example.com/public/x",
     newToken: () => `token${(tokens += 1)}`,
     comment: async (key, body, isPublic) => {
-      if (world.failComment) throw new Error("Jira 500 on comment");
+      if (world.commentError) throw world.commentError;
       world.comments.push({ key, body, isPublic });
       return { id: `comment-${world.comments.length}` };
     },

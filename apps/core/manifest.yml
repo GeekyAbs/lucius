@@ -39,6 +39,10 @@ modules:
             statusCode: 400
             contentType: text/html
             body: '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>This link is no longer valid</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#172b4d}button,input{font:inherit;padding:.5rem 1rem;margin:.25rem 0}button{background:#0c66e4;color:#fff;border:0;border-radius:3px}</style><h1>This link is no longer valid</h1><p>Please reply to the email instead.</p></html>'
+          - key: failed
+            statusCode: 500
+            contentType: text/html
+            body: '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Something went wrong on our side</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;color:#172b4d}button,input{font:inherit;padding:.5rem 1rem;margin:.25rem 0}button{background:#0c66e4;color:#fff;border:0;border-radius:3px}</style><h1>Something went wrong on our side</h1><p>Please try the link again in a few minutes, or reply to the email.</p></html>'
   function:
     - key: on-comment
       handler: index.onComment
