@@ -18,18 +18,18 @@ export const TrackingStatus = z.enum([
 ]);
 export type TrackingStatus = z.infer<typeof TrackingStatus>;
 
-const NAMES: [RegExp, TrackingCarrier][] = [
-  [/\b(ups|united parcel)\b/, "ups"],
-  [/\b(usps|postal)\b/, "usps"],
-  [/\b(fedex|fed ex|federal express)\b/, "fedex"],
-  [/\bdhl\b/, "dhl"],
-];
+const NAMES: Record<TrackingCarrier, RegExp> = {
+  ups: /\b(ups|united parcel)\b/,
+  usps: /\b(usps|postal)\b/,
+  fedex: /\b(fedex|fed ex|federal express)\b/,
+  dhl: /\bdhl\b/,
+};
 
 /** The carrier a supplier named ("FedEx Express"), or null when it is none we can check, or several. */
 export function carrierNamed(name: string): TrackingCarrier | null {
   const text = name.toLowerCase();
-  const found = NAMES.filter(([pattern]) => pattern.test(text));
-  return found.length === 1 ? found[0]![1] : null;
+  const found = TrackingCarrier.options.filter((carrier) => NAMES[carrier].test(text));
+  return found.length === 1 ? found[0]! : null;
 }
 
 /** Best guess from the number's shape, or null when it is ambiguous. */
