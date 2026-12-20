@@ -103,7 +103,7 @@ describe("runRadar", () => {
     expect(exa.searchExa).toHaveBeenCalledTimes(1);
     expect(jira.addComment).toHaveBeenCalledTimes(1);
     expect(adfToText(jira.addComment.mock.calls[0]?.[1])).toContain(
-      'port congestion in Yantian: "port congestion and shipping delays" (https://example.com/congestion)',
+      'port congestion (Yantian). "port congestion and shipping delays" https://example.com/congestion',
     );
   });
 

@@ -91,7 +91,7 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
     transcriptUrl: null,
   });
   try {
-    await addComment(poKey, connectComment(lines.join(" "), result));
+    await addComment(poKey, connectComment(lines.join("\n"), result));
   } catch (err) {
     await releaseRequest(request.id);
     throw err;

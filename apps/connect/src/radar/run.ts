@@ -81,9 +81,9 @@ export async function runRadar(): Promise<void> {
       if (!alerts) throw new Error("the model gave no usable answer");
 
       if (alerts.length > 0) {
-        const summary = `Risk radar for ${supplier.name} (${supplier.country}): ${alerts
-          .map(({ event, place, quote, url }) => `${event} in ${place}: "${quote}" (${url})`)
-          .join(" ")}`;
+        const summary = `Risk radar for ${supplier.name} (${supplier.country})\n${alerts
+          .map(({ event, place, quote, url }) => `${event} (${place}). "${quote}" ${url}`)
+          .join("\n")}`;
         const result = ConnectResult.parse({
           requestId: null,
           source: "radar",

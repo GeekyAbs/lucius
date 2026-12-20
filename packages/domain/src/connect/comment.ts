@@ -1,7 +1,7 @@
 import type { ConnectResult } from "./protocol.ts";
 
 /**
- * A Connect comment: the human summary, then the machine block core parses.
+ * A Connect comment: the human summary, a paragraph per line, then the machine block core parses.
  * ADF so it lands in Jira as readable text plus a ```lucius code block.
  */
 export function connectComment(summary: string, result: ConnectResult) {
@@ -9,7 +9,10 @@ export function connectComment(summary: string, result: ConnectResult) {
     type: "doc",
     version: 1,
     content: [
-      { type: "paragraph", content: [{ type: "text", text: summary }] },
+      ...summary
+        .split("\n")
+        .filter((line) => line.trim() !== "")
+        .map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })),
       {
         type: "codeBlock",
         attrs: { language: "lucius" },
