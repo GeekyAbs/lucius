@@ -1,5 +1,4 @@
 import { createHmac } from "node:crypto";
-import { writeFileSync } from "node:fs";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 /**
@@ -294,7 +293,8 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  writeFileSync("/tmp/opencode/connect-e2e-proof.json", `${JSON.stringify(proof, null, 2)}\n`);
+  // The run itself is the proof: print what happened instead of writing outside the repo.
+  console.log(JSON.stringify(proof, null, 2));
 });
 
 describe("Connect end to end", () => {
