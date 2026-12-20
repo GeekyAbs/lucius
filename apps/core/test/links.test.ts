@@ -65,4 +65,23 @@ describe("affectedKind", () => {
   test("an unknown type is a task", () => {
     expect(affectedKind(issue("K2-1"))).toBe("task");
   });
+
+  test("a plan kind label wins over the project's issue type name", () => {
+    expect(
+      affectedKind(
+        issue("K2-2", {
+          issuetype: { name: "Task" },
+          labels: ["lucius-plan", "lucius-kind-milestone"],
+        }),
+      ),
+    ).toBe("milestone");
+    expect(
+      affectedKind(
+        issue("K2-3", {
+          issuetype: { name: "Task" },
+          labels: ["lucius-kind-test"],
+        }),
+      ),
+    ).toBe("test");
+  });
 });

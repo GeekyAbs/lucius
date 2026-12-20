@@ -5,6 +5,10 @@ import { IssueKey } from "../primitives/ids.ts";
 import { ReviewCard, SlipResult } from "../model/plan.ts";
 import { LineSnapshot, PoProperty } from "../model/po.ts";
 import { Supplier } from "../model/supplier.ts";
+import { WorkTeam } from "../model/team.ts";
+import { SetupCheck } from "../model/setup.ts";
+import { ScorecardPage } from "../model/scorecard.ts";
+import { SeedProgress, SimulatorReplyView } from "../model/demo.ts";
 
 export const PoView = z.object({
   key: IssueKey,
@@ -44,10 +48,23 @@ export const resolvers = {
     input: z.object({ poKey: IssueKey, text: z.string().min(1) }),
     output: ReaderResult,
   },
-  seedWorld: {
+  /** Loads the demo world a slice at a time; call again until `done`. */
+  seedWorld: { input: z.object({}), output: SeedProgress },
+  getSetupChecks: { input: z.object({}), output: z.array(SetupCheck) },
+  listSimulatorReplies: { input: z.object({}), output: z.array(SimulatorReplyView) },
+  /** Confluence spaces the scorecard can go into, and the page published last. */
+  getScorecard: {
     input: z.object({}),
-    output: z.object({ suppliers: z.int(), pos: z.int(), lines: z.int() }),
+    output: z.object({
+      spaces: z.array(z.object({ key: z.string(), name: z.string() })),
+      page: ScorecardPage.nullable(),
+    }),
   },
+  publishScorecard: { input: z.object({ spaceKey: z.string().min(1) }), output: ScorecardPage },
+  /** Pushes POs and suppliers to Teamwork Graph now; null when no admin has connected it. */
+  syncGraph: { input: z.object({}), output: z.object({ pushed: z.int().nullable() }) },
+  /** Teams behind the build work one PO's lines block, with their Teamwork Graph spaces. */
+  getTeamsForPo: { input: z.object({ poKey: IssueKey }), output: z.array(WorkTeam) },
 } as const;
 
 export type ResolverName = keyof typeof resolvers;

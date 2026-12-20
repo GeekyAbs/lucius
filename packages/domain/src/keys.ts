@@ -6,6 +6,8 @@ export const PROPERTY = {
   line: "lucius.line",
   request: "lucius.request",
   connect: "lucius.connect",
+  /** Supplier directory core mirrors for Connect (radar needs locations). */
+  suppliers: "lucius.suppliers",
 } as const;
 
 /** Forge storage keys. */
@@ -34,6 +36,11 @@ export const storageKey = {
   confirm: (token: string) => `confirm:${token}`,
   confirmUsed: (token: string) => `confirm-used:${token}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
+  seedState: () => "seed:state",
+  seedLock: () => "seed:lock",
+  scorecardPage: () => "scorecard:page",
+  /** The Teamwork Graph connection an admin made, which every push has to name. */
+  graphConnection: () => "graph:connection",
 } as const;
 
 /** Review card ids name the PO and the reply they came from, so cards list by PO. */

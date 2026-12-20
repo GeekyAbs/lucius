@@ -9,10 +9,19 @@ import {
   daysBetween,
 } from "../primitives/ids.ts";
 
+export const PlanKind = z.enum(["task", "test", "milestone"]);
+export type PlanKind = z.infer<typeof PlanKind>;
+
+/** Build-plan items carry their kind as a label: project issue types differ across sites. */
+export const planKindLabel = (kind: PlanKind) => `lucius-kind-${kind}`;
+
+export const planKindFromLabels = (labels: readonly string[] = []): PlanKind | undefined =>
+  PlanKind.options.find((kind) => labels.includes(planKindLabel(kind)));
+
 export const AffectedItem = z.object({
   /** Issue key, or the version id for a release. */
   key: z.string().min(1),
-  kind: z.enum(["task", "test", "milestone", "release"]),
+  kind: z.enum([...PlanKind.options, "release"]),
   summary: z.string(),
   ownerAccountId: z.string().nullable(),
   /** Display name for mentions and the UI; null when unassigned. */

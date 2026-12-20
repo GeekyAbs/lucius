@@ -8,6 +8,7 @@ import { HistoryEvent, ReviewCard, Supplier, storageKey, type SupplierId } from 
  */
 export interface ExpediterStore {
   getSupplier(id: SupplierId): Promise<Supplier | undefined>;
+  listSuppliers(): Promise<Supplier[]>;
   saveSupplier(supplier: Supplier): Promise<void>;
   getHistory(id: SupplierId): Promise<HistoryEvent[]>;
   /** Reads the latest history and writes it back changed, or not at all when `change` returns it as is. */
@@ -56,6 +57,7 @@ export async function readAll<T>(
 
 export const expediterStore: ExpediterStore = {
   getSupplier: (id) => read(Supplier, storageKey.supplier(id)),
+  listSuppliers: () => readAll(Supplier, "supplier:"),
   getReviewCard: (id) => read(ReviewCard, storageKey.reviewCard(id)),
   async getHistory(id) {
     const key = storageKey.history(id);

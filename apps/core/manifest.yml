@@ -85,6 +85,10 @@ modules:
       handler: index.decideBuildAsk
     - key: set-chase-autonomy-fn
       handler: index.setChaseAutonomy
+    - key: admin-resolver
+      handler: index.adminResolver
+    - key: on-graph-connection
+      handler: index.onGraphConnection
   action:
     - key: list-at-risk-builds
       name: List at-risk builds
@@ -252,6 +256,29 @@ modules:
         - path: status
           type: string
           searchAlias: luciusLineStatus
+  jira:adminPage:
+    - key: lucius-admin
+      resource: admin-page
+      render: native
+      title: Lucius
+      resolver:
+        function: admin-resolver
+  graph:connector:
+    - key: lucius-supply
+      name: Lucius supply
+      # FIXME(connector-icon): Search shows a `resource:` icon as a broken image, so this one is inline.
+      icons:
+        light: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI1IiBmaWxsPSIjMGM2NmU0IiAvPjxwYXRoIGQ9Ik03IDUuNWgzdjEwaDd2M0g3eiIgZmlsbD0iI2ZmZiIgLz48L3N2Zz4=
+        dark: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI1IiBmaWxsPSIjMGM2NmU0IiAvPjxwYXRoIGQ9Ik03IDUuNWgzdjEwaDd2M0g3eiIgZmlsbD0iI2ZmZiIgLz48L3N2Zz4=
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: false
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: on-graph-connection
   rovo:skill:
     - key: chase-and-confirm
       source:
@@ -311,6 +338,10 @@ modules:
         - supplier-profile
         - decide-build-ask
         - set-chase-autonomy
+resources:
+  - key: admin-page
+    bundler: manual@2026
+    path: .admin
 app:
   id: ari:cloud:ecosystem::app/6243375d-5b24-439a-9f8d-943dd6b9adee
   rovo:
@@ -332,3 +363,19 @@ permissions:
     - read:jira-work
     - write:jira-work
     - storage:app
+    # Demo loader: creates the K2 space, its release and the purchase order requests.
+    - manage:jira-configuration
+    - manage:jira-project
+    - read:servicedesk-request
+    - write:servicedesk-request
+    # Supplier scorecard.
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
+    # Teamwork Graph: connector, then the types the curated queries touch.
+    - read:object:jira
+    - write:object:jira
+    - delete:object:jira
+    - read:graph:team:atlassian
+    - read:graph:project:jira
+    - read:graph:space:confluence
