@@ -8,7 +8,13 @@ export interface SlipCause {
   partNumber: string;
   supplier: string;
   quote: string | null;
+  channel?: Channel;
 }
+
+/** How the supplier answered, so a call is not quoted as writing. */
+export type Channel = "reply" | "call";
+
+const verb = (channel: Channel) => (channel === "call" ? "said" : "wrote");
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const quoted = (text: string) => `"${text.replace(/\s+/g, " ").trim()}"`;
@@ -23,7 +29,9 @@ export function ownerNote(item: AffectedItem, slip: SlipResult, cause: SlipCause
       ...who,
       `Lucius moved this from ${item.oldDue} to ${item.newDue} (+${plural(days, "day")}). ${cause.partNumber} on ${cause.poNumber} line ${cause.lineNo} from ${cause.supplier} now ships ${slip.to}, not ${slip.from}.`,
     ],
-    cause.quote ? [`${cause.supplier} wrote: ${quoted(cause.quote)}`] : [],
+    cause.quote
+      ? [`${cause.supplier} ${verb(cause.channel ?? "reply")}: ${quoted(cause.quote)}`]
+      : [],
     [
       item.via === slip.lineKey
         ? `Blocked by ${slip.lineKey}.`
@@ -51,7 +59,7 @@ export interface ReplySummary {
 /** The internal note on the PO after a reply: what changed, what moved, what waits for a buyer. */
 export function poNote(
   summary: ReplySummary,
-  heading = "Lucius read the supplier's reply.",
+  { channel = "reply", heading }: { channel?: Channel; heading?: string } = {},
 ): AdfDoc | null {
   const rows: Inline[][] = [];
   for (const { lineKey, status, slip, predicted } of summary.applied) {
@@ -63,7 +71,7 @@ export function poNote(
   }
   for (const card of summary.cards) {
     rows.push([
-      `Review card ${card.id}: ${card.change.kind} on ${card.change.lineKey}, ${card.reasons.join("; ")}. Supplier wrote: ${quoted(card.change.evidence)}`,
+      `Review card ${card.id}: ${card.change.kind} on ${card.change.lineKey}, ${card.reasons.join("; ")}. Supplier ${verb(channel)}: ${quoted(card.change.evidence)}`,
     ]);
   }
   for (const question of summary.unclear) rows.push([`Unclear: ${question}`]);
@@ -73,5 +81,7 @@ export function poNote(
       `${lineKey} blocks more work than Lucius walks at once; check the rest of its chain.`,
     ]);
   }
-  return rows.length > 0 ? adf([[heading], ...rows]) : null;
+  return rows.length > 0
+    ? adf([[heading ?? `Lucius read the supplier's ${channel}.`], ...rows])
+    : null;
 }

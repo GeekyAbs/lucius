@@ -88,8 +88,8 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
   return { po: po.data, lines, closedOn };
 }
 
-/** Connect's app user from the `lucius.connect` project marker, or null when Connect is not installed. */
-export async function connectAccountId(projectKey: string): Promise<string | null> {
+/** The `lucius.connect` project marker, or null when Connect is not installed or the marker does not parse. */
+export async function connectMarker(projectKey: string): Promise<ConnectMarker | null> {
   const res = await api
     .asApp()
     .requestJira(route`/rest/api/3/project/${projectKey}/properties/${PROPERTY.connect}`);
@@ -97,5 +97,5 @@ export async function connectAccountId(projectKey: string): Promise<string | nul
   const marker = ConnectMarker.safeParse(
     ((await json(res, "connect marker")) as { value: unknown }).value,
   );
-  return marker.success ? marker.data.accountId : null;
+  return marker.success ? marker.data : null;
 }

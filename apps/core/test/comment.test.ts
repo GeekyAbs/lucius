@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-const { store, applyReply, readReply } = vi.hoisted(() => ({
+const { store, applyReply, readReply, trackReply, jira } = vi.hoisted(() => ({
+  trackReply: vi.fn(),
+  jira: { text: "", lines: [] as unknown[], connect: null as string | null },
   store: new Map<string, unknown>(),
   applyReply: vi.fn(),
   readReply: vi.fn(),
@@ -19,14 +21,16 @@ vi.mock("@forge/kvs", () => ({
 vi.mock("@forge/llm", () => ({ chat: vi.fn() }));
 vi.mock("../src/plan/apply.ts", () => ({ applyReply }));
 vi.mock("../src/plan/deps.ts", () => ({ forgePlanDeps: {} }));
+vi.mock("../src/connect/deps.ts", () => ({ forgeConnectDeps: {} }));
+vi.mock("../src/connect/request.ts", () => ({ trackReply }));
 vi.mock("../src/reader/extract.ts", async (original) => ({
   ...(await original<typeof import("../src/reader/extract.ts")>()),
   readReply,
 }));
 vi.mock("../src/jira/po.ts", () => ({
-  loadPo: async () => ({ po: {}, lines: [] }),
-  commentText: async () => "We ship on the 29th.",
-  connectAccountId: async () => null,
+  loadPo: async () => ({ po: {}, lines: jira.lines }),
+  commentText: async () => jira.text,
+  connectMarker: async () => jira.connect && { accountId: jira.connect },
 }));
 
 const { onComment } = await import("../src/triggers/comment.ts");
@@ -39,6 +43,8 @@ const checked = { result: { changes: [], unclear: [] }, dropped: [] };
 
 beforeEach(() => {
   store.clear();
+  Object.assign(jira, { text: "We ship on the 29th.", lines: [], connect: null });
+  trackReply.mockReset().mockResolvedValue(undefined);
   applyReply.mockReset();
   readReply.mockReset().mockResolvedValue({ checked, model: "m" });
 });
@@ -49,7 +55,7 @@ describe("onComment", () => {
     await onComment(event);
     expect(readReply).toHaveBeenCalledTimes(1);
     expect(applyReply).toHaveBeenCalledTimes(1);
-    expect(applyReply.mock.calls[0]?.slice(2)).toEqual(["10001", checked]);
+    expect(applyReply.mock.calls[0]?.slice(2)).toEqual(["10001", checked, "reply"]);
   });
 
   test("applies a reply once when both events arrive together", async () => {
@@ -101,5 +107,112 @@ describe("onComment", () => {
     await onComment(event);
     expect(applyReply).not.toHaveBeenCalled();
     expect(store.has("reply-handled:10001")).toBe(true);
+  });
+});
+
+describe("onComment, a reply with a tracking number", () => {
+  const tracking = {
+    lineKey: "PRC-2",
+    kind: "tracking_number",
+    value: { carrier: "UPS", number: "1Z999AA10123456784" },
+    evidence: "1Z999AA10123456784",
+    confidence: 0.9,
+  };
+
+  test("hands the trusted changes to Connect", async () => {
+    const changes = [tracking, { ...tracking, confidence: 0.4 }];
+    readReply.mockResolvedValueOnce({ checked: { result: { changes, unclear: [] }, dropped: [] } });
+    await onComment(event);
+    expect(trackReply.mock.calls[0]?.[1]).toMatchObject({
+      poKey: "PRC-1",
+      commentId: "10001",
+      changes: [tracking],
+    });
+  });
+
+  test("a failed request does not undo the reply", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    trackReply.mockRejectedValueOnce(new Error("Jira 500"));
+    await onComment(event);
+    expect(store.get("reply-handled:10001")).toEqual({ done: true });
+    log.mockRestore();
+  });
+});
+
+describe("onComment, a result from Connect", () => {
+  const fromApp = {
+    issue: { key: "PRC-1" },
+    comment: { id: "20001", author: { accountId: "connect-app", accountType: "app" } },
+  };
+  const shipDate = {
+    lineKey: "PRC-2",
+    kind: "ship_date",
+    value: "2099-01-05",
+    evidence: "the fifth of January",
+    confidence: 0.9,
+  };
+  const result = (source: string, changes: unknown[]) => {
+    const block = { requestId: "req_1", source, changes, transcriptUrl: null };
+    jira.text = `Called them.\n\`\`\`lucius\n${JSON.stringify(block)}\n\`\`\``;
+  };
+  const silence = { lastChasedAt: "2026-12-18T10:00:00Z", unanswered: 3, checkBack: {} };
+
+  beforeEach(() => {
+    jira.connect = "connect-app";
+    jira.lines = [{ key: "PRC-2", qtyOrdered: 60, unitPrice: { currency: "USD" } }];
+    store.set("chase:PRC-1", silence);
+  });
+
+  test("a call is applied once, like a reply, and ends the silence", async () => {
+    result("call", [shipDate]);
+    await onComment(fromApp);
+    await onComment(fromApp);
+    expect(applyReply).toHaveBeenCalledTimes(1);
+    expect(applyReply.mock.calls[0]?.slice(2)).toEqual([
+      "20001",
+      { result: { changes: [shipDate], unclear: [] }, dropped: [] },
+      "call",
+    ]);
+    expect(store.get("chase:PRC-1")).toMatchObject({ unanswered: 0 });
+    expect(readReply).not.toHaveBeenCalled();
+  });
+
+  test("changes that do not fit the order are left out", async () => {
+    const past = { ...shipDate, value: "2020-01-05" };
+    const otherLine = { ...shipDate, lineKey: "PRC-9" };
+    const tooMany = { ...shipDate, kind: "quantity", value: 61 };
+    result("call", [past, otherLine, tooMany]);
+    await onComment(fromApp);
+    expect(applyReply).not.toHaveBeenCalled();
+  });
+
+  test("a call nobody answered leaves the silence as it was", async () => {
+    result("call", []);
+    await onComment(fromApp);
+    expect(applyReply).not.toHaveBeenCalled();
+    expect(store.get("chase:PRC-1")).toEqual(silence);
+  });
+
+  test("a quote is an offer from someone else and is never applied", async () => {
+    for (const source of ["quote", "track", "radar"]) {
+      result(source, [shipDate]);
+      await onComment(fromApp);
+    }
+    expect(applyReply).not.toHaveBeenCalled();
+  });
+
+  test("a block from any other app is ignored", async () => {
+    result("call", [shipDate]);
+    jira.connect = "someone-else";
+    await onComment(fromApp);
+    expect(applyReply).not.toHaveBeenCalled();
+  });
+
+  test("a failed apply is given back, so the retry can do it", async () => {
+    result("call", [shipDate]);
+    applyReply.mockRejectedValueOnce(new Error("Jira 500"));
+    await expect(onComment(fromApp)).rejects.toThrow("Jira 500");
+    await onComment(fromApp);
+    expect(applyReply).toHaveBeenCalledTimes(2);
   });
 });

@@ -169,6 +169,20 @@ describe("applyReply", () => {
   });
 });
 
+describe("a supplier call", () => {
+  test("is quoted as speech, not as writing", async () => {
+    const { deps, writes } = fakePlan(jira);
+    const late = change("ship_date", "2026-12-29", "we can only ship on Dec 29");
+    const price = change("price", { amountMinor: 13000, currency: "USD" }, "it is 130 now");
+    await applyReply(deps, target, "1", reply([late, price]), "call");
+    const text = writes.comments.map(({ body }) => adfText(body)).join("\n");
+    expect(text).toContain('Jadecrest said: "we can only ship on Dec 29"');
+    expect(text).toContain("Lucius read the supplier's call.");
+    expect(text).toContain('Supplier said: "it is 130 now"');
+    expect(text).not.toContain("wrote");
+  });
+});
+
 describe("predicted dates", () => {
   const today = IsoDate.parse("2026-12-19");
   const past = kestrelWorld(today).history.filter((e) => e.supplierId === "sup_jadecrest");

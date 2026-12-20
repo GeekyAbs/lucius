@@ -25,7 +25,7 @@ import type { JiraIssue } from "../jira/client.ts";
 import { blockedIssueKeys } from "../jira/links.ts";
 import { logFailure } from "../log.ts";
 import { loadBlockedItems } from "./graph.ts";
-import { ownerNote, poNote, type ReplySummary } from "./notes.ts";
+import { ownerNote, poNote, type Channel, type ReplySummary } from "./notes.ts";
 
 /** Everything apply touches. Writes run as the app: a trigger has no user. */
 export interface PlanDeps {
@@ -58,7 +58,7 @@ export async function applyToLines(
   deps: PlanDeps,
   { poKey, po, lines }: Po,
   changes: readonly Change[],
-  { quoted = true }: { quoted?: boolean } = {},
+  { quoted = true, channel }: { quoted?: boolean; channel?: Channel } = {},
 ): Promise<Omit<ReplySummary, "cards" | "unclear">> {
   const applied: ReplySummary["applied"] = [];
   const moved: string[] = [];
@@ -130,6 +130,7 @@ export async function applyToLines(
       partNumber: line.partNumber,
       supplier: await deps.supplierName(po),
       quote: quoted ? (quote?.evidence ?? null) : null,
+      ...(channel ? { channel } : {}),
     };
     for (const item of slip.affected) {
       try {
@@ -148,12 +149,13 @@ export async function applyToLines(
   return { applied, moved, failed, cut };
 }
 
-/** The decide step for one checked supplier reply: apply what code trusts, card the rest. */
+/** The decide step for one checked supplier reply or call: apply what code trusts, card the rest. */
 export async function applyReply(
   deps: PlanDeps,
   target: Po,
   commentId: string,
   checked: CheckedReply,
+  channel: Channel = "reply",
 ): Promise<ReplySummary> {
   const { apply, review } = decide(checked.result.changes);
   const createdAt = IsoDateTime.parse(deps.now().toISOString());
@@ -169,11 +171,11 @@ export async function applyReply(
   for (const card of cards) await deps.saveCard(card);
 
   const summary: ReplySummary = {
-    ...(await applyToLines(deps, target, apply)),
+    ...(await applyToLines(deps, target, apply, { channel })),
     cards,
     unclear: checked.result.unclear.map((entry) => entry.question),
   };
-  const note = poNote(summary);
+  const note = poNote(summary, { channel });
   if (note) await deps.comment(target.poKey, note, true);
   return summary;
 }
@@ -183,7 +185,7 @@ export async function applyLinkAnswer(deps: PlanDeps, target: Po, change: Change
   const summary = await applyToLines(deps, target, [change], { quoted: false });
   const note = poNote(
     { ...summary, cards: [], unclear: [] },
-    "The supplier answered through the link in the chase email.",
+    { heading: "The supplier answered through the link in the chase email." },
   );
   if (note) await deps.comment(target.poKey, note, true);
 }

@@ -86,6 +86,63 @@ describe("watch", () => {
     );
   });
 
+  describe("a supplier who stopped answering, with Connect installed", () => {
+    const withPhone = {
+      ...lead,
+      contacts: [{ ...lead.contacts[0]!, phone: "+86-21-5555-0142" }],
+    };
+    const silent = (capabilities: string[]) => {
+      const fake = fakeSurvey(
+        { "PRC-1": [line("PRC-1", "PRC-2")] },
+        { supplier: withPhone, capabilities },
+      );
+      fake.world.states.set(
+        "PRC-1",
+        ChaseState.parse({ lastChasedAt: "2026-12-17T10:00:00Z", unanswered: 3, checkBack: {} }),
+      );
+      return fake;
+    };
+
+    test("gets one call, and the buyer is told", async () => {
+      const { deps, world, requests } = silent(["call"]);
+      await watch(deps);
+      await watch(deps);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.request).toMatchObject({ kind: "call", lineKeys: ["PRC-2"] });
+      expect(adfText(world.comments[0]!.body)).toContain("asked Lucius Connect to call them");
+    });
+
+    test("is not asked for a second call when the note to the buyer has to be retried", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { deps, world, requests } = silent(["call"]);
+      world.commentError = new Error("Jira 500");
+      await watch(deps);
+      world.commentError = null;
+      await watch(deps);
+      expect(new Set(requests.map(({ request }) => request.id)).size).toBe(1);
+      log.mockRestore();
+    });
+
+    test("a request Jira refused is tried again on the next run, before the buyer is told", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { deps, world, requests } = silent(["call"]);
+      const { connect } = deps;
+      deps.connect = {
+        ...connect,
+        save: async () => {
+          throw new Error("Jira 500");
+        },
+      };
+      expect((await watch(deps)).failed).toEqual(["PRC-1"]);
+      expect(world.comments).toEqual([]);
+      deps.connect = connect;
+      expect((await watch(deps)).gaveUp).toEqual(["PRC-1"]);
+      expect(requests).toHaveLength(1);
+      expect(adfText(world.comments[0]!.body)).toContain("asked Lucius Connect to call them");
+      log.mockRestore();
+    });
+  });
+
   test("one failing PO does not stop the rest", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { deps } = fakeSurvey(

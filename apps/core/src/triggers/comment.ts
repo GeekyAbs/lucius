@@ -2,15 +2,21 @@ import {
   IsoDate,
   IssueKey,
   afterReply,
+  changeProblem,
   decide,
   parseLuciusBlock,
   storageKey,
+  type CheckedReply,
 } from "@lucius/domain";
 import { claim, finish, getState, release, saveState } from "../chase/store.ts";
+import { forgeConnectDeps } from "../connect/deps.ts";
+import { trackReply } from "../connect/request.ts";
+import { commentText, connectMarker, loadPo, type LoadedPo } from "../jira/po.ts";
+import { logFailure } from "../log.ts";
 import { applyReply } from "../plan/apply.ts";
 import { forgePlanDeps } from "../plan/deps.ts";
+import type { Channel } from "../plan/notes.ts";
 import { isQuotaError, readReply } from "../reader/extract.ts";
-import { commentText, connectAccountId, loadPo } from "../jira/po.ts";
 
 interface CommentEvent {
   issue: { key: string };
@@ -18,50 +24,99 @@ interface CommentEvent {
   selfGenerated?: boolean;
 }
 
-/** Supplier replies go through the LLM reader; Connect's results carry a machine block and skip it. */
-export async function onComment(event: CommentEvent): Promise<void> {
-  const authorType = event.comment.author?.accountType;
-  if (event.selfGenerated || (authorType !== "customer" && authorType !== "app")) return;
+const todayUtc = () => IsoDate.parse(new Date().toISOString().slice(0, 10));
 
-  const { key } = event.issue;
-  const loaded = await loadPo(key);
-  if (!loaded) return;
-  const text = await commentText(key, event.comment.id);
-
-  if (authorType === "app") {
-    const projectKey = key.split("-")[0] ?? "";
-    if (event.comment.author?.accountId !== (await connectAccountId(projectKey))) return;
-    const block = parseLuciusBlock(text);
-    if (block) console.log(JSON.stringify({ issue: key, connect: block }));
-    return;
-  }
-
-  // The same event can arrive twice, even at once; only the first may read and apply it.
-  const handled = storageKey.replyHandled(event.comment.id);
+/** Runs `work` once per comment: the same event can arrive twice, even at once. It may ask to be let back in. */
+async function once(commentId: string, work: () => Promise<"done" | "later">): Promise<void> {
+  const handled = storageKey.replyHandled(commentId);
   if (!(await claim(handled))) return;
   try {
-    const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
-    const read = await readReply(text, loaded.lines, today).catch((error: unknown) => {
-      if (isQuotaError(error)) return null;
-      throw error;
-    });
-    if (!read) {
-      console.warn(
-        JSON.stringify({ issue: key, comment: event.comment.id, error: "llm quota exceeded" }),
-      );
-      await release(handled);
-      return;
-    }
-    console.log(JSON.stringify({ issue: key, comment: event.comment.id, ...read }));
-    const trusted = read.checked ? decide(read.checked.result.changes).apply : [];
-    await saveState(key, afterReply(await getState(key), trusted, new Date()));
-    if (read.checked) {
-      const target = { poKey: IssueKey.parse(key), ...loaded };
-      await applyReply(forgePlanDeps, target, event.comment.id, read.checked);
-    }
+    if ((await work()) === "later") return await release(handled);
     await finish(handled, 90);
   } catch (error) {
     await release(handled);
     throw error;
   }
+}
+
+/** What the supplier told us, by email or on the phone: end the silence, move the plan, check tracking. */
+async function supplierSaid(
+  poKey: IssueKey,
+  loaded: LoadedPo,
+  commentId: string,
+  checked: CheckedReply | null,
+  channel: Channel,
+): Promise<void> {
+  const trusted = checked ? decide(checked.result.changes).apply : [];
+  await saveState(poKey, afterReply(await getState(poKey), trusted, new Date()));
+  if (!checked) return;
+  await applyReply(forgePlanDeps, { poKey, ...loaded }, commentId, checked, channel);
+  // The plan has moved by now, and a retry would move it again, so a failed request is only logged.
+  await trackReply(forgeConnectDeps, {
+    poKey,
+    po: loaded.po,
+    commentId,
+    changes: trusted,
+  }).catch((error: unknown) => logFailure("comment.track_failed", poKey, error));
+}
+
+/** Connect's answer. Only a call with the PO's own supplier changes anything; a quote is another supplier's offer. */
+async function onConnectResult(
+  poKey: IssueKey,
+  loaded: LoadedPo,
+  commentId: string,
+  text: string,
+): Promise<void> {
+  const block = parseLuciusBlock(text);
+  if (block?.source !== "call") return;
+  const today = todayUtc();
+  // Connect checked these against the order as it was then; it may have changed since.
+  const changes = block.changes.filter((change) => {
+    const line = loaded.lines.find(({ key }) => key === change.lineKey);
+    return line && !changeProblem(change, line, today);
+  });
+  if (changes.length < block.changes.length) {
+    const left = block.changes.length - changes.length;
+    console.warn(JSON.stringify({ event: "connect.changes_left_out", key: poKey, left }));
+  }
+  // Nobody answered, or nothing usable was said: the supplier still owes a reply.
+  if (changes.length === 0) return;
+  await once(commentId, async () => {
+    const checked = { result: { changes, unclear: [] }, dropped: [] };
+    await supplierSaid(poKey, loaded, commentId, checked, "call");
+    return "done";
+  });
+}
+
+/** Supplier replies go through the LLM reader; Connect's results carry a machine block and skip it. */
+export async function onComment(event: CommentEvent): Promise<void> {
+  const authorType = event.comment.author?.accountType;
+  if (event.selfGenerated || (authorType !== "customer" && authorType !== "app")) return;
+
+  const { id } = event.comment;
+  const loaded = await loadPo(event.issue.key);
+  if (!loaded) return;
+  const key = IssueKey.parse(event.issue.key);
+  const text = await commentText(key, id);
+
+  if (authorType === "app") {
+    const marker = await connectMarker(key.split("-")[0] ?? "");
+    if (!marker || event.comment.author?.accountId !== marker.accountId) return;
+    console.log(JSON.stringify({ issue: key, connect: parseLuciusBlock(text) }));
+    return onConnectResult(key, loaded, id, text);
+  }
+
+  await once(id, async () => {
+    const read = await readReply(text, loaded.lines, todayUtc()).catch((error: unknown) => {
+      if (isQuotaError(error)) return null;
+      throw error;
+    });
+    if (!read) {
+      console.warn(JSON.stringify({ issue: key, comment: id, error: "llm quota exceeded" }));
+      return "later";
+    }
+    console.log(JSON.stringify({ issue: key, comment: id, ...read }));
+    await supplierSaid(key, loaded, id, read.checked, "reply");
+    return "done";
+  });
 }
