@@ -20,6 +20,18 @@ export const LineStatus = z.enum([
 ]);
 export type LineStatus = z.infer<typeof LineStatus>;
 
+/** How the supplier answered: by email, on a call, or through the link in a chase email. */
+export const Channel = z.enum(["reply", "call", "link"]);
+export type Channel = z.infer<typeof Channel>;
+
+/** The last thing the supplier said that changed a line. A link press has no words to quote. */
+export const Said = z.object({
+  quote: z.string().min(1).nullable(),
+  channel: Channel,
+  on: IsoDate,
+});
+export type Said = z.infer<typeof Said>;
+
 const lineShape = {
   poKey: IssueKey,
   lineNo: z.int().positive(),
@@ -31,6 +43,7 @@ const lineShape = {
   unitPrice: Money,
   predicted: IsoDate.nullable(),
   status: LineStatus,
+  said: Said.nullable().default(null),
 };
 
 export const withinOrder = (line: { qtyOrdered: number; qtyConfirmed: number | null }) =>

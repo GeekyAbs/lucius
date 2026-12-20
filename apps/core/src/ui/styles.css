@@ -1,0 +1,617 @@
+/* Atlassian tokens throughout, so the panels follow Jira's light and dark themes.
+   The one thing of our own is the dimension line: the margin between a part and the build. */
+
+:root {
+  --late: var(--ds-text-danger, #ae2e24);
+  --late-line: var(--ds-border-danger, #e2483d);
+  --tight: var(--ds-text-warning, #a54800);
+  --tight-line: var(--ds-border-warning, #e06c00);
+  --fits: var(--ds-text-success, #4c6b1f);
+  --fits-line: var(--ds-border-success, #6a9a23);
+  --ink: var(--ds-text, #292a2e);
+  --quiet: var(--ds-text-subtlest, #6b6e76);
+  --rule: var(--ds-border, #0b120e24);
+  color-scheme: light;
+}
+
+/* Native controls follow Jira's theme, not the computer's. */
+html[data-color-mode="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--ds-surface, #fff);
+  font: var(--ds-font-body, 400 14px/20px "Atlassian Sans", ui-sans-serif, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel,
+.board-page {
+  display: grid;
+  gap: var(--ds-space-200, 16px);
+  padding: var(--ds-space-050, 4px) var(--ds-space-025, 2px) var(--ds-space-200, 16px);
+}
+
+.board-page {
+  padding: var(--ds-space-300, 24px);
+  max-width: 1200px;
+}
+
+p {
+  margin: 0;
+}
+
+h3 {
+  margin: 0 0 var(--ds-space-100, 8px);
+  font: var(--ds-font-heading-xsmall, 653 14px/20px "Atlassian Sans", sans-serif);
+}
+
+.headline {
+  font: var(--ds-font-heading-small, 653 16px/20px "Atlassian Sans", sans-serif);
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+
+.board-page .headline {
+  font: var(--ds-font-heading-medium, 653 20px/24px "Atlassian Sans", sans-serif);
+}
+
+.subtle {
+  color: var(--quiet);
+}
+
+.block {
+  display: block;
+  font: var(--ds-font-body-small, 400 12px/16px "Atlassian Sans", sans-serif);
+}
+
+a {
+  color: var(--ds-link, #1868db);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ds-border-focused, #4688ec);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.part {
+  font-weight: 653;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Lines */
+
+.lines {
+  display: grid;
+  gap: var(--ds-space-200, 16px);
+}
+
+.line {
+  display: grid;
+  gap: var(--ds-space-100, 8px);
+  padding-bottom: var(--ds-space-200, 16px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.line:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.line-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ds-space-100, 8px);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-050, 4px) var(--ds-space-300, 24px);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--quiet);
+  font: var(--ds-font-body-small, 400 12px/16px "Atlassian Sans", sans-serif);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+blockquote {
+  margin: 0;
+  padding-left: var(--ds-space-150, 12px);
+  border-left: 2px solid var(--ds-border-bold, #7d818a);
+  max-width: 64ch;
+}
+
+blockquote footer {
+  color: var(--quiet);
+  font: var(--ds-font-body-small, 400 12px/16px "Atlassian Sans", sans-serif);
+}
+
+/* The track: one row per part on a shared date axis. */
+
+.ruler {
+  position: relative;
+  height: 16px;
+  color: var(--quiet);
+  font: var(--ds-font-body-small, 400 11px/16px "Atlassian Sans", sans-serif);
+}
+
+.ruler .tick {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.ruler .today {
+  color: var(--ds-text-brand, #1868db);
+  top: -2px;
+}
+
+.ruler .tick:first-child {
+  transform: none;
+}
+
+.track {
+  position: relative;
+  height: 36px;
+}
+
+.track > span {
+  position: absolute;
+}
+
+.track .axis {
+  left: 0;
+  right: 0;
+  top: 24px;
+  border-top: 1px dotted var(--rule);
+}
+
+.track .today {
+  top: 4px;
+  bottom: 0;
+  border-left: 1px solid var(--ds-border-brand, #1868db);
+  opacity: 0.5;
+}
+
+.track .marker {
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--ds-border-bold, #7d818a);
+}
+
+.track .need {
+  top: 14px;
+  height: 20px;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--ink);
+  border-radius: 1px;
+}
+
+.track .promise,
+.track .likely {
+  top: 19px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-radius: 50%;
+}
+
+.track .promise {
+  border: 2px solid var(--ds-border-bold, #7d818a);
+  background: var(--ds-surface, #fff);
+}
+
+.track .likely {
+  background: var(--ink);
+}
+
+/* Drawn like a dimension on an engineering drawing: two extension ticks, a line, the measure above. */
+.track .dimension {
+  top: 8px;
+  height: 9px;
+  border-left: 1px solid currentcolor;
+  border-right: 1px solid currentcolor;
+  color: var(--quiet);
+}
+
+.track .dimension::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  border-top: 1px solid currentcolor;
+}
+
+.track .measure {
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: var(--ds-font-body-small, 400 11px/14px "Atlassian Sans", sans-serif);
+  font-weight: 653;
+}
+
+.track.late .dimension {
+  color: var(--late);
+  border-color: var(--late-line);
+}
+
+.track.late .dimension::before {
+  border-top: 2px solid var(--late-line);
+  top: 3px;
+}
+
+.track.tight .dimension {
+  color: var(--tight);
+}
+
+.track.fits .dimension {
+  color: var(--fits);
+}
+
+.legend {
+  margin-bottom: var(--ds-space-150, 12px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-075, 6px);
+  color: var(--quiet);
+  font: var(--ds-font-body-small, 400 12px/16px "Atlassian Sans", sans-serif);
+}
+
+.legend .key {
+  display: inline-block;
+  margin-left: var(--ds-space-100, 8px);
+}
+
+.legend .key:first-child {
+  margin-left: 0;
+}
+
+.legend .key.promise,
+.legend .key.likely {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend .key.promise {
+  border: 2px solid var(--ds-border-bold, #7d818a);
+}
+
+.legend .key.likely {
+  background: var(--ink);
+}
+
+.legend .key.need {
+  width: 3px;
+  height: 14px;
+  background: var(--ink);
+}
+
+/* Words for state */
+
+.gap {
+  font-weight: 653;
+  white-space: nowrap;
+}
+
+.gap.late {
+  color: var(--late);
+}
+
+.gap.tight {
+  color: var(--tight);
+}
+
+.gap.fits,
+.gap.arrived {
+  color: var(--fits);
+}
+
+.gap.unknown {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.lozenge {
+  flex: none;
+  padding: 0 var(--ds-space-050, 4px);
+  border-radius: 3px;
+  font: var(--ds-font-body-small, 653 11px/16px "Atlassian Sans", sans-serif);
+  font-weight: 653;
+  background: var(--ds-background-neutral, #0515240f);
+  color: var(--ds-text-subtle, #505258);
+}
+
+.lozenge.success {
+  background: var(--ds-background-success, #efffd6);
+  color: var(--ds-text-success, #4c6b1f);
+}
+
+.lozenge.warning {
+  background: var(--ds-background-warning, #fff5db);
+  color: var(--ds-text-warning, #a54800);
+}
+
+.lozenge.danger {
+  background: var(--ds-background-danger, #ffeceb);
+  color: var(--ds-text-danger, #ae2e24);
+}
+
+/* Build chain */
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-050, 4px) var(--ds-space-300, 24px);
+}
+
+.step {
+  position: relative;
+  display: grid;
+  max-width: 24ch;
+}
+
+.step + .step::before {
+  content: "→";
+  position: absolute;
+  left: calc(-1 * var(--ds-space-200, 16px));
+  color: var(--quiet);
+}
+
+.step.late > a {
+  color: var(--late);
+}
+
+.step strong {
+  color: var(--late);
+}
+
+/* Decisions */
+
+.cards {
+  display: grid;
+  gap: var(--ds-space-150, 12px);
+}
+
+.card {
+  display: grid;
+  gap: var(--ds-space-100, 8px);
+  padding: var(--ds-space-150, 12px);
+  border: 1px solid var(--ds-border, #0b120e24);
+  border-left: 3px solid var(--ds-border-warning, #e06c00);
+  border-radius: 4px;
+  background: var(--ds-surface-raised, #fff);
+}
+
+.card-title {
+  font-weight: 653;
+}
+
+.order {
+  margin-bottom: var(--ds-space-050, 4px);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-100, 8px);
+}
+
+.button {
+  font: inherit;
+  font-weight: 500;
+  padding: var(--ds-space-075, 6px) var(--ds-space-150, 12px);
+  border-radius: 3px;
+  border: 0;
+  cursor: pointer;
+  color: var(--ds-text-subtle, #505258);
+  background: var(--ds-background-neutral, #0515240f);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--ds-background-neutral-hovered, #0b120e24);
+}
+
+.button.primary {
+  color: var(--ds-text-inverse, #fff);
+  background: var(--ds-background-brand-bold, #1868db);
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--ds-background-brand-bold-hovered, #1558bc);
+}
+
+.button.danger {
+  color: var(--ds-text-inverse, #fff);
+  background: var(--ds-background-danger-bold, #c9372c);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  color: var(--ds-text-disabled, #080f214a);
+  background: var(--ds-background-disabled, #17171708);
+}
+
+.confirm,
+.correction {
+  display: grid;
+  gap: var(--ds-space-100, 8px);
+  padding: var(--ds-space-150, 12px);
+  border-radius: 4px;
+  background: var(--ds-background-neutral-subtle-hovered, #0515240f);
+  max-width: 60ch;
+}
+
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ds-space-050, 4px);
+}
+
+legend,
+label {
+  font: var(--ds-font-body-small, 653 12px/16px "Atlassian Sans", sans-serif);
+  font-weight: 653;
+  color: var(--ds-text-subtle, #505258);
+}
+
+.check {
+  display: flex;
+  gap: var(--ds-space-075, 6px);
+  font-weight: 400;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+input[type="text"],
+input:not([type]),
+input[type="date"],
+input[type="number"] {
+  font: inherit;
+  padding: var(--ds-space-075, 6px) var(--ds-space-100, 8px);
+  border: 1px solid var(--ds-border-input, #8c8f97);
+  border-radius: 3px;
+  background: var(--ds-background-input, #fff);
+  color: var(--ink);
+  max-width: 100%;
+}
+
+.outcome.ok {
+  color: var(--fits);
+}
+
+.outcome.bad {
+  color: var(--late);
+}
+
+/* Board */
+
+.tabs {
+  display: flex;
+  gap: var(--ds-space-200, 16px);
+  border-bottom: 2px solid var(--rule);
+}
+
+.tab {
+  font: inherit;
+  font-weight: 500;
+  border: 0;
+  background: none;
+  color: var(--ds-text-subtle, #505258);
+  padding: var(--ds-space-100, 8px) 0;
+  margin-bottom: -2px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ds-text-selected, #1868db);
+  border-bottom-color: var(--ds-border-selected, #1868db);
+}
+
+.group {
+  margin-top: var(--ds-space-300, 24px);
+}
+
+table.board {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.board th {
+  text-align: left;
+  vertical-align: bottom;
+  color: var(--quiet);
+  font: var(--ds-font-body-small, 653 12px/16px "Atlassian Sans", sans-serif);
+  font-weight: 653;
+  padding: var(--ds-space-050, 4px) var(--ds-space-100, 8px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.board td {
+  vertical-align: middle;
+  padding: var(--ds-space-100, 8px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.board th:first-child,
+.board td:first-child {
+  padding-left: 0;
+}
+
+.board .track-col {
+  width: 45%;
+  min-width: 240px;
+}
+
+.loading {
+  display: flex;
+  gap: 6px;
+  padding: var(--ds-space-200, 16px) 0;
+}
+
+.loading span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--quiet);
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading span {
+    animation: pulse 900ms ease-in-out infinite alternate;
+  }
+
+  .loading span:nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  .loading span:nth-child(3) {
+    animation-delay: 300ms;
+  }
+
+  @keyframes pulse {
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .board .track-col {
+    display: none;
+  }
+}

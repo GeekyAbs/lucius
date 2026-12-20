@@ -16,8 +16,10 @@ catalog:
   "@forge/teamwork-graph": ^5.5.0
   "@types/node": ^26.6.12
   "@types/react": ^18.3.33
+  "@types/react-dom": ^18.3.7
   knip: ^6.56.2
   react: ^18.3.1
+  react-dom: ^18.3.1
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4000
   vite-plus: 1.11.0

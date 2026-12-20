@@ -21,7 +21,7 @@ Core writes a request only when Connect's marker lists that kind:
 - **track**: when a supplier's reply or call gives a tracking number.
 - **quote**: only when a buyer asks, because it tells another company what you need. Alternates are the `alternates` list on the supplier record.
 
-A buyer can ask for a call or a quote from the PO panel (#2).
+A buyer asks for a call or a quote from the PO panel.
 
 ## Connect answers: a comment with a machine block
 

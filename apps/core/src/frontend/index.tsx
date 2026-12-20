@@ -45,7 +45,10 @@ function useAction() {
 }
 
 /** Loads on mount and whenever `version` changes; an answer to an older request is dropped. */
-function useLoaded<N extends "getSetupChecks" | "listSimulatorReplies">(name: N, version: number) {
+function useLoaded<N extends "getSetupChecks" | "listSimulatorReplies" | "listSuppliers">(
+  name: N,
+  version: number,
+) {
   const [data, setData] = useState<ResolverOutput<N> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -94,13 +97,19 @@ const STATUS = {
   manual: <Lozenge>Check yourself</Lozenge>,
 };
 
-const Setup = ({ version }: { version: number }) => {
+const Setup = ({ version, onChanged }: { version: number; onChanged: () => void }) => {
   const { data: checks, error } = useLoaded("getSetupChecks", version);
+  const shown = useAction();
+  const showPanels = () =>
+    shown.run(async () => {
+      await invoke("showPanels", {});
+      onChanged();
+    });
   return (
     <Section
       title="Setup"
       intro="Work through these once, from top to bottom. The last two are optional."
-      error={error}
+      error={error ?? shown.error}
     >
       {checks ? (
         <DynamicTable
@@ -116,7 +125,22 @@ const Setup = ({ version }: { version: number }) => {
             cells: [
               { key: "step", content: <Text weight="medium">{title}</Text> },
               { key: "status", content: STATUS[status] },
-              { key: "how", content: <Text>{detail}</Text> },
+              {
+                key: "how",
+                content:
+                  id === "panels" && status === "todo" ? (
+                    <Stack space="space.100">
+                      <Text>{detail}</Text>
+                      <Inline>
+                        <LoadingButton isLoading={shown.busy} onClick={showPanels}>
+                          Show the panels
+                        </LoadingButton>
+                      </Inline>
+                    </Stack>
+                  ) : (
+                    <Text>{detail}</Text>
+                  ),
+              },
             ],
           }))}
         />
@@ -137,6 +161,8 @@ const DemoData = ({ onLoaded }: { onLoaded: () => void }) => {
         latest = await invoke("seedWorld", {});
         setProgress(latest);
       } while (!latest.done);
+      // The panels show on every work item only once pinned, so a judge sees them straight away.
+      await invoke("showPanels", {}).catch(() => undefined);
       onLoaded();
       await invoke("syncGraph", {});
     });
@@ -172,21 +198,40 @@ const DemoData = ({ onLoaded }: { onLoaded: () => void }) => {
   );
 };
 
+const read = ({ changes, unclear }: ResolverOutput<"simulateReply">) =>
+  [
+    changes.length === 1 ? "1 change" : `${changes.length} changes`,
+    unclear.length > 0 && `${unclear.length} left for you to decide`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
 const Replies = ({ version }: { version: number }) => {
   const { data: replies, error } = useLoaded("listSimulatorReplies", version);
+  const sent = useAction();
+  const [sending, setSending] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Record<string, string>>({});
+  const send = (beat: string, poKey: string, text: string) => {
+    setSending(beat);
+    void sent.run(async () => {
+      const result = await invoke("simulateReply", { poKey: poKey as never, text });
+      setOutcome((was) => ({ ...was, [beat]: `Read: ${read(result)}.` }));
+    });
+  };
   return (
     <Section
       title="Supplier replies to try"
-      intro="One reply for each thing suppliers do. Send one as the supplier on its purchase order and watch the plan move."
-      error={error}
+      intro="One reply for each thing suppliers do. Send one as the supplier on its purchase order and watch the plan move. It goes in as an internal note, so no email is sent."
+      error={error ?? sent.error}
     >
       {replies ? (
         <DynamicTable
           head={{
             cells: [
-              { key: "beat", content: "Shows", width: 20 },
-              { key: "po", content: "Purchase order", width: 20 },
-              { key: "text", content: "Reply", width: 60 },
+              { key: "beat", content: "Shows", width: 15 },
+              { key: "po", content: "Purchase order", width: 15 },
+              { key: "text", content: "Reply", width: 50 },
+              { key: "send", content: "", width: 20 },
             ],
           }}
           rows={replies.map(({ beat, poKey, poNumber, text }) => ({
@@ -198,8 +243,83 @@ const Replies = ({ version }: { version: number }) => {
                 content: poKey ? <Link href={`/browse/${poKey}`}>{poNumber}</Link> : poNumber,
               },
               { key: "text", content: <Text>{text}</Text> },
+              {
+                key: "send",
+                content: poKey ? (
+                  <Stack space="space.050">
+                    <LoadingButton
+                      isLoading={sent.busy && sending === beat}
+                      isDisabled={(sent.busy && sending !== beat) || Boolean(outcome[beat])}
+                      onClick={() => send(beat, poKey, text)}
+                    >
+                      Send as supplier
+                    </LoadingButton>
+                    {outcome[beat] && <Text>{outcome[beat]}</Text>}
+                  </Stack>
+                ) : null,
+              },
             ],
           }))}
+        />
+      ) : (
+        !error && <Spinner />
+      )}
+    </Section>
+  );
+};
+
+const AUTONOMY = [
+  { value: "lead", label: "Lucius" },
+  { value: "assist", label: "A buyer, from the digest" },
+  { value: "off", label: "Nobody" },
+] as const;
+
+const Suppliers = ({ version, onChanged }: { version: number; onChanged: () => void }) => {
+  const { data: suppliers, error } = useLoaded("listSuppliers", version);
+  const saved = useAction();
+  const choose = (supplier: ResolverOutput<"listSuppliers">[number], autonomy: string) =>
+    saved.run(async () => {
+      // One choice for the whole supplier, as the Rovo action does: per-playbook exceptions go.
+      await invoke("saveSupplier", {
+        ...supplier,
+        autonomy: autonomy as typeof supplier.autonomy,
+        playbooks: {},
+      });
+      onChanged();
+    });
+  return (
+    <Section
+      title="Who chases each supplier"
+      intro="Lucius emails a late supplier itself and applies clear answers. A buyer gets the late lines in their daily digest and chases them from the order. Nobody turns chasing off for that supplier."
+      error={error ?? saved.error}
+    >
+      {suppliers ? (
+        <DynamicTable
+          head={{
+            cells: [
+              { key: "name", content: "Supplier", width: 50 },
+              { key: "autonomy", content: "Chased by", width: 50 },
+            ],
+          }}
+          rows={suppliers.map((supplier) => ({
+            key: supplier.id,
+            cells: [
+              { key: "name", content: <Text weight="medium">{supplier.name}</Text> },
+              {
+                key: "autonomy",
+                content: (
+                  <Select
+                    aria-label={`Who chases ${supplier.name}`}
+                    options={[...AUTONOMY]}
+                    value={AUTONOMY.find(({ value }) => value === supplier.autonomy) ?? null}
+                    isDisabled={saved.busy}
+                    onChange={(option: { value: string }) => void choose(supplier, option.value)}
+                  />
+                ),
+              },
+            ],
+          }))}
+          emptyView={<Text>Load the demo data, or add suppliers, to set this.</Text>}
         />
       ) : (
         !error && <Spinner />
@@ -306,9 +426,10 @@ const AdminPage = () => {
   const changed = () => setVersion((current) => current + 1);
   return (
     <Stack space="space.400">
-      <Setup version={version} />
+      <Setup version={version} onChanged={changed} />
       <DemoData onLoaded={changed} />
       <Replies version={version} />
+      <Suppliers version={version} onChanged={changed} />
       <Scorecard onPublished={changed} />
       <Teams />
     </Stack>

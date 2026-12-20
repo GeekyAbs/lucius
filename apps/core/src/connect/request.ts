@@ -123,7 +123,7 @@ export interface BuyerDeps extends ConnectDeps {
   canEdit(poKey: string): Promise<boolean>;
 }
 
-/** The `requestConnect` resolver. TODO(#2): wire it to the PO panel's buttons. */
+/** The `requestConnect` resolver. */
 export async function requestFromBuyer(
   deps: BuyerDeps,
   {

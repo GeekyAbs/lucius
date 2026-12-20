@@ -12,5 +12,5 @@ Two Forge apps that chase late hardware suppliers from Jira Service Management, 
 - **`apps/core` makes no external calls** (no fetch domains, no remotes, static web triggers only) so it stays Runs on Atlassian. External work belongs in `apps/connect`, which reaches core only through PO comments in the format in `docs/connect-protocol.md`.
 - **Others may push commits to your branch** before merge: `git pull` before you continue, never force-push.
 - **Demo data is fictional** (`docs/demo-world.md`). No real companies, people, emails or phone numbers anywhere in the repo.
-- **UI Kit by default;** Custom UI only for the slip-chain view.
+- **UI Kit by default;** Custom UI only for the order panel, build panel and supply board, which draw dates on an axis.
 - **`just check-ci` and `just test` pass before you push.** Forge apps ship `bundle/index.cjs` from `vp pack` (manual packaging); keep handlers CommonJS-compatible and dependencies inlined.

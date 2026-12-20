@@ -12,4 +12,5 @@ export { onPlanChange } from "./triggers/plan.ts";
 export { onDigest, onWatch } from "./triggers/schedule.ts";
 export { onConfirm } from "./webtriggers/confirm.ts";
 export { adminResolver } from "./admin/resolver.ts";
+export { panelResolver } from "./panels/resolver.ts";
 export { onGraphConnection } from "./graph/deps.ts";

@@ -1,7 +1,5 @@
 export { adfToText } from "./reader/adf.ts";
-export { actions } from "./api/actions.ts";
-export type { ActionInput, ActionKey, ActionOutput } from "./api/actions.ts";
-export { PoView, resolvers } from "./api/resolvers.ts";
+export { SupplierRow, resolvers } from "./api/resolvers.ts";
 export type { ResolverInput, ResolverName, ResolverOutput } from "./api/resolvers.ts";
 export { Change, ReaderOutput, ReaderResult, Unclear, readerJsonSchema } from "./reader/change.ts";
 export type { ChangeKind } from "./reader/change.ts";
@@ -64,11 +62,14 @@ export {
   planKindLabel,
 } from "./model/plan.ts";
 export type { BlockedItem } from "./model/plan.ts";
+export { Part, PartRisk, WorkItem, byRisk, partRisk } from "./model/risk.ts";
 export {
+  Channel,
   LineProperty,
   LineSnapshot,
   LineStatus,
   PoProperty,
+  Said,
   isCancelled,
   overOrder,
   withinOrder,

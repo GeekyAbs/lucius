@@ -362,7 +362,13 @@ async function confirmReviewCard(
       const what = value === undefined ? "change" : "corrected value";
       throw new ActionInputError(`The ${what} is rejected: ${problem}.`);
     }
-    ({ moved } = await applyToLines(deps.plan, { poKey: card.poKey, ...loaded }, [change]));
+    ({ moved } = await applyToLines(
+      deps.plan,
+      { poKey: card.poKey, ...loaded },
+      [change],
+      card.channel,
+      IsoDate.parse(card.createdAt.slice(0, 10)),
+    ));
     const chase = await deps.chase.getState(card.poKey);
     // Only the check-backs: the buyer decided, the supplier did not write.
     const { checkBack } = afterReply(chase, [change], deps.now());

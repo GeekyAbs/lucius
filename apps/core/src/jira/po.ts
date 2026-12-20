@@ -22,6 +22,21 @@ export async function commentText(issueKey: string, commentId: string): Promise<
   return adfToText(body);
 }
 
+/** A child work item as a PO line, or null when it is not one, or was taken off the order. */
+export function toLine(issue: {
+  key: string;
+  fields: { duedate?: string | null; resolution?: { name?: string } | null };
+  properties?: Record<string, unknown>;
+}): LineSnapshot | null {
+  if (isCancelled(issue.fields.resolution?.name)) return null;
+  const line = LineSnapshot.safeParse({
+    ...(issue.properties?.[PROPERTY.line] as object),
+    key: issue.key,
+    promised: IsoDate.safeParse(issue.fields.duedate).data ?? null,
+  });
+  return line.data ?? null;
+}
+
 export interface LoadedPo {
   po: PoProperty;
   lines: LineSnapshot[];
@@ -70,15 +85,7 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
   } while (nextPageToken);
 
   const onOrder = issues.filter(({ fields }) => !isCancelled(fields.resolution?.name));
-  const lines = onOrder.flatMap((issue) => {
-    const due = IsoDate.safeParse(issue.fields.duedate);
-    const line = LineSnapshot.safeParse({
-      ...(issue.properties?.[PROPERTY.line] as object),
-      key: issue.key,
-      promised: due.success ? due.data : null,
-    });
-    return line.success ? [line.data] : [];
-  });
+  const lines = onOrder.flatMap((issue) => toLine(issue) ?? []);
   const closedOn = new Map(
     onOrder.flatMap(({ key, fields }): [string, IsoDate][] => {
       const day = IsoDate.safeParse(fields.statuscategorychangedate?.slice(0, 10));

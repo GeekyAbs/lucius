@@ -1,5 +1,6 @@
 import { storageKey, tooSoon, type DueLine, type BuildAsk } from "@lucius/domain";
 import { logFailure } from "../log.ts";
+import { verb } from "../plan/notes.ts";
 import { surveyPo, type SurveyDeps, type SurveyedPo } from "./survey.ts";
 
 export interface Email {
@@ -44,8 +45,8 @@ function compose(pos: readonly DigestPo[], now: Date): Email | null {
       "Review cards waiting for you",
       pos.flatMap((found) =>
         found.cards.map(
-          ({ change, reasons }) =>
-            `${name(found)}: ${change.kind} on ${change.lineKey}, ${reasons.join("; ")}. Supplier wrote: "${oneLine(change.evidence)}"`,
+          ({ change, reasons, channel }) =>
+            `${name(found)}: ${change.kind} on ${change.lineKey}, ${reasons.join("; ")}. Supplier ${verb(channel)}: "${oneLine(change.evidence)}"`,
         ),
       ),
     ],

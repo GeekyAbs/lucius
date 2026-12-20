@@ -7,5 +7,14 @@
     "allowJs": true
   },
   // `forge lint` reads the built files too, and stops on any file that is not listed here.
-  "include": ["src", ".admin/**/*.js", "bundle", "vite.config.ts", "vite.frontend.config.ts"]
+  "include": [
+    "src",
+    ".admin/**/*.js",
+    ".ui/**/*.js",
+    "bundle",
+    "vite.config.ts",
+    "vite.frontend.config.ts",
+    "vite.ui.config.ts"
+  ],
+  "exclude": ["src/ui"]
 }

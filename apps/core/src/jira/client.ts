@@ -31,6 +31,7 @@ interface JiraIssueFields {
   labels?: string[];
   parent?: { key: string; fields?: JiraIssueFields };
   subtasks?: { key: string; fields?: JiraIssueFields }[];
+  resolution?: { name?: string } | null;
   [customField: `customfield_${string}`]: unknown;
 }
 
@@ -38,6 +39,8 @@ export interface JiraIssue {
   id: string;
   key: string;
   fields: JiraIssueFields;
+  /** Entity properties, when the search asked for them. Anyone can edit them, so parse before use. */
+  properties?: Record<string, unknown>;
 }
 
 export interface CommentResult {
@@ -57,6 +60,7 @@ const ISSUE_FIELDS = [
   "labels",
   "parent",
   "subtasks",
+  "resolution",
 ] as const;
 
 interface RequestOptions {
@@ -106,7 +110,7 @@ export interface SearchResult {
 export async function searchIssues(
   jql: string,
   maxResults = 50,
-  { asApp = false }: { asApp?: boolean } = {},
+  { asApp = false, properties }: { asApp?: boolean; properties?: string[] } = {},
 ): Promise<SearchResult> {
   const issues: JiraIssue[] = [];
   let nextPageToken: string | undefined;
@@ -122,6 +126,7 @@ export async function searchIssues(
       body: {
         jql,
         fields: [...ISSUE_FIELDS],
+        ...(properties ? { properties } : {}),
         maxResults: Math.min(100, maxResults - issues.length),
         ...(nextPageToken ? { nextPageToken } : {}),
       },

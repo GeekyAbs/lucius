@@ -11,6 +11,7 @@ import {
   IsoDate,
   IsoDateTime,
   type Change,
+  type Channel,
   type CheckedReply,
   type HistoryEvent,
   type IssueKey,
@@ -25,7 +26,7 @@ import type { JiraIssue } from "../jira/client.ts";
 import { blockedIssueKeys } from "../jira/links.ts";
 import { logFailure } from "../log.ts";
 import { loadBlockedItems } from "./graph.ts";
-import { ownerNote, poNote, type Channel, type ReplySummary } from "./notes.ts";
+import { ownerNote, poNote, type ReplySummary } from "./notes.ts";
 
 /** Everything apply touches. Writes run as the app: a trigger has no user. */
 export interface PlanDeps {
@@ -58,7 +59,9 @@ export async function applyToLines(
   deps: PlanDeps,
   { poKey, po, lines }: Po,
   changes: readonly Change[],
-  { quoted = true, channel }: { quoted?: boolean; channel?: Channel } = {},
+  channel: Channel = "reply",
+  /** The day the supplier said it; a buyer approving a card later is not a new statement. */
+  saidOn?: IsoDate,
 ): Promise<Omit<ReplySummary, "cards" | "unclear">> {
   const applied: ReplySummary["applied"] = [];
   const moved: string[] = [];
@@ -85,7 +88,16 @@ export async function applyToLines(
     const room = rooms.get(line.key);
     const { line: changed, slipDays } = applyChanges(line, changes, room?.until);
     if (changed === line) continue;
-    const next = { ...changed, predicted: predictDate(changed.promised, drift, today) };
+    // The date is what people ask about, so its sentence wins over the others.
+    const mine = changes.filter(({ lineKey }) => lineKey === line.key);
+    const told = mine.find(({ kind }) => kind === "ship_date") ?? mine[0];
+    // They pressed a button in the email, so there are no words to show.
+    const quote = channel === "link" ? null : (told?.evidence ?? null);
+    const next = {
+      ...changed,
+      predicted: predictDate(changed.promised, drift, today),
+      said: { quote, channel, on: saidOn ?? today },
+    };
     // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;
     if (slipDays > 0 && next.promised) {
@@ -123,14 +135,13 @@ export async function applyToLines(
     });
     if (!slip) continue;
 
-    const quote = changes.find((c) => c.lineKey === line.key && c.kind === "ship_date");
     const cause = {
       poNumber: po.poNumber,
       lineNo: line.lineNo,
       partNumber: line.partNumber,
       supplier: await deps.supplierName(po),
-      quote: quoted ? (quote?.evidence ?? null) : null,
-      ...(channel ? { channel } : {}),
+      quote,
+      channel,
     };
     for (const item of slip.affected) {
       try {
@@ -165,27 +176,25 @@ export async function applyReply(
     commentId,
     change,
     reasons,
+    channel,
     status: "open",
     createdAt,
   }));
   for (const card of cards) await deps.saveCard(card);
 
   const summary: ReplySummary = {
-    ...(await applyToLines(deps, target, apply, { channel })),
+    ...(await applyToLines(deps, target, apply, channel)),
     cards,
     unclear: checked.result.unclear.map((entry) => entry.question),
   };
-  const note = poNote(summary, { channel });
+  const note = poNote(summary, channel);
   if (note) await deps.comment(target.poKey, note, true);
   return summary;
 }
 
 /** A supplier's answer on the confirm page. They pressed a button, so nobody is shown a quote. */
 export async function applyLinkAnswer(deps: PlanDeps, target: Po, change: Change): Promise<void> {
-  const summary = await applyToLines(deps, target, [change], { quoted: false });
-  const note = poNote(
-    { ...summary, cards: [], unclear: [] },
-    { heading: "The supplier answered through the link in the chase email." },
-  );
+  const summary = await applyToLines(deps, target, [change], "link");
+  const note = poNote({ ...summary, cards: [], unclear: [] }, "link");
   if (note) await deps.comment(target.poKey, note, true);
 }

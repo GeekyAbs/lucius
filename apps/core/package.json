@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vp pack && vp build --config vite.frontend.config.ts",
+    "build": "vp pack && vp build --config vite.frontend.config.ts && vp build --config vite.ui.config.ts",
     "dev": "vp pack --watch",
-    "typecheck": "tsc"
+    "typecheck": "tsc && tsc -p src/ui"
   },
   "devDependencies": {
     "@forge/api": "catalog:",
@@ -19,7 +19,9 @@
     "@lucius/domain": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "react": "catalog:",
+    "react-dom": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
