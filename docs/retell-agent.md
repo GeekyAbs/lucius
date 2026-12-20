@@ -68,7 +68,5 @@ If the tracking fields are empty, do not mention tracking at the start. Instead 
 ## Agent settings
 
 - Language `en-US`, a professional voice.
-- `begin_message` is set per call by the code, not in the dashboard.
-- Webhook events: `call_analyzed` only, to the Connect web trigger URL.
-- Keep the call short: a few minutes at most, and end after a short silence.
+- The code sets these on every call, so the dashboard values do not matter: the opening line, the webhook (`call_analyzed` only), a five-minute limit and hanging up after 30 seconds of silence.
 - Add an `end_call` tool described as "end after the supplier confirms the summary and has nothing else".

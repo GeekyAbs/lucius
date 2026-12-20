@@ -17,7 +17,7 @@ Connect picks it up (trigger or schedule), does the work, and answers once per `
 
 ## Connect answers: a comment with a machine block
 
-A normal readable comment for people, ending in a fenced block core parses without the LLM:
+An internal comment, so the supplier never sees it: readable text for people, ending in a fenced block core parses without the LLM:
 
 ````
 Called the motor controller supplier (AI assistant for the Kestrel buyer). They confirmed 40 of 60 ship 30 Dec.
@@ -32,7 +32,9 @@ Called the motor controller supplier (AI assistant for the Kestrel buyer). They 
 
 Post the block as an ADF `codeBlock` with `language: "lucius"`. Core reads the comment with `adfToText` and `parseLuciusBlock`, which takes the last `lucius` block and returns null if it is missing or does not match `ConnectResult`. `transcriptUrl` must be https.
 
-Evidence quotes the transcript or source exactly, as with email replies. Radar alerts use `source: "radar"` and may arrive with no `requestId`.
+Evidence quotes the supplier exactly, as with email replies; on a call only the supplier's own turns count, never the assistant's. Radar alerts use `source: "radar"`, arrive with no `requestId` and no `changes`, and quote the article in the text.
+
+With `source: "quote"` the changes are what an alternate supplier offered, not a change to this PO. Show them, never apply them.
 
 ## What core puts in a request
 
