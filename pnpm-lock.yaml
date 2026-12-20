@@ -189,6 +189,9 @@ catalogs:
     '@forge/bridge':
       specifier: ^7.5.1
       version: 7.5.1
+    '@forge/events':
+      specifier: ^3.0.13
+      version: 3.0.13
     '@forge/kvs':
       specifier: ^2.1.5
       version: 2.1.5
@@ -248,18 +251,48 @@ importers:
 
   apps/connect:
     devDependencies:
+      '@forge/api':
+        specifier: 'catalog:'
+        version: 8.6.1(typescript@7.0.2)
+      '@forge/bridge':
+        specifier: 'catalog:'
+        version: 7.5.1(@types/react@18.3.33)(react@18.3.1)(typescript@7.0.2)
+      '@forge/events':
+        specifier: 'catalog:'
+        version: 3.0.13(typescript@7.0.2)
+      '@forge/kvs':
+        specifier: 'catalog:'
+        version: 2.1.5(typescript@7.0.2)
+      '@forge/llm':
+        specifier: 'catalog:'
+        version: 1.1.2(typescript@7.0.2)
+      '@forge/react':
+        specifier: 'catalog:'
+        version: 12.6.2(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(typescript@7.0.2)
+      '@forge/resolver':
+        specifier: 'catalog:'
+        version: 2.0.2(typescript@7.0.2)
       '@lucius/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.33
+      react:
+        specifier: 'catalog:'
+        version: 18.3.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.11.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   apps/core:
     devDependencies:
@@ -915,6 +948,14 @@ packages:
 
   '@forge/egress@3.0.2':
     resolution: {integrity: sha512-g9ubkZLjOgh+IpTUJIT+8+SjeYvHtCUgdUyFSmpxqXBEHAtSbPX1bcLah+w/p03kDdJ1SjOZMgZrh47eY7K6sg==}
+    peerDependencies:
+      typescript: '>=5.0.0'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@forge/events@3.0.13':
+    resolution: {integrity: sha512-EaQpcj+UJAFLZmPdlGWHxlikPfisxjs8LT7PpEJCFJZ9BXpXWnRqVe/Tt5v1wyS990IHWgHsYrgKlLxoIydvLQ==}
     peerDependencies:
       typescript: '>=5.0.0'
     peerDependenciesMeta:
@@ -4388,6 +4429,12 @@ snapshots:
       - supports-color
 
   '@forge/egress@3.0.2(typescript@7.0.2)':
+    optionalDependencies:
+      typescript: 7.0.2
+
+  '@forge/events@3.0.13(typescript@7.0.2)':
+    dependencies:
+      '@forge/api': 8.6.1(typescript@7.0.2)
     optionalDependencies:
       typescript: 7.0.2
 

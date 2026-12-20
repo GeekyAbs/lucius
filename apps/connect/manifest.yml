@@ -1,4 +1,26 @@
 modules:
+  llm:
+    - key: connect-llm
+      model:
+        - claude
+  jira:adminPage:
+    - key: connect-admin
+      resource: admin-page
+      render: native
+      title: Lucius Connect
+      resolver:
+        function: admin-resolver
+  scheduledTrigger:
+    - key: request-poller
+      function: poll-requests
+      interval: fiveMinute
+    - key: risk-radar
+      function: run-radar
+      interval: hour
+  consumer:
+    - key: call-result-consumer
+      queue: call-results
+      function: on-call-result
   webtrigger:
     - key: provider-callback
       function: on-callback
@@ -8,6 +30,21 @@ modules:
   function:
     - key: on-callback
       handler: index.onCallback
+    - key: on-call-result
+      handler: index.onCallResult
+      timeoutSeconds: 300
+    - key: admin-resolver
+      handler: index.adminResolver
+    - key: poll-requests
+      handler: index.pollRequests
+      timeoutSeconds: 300
+    - key: run-radar
+      handler: index.runRadar
+      timeoutSeconds: 300
+resources:
+  - key: admin-page
+    bundler: manual@2026
+    path: .admin
 app:
   id: ari:cloud:ecosystem::app/9e5ee9dd-90be-4faf-8d7d-7a33a861a327
   runtime:
@@ -20,3 +57,13 @@ app:
 permissions:
   scopes:
     - read:jira-work
+    - read:jira-user
+    - write:jira-work
+    - manage:jira-project
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - address: https://api.retellai.com
+        - address: https://api.shipmenttrackingapi.com
+        - address: https://api.exa.ai

@@ -6,11 +6,24 @@ export type { ResolverInput, ResolverName, ResolverOutput } from "./api/resolver
 export { Change, ReaderOutput, ReaderResult, Unclear, readerJsonSchema } from "./reader/change.ts";
 export type { ChangeKind } from "./reader/change.ts";
 export {
+  ConnectCapability,
   ConnectMarker,
   ConnectRequest,
   ConnectResult,
   parseLuciusBlock,
 } from "./connect/protocol.ts";
+export {
+  CallWindow,
+  ConnectSettings,
+  DEFAULT_CONNECT_SETTINGS,
+  ProjectKey,
+  capabilitiesFor,
+} from "./connect/settings.ts";
+export { capAllows, normalizePhone, recentCalls, withinCallWindow } from "./connect/call.ts";
+export { connectComment } from "./connect/comment.ts";
+export { TrackingCarrier, TrackingStatus, guessCarrier } from "./connect/tracking.ts";
+export { RadarOutput, checkRadar, radarJsonSchema } from "./connect/radar.ts";
+export type { Article, RadarAlert } from "./connect/radar.ts";
 export { changeProblem, checkReaderOutput } from "./reader/check.ts";
 export type { CheckedReply, DropReason } from "./reader/check.ts";
 export { evidenceHolds } from "./reader/evidence.ts";
@@ -56,6 +69,7 @@ export {
   LineSnapshot,
   LineStatus,
   PoProperty,
+  isCancelled,
   overOrder,
   withinOrder,
 } from "./model/po.ts";

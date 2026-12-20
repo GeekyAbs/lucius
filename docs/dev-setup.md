@@ -41,7 +41,7 @@ just tunnel core                 # rebuild on save + forge tunnel
 just logs core
 ```
 
-Same commands with `connect`. After adding scopes or modules: `forge deploy`, then `forge install --upgrade` in the app folder. With `asUser()`, a call that lacks a scope fails as "Authentication required" and Jira keeps asking to allow access, so check the endpoint's scopes first. Secrets: `forge variables set --encrypt NAME value`.
+Same commands with `connect`. After adding scopes or modules: `forge deploy`, then `forge install --upgrade` in the app folder. With `asUser()`, a call that lacks a scope fails as "Authentication required" and Jira keeps asking to allow access, so check the endpoint's scopes first. Secrets: `forge variables set --encrypt NAME`, which asks for the value.
 
 ## Email loop gotchas
 

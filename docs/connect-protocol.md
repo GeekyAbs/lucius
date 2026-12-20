@@ -17,7 +17,7 @@ Connect picks it up (trigger or schedule), does the work, and answers once per `
 
 ## Connect answers: a comment with a machine block
 
-A normal readable comment for people, ending in a fenced block core parses without the LLM:
+An internal comment, so the supplier never sees it: readable text for people, ending in a fenced block core parses without the LLM:
 
 ````
 Called the motor controller supplier (AI assistant for the Kestrel buyer). They confirmed 40 of 60 ship 30 Dec.
@@ -32,8 +32,36 @@ Called the motor controller supplier (AI assistant for the Kestrel buyer). They 
 
 Post the block as an ADF `codeBlock` with `language: "lucius"`. Core reads the comment with `adfToText` and `parseLuciusBlock`, which takes the last `lucius` block and returns null if it is missing or does not match `ConnectResult`. `transcriptUrl` must be https.
 
-Evidence quotes the transcript or source exactly, as with email replies. Radar alerts use `source: "radar"` and may arrive with no `requestId`.
+Evidence quotes the supplier exactly, as with email replies; on a call only the supplier's own turns count, never the assistant's. Radar alerts use `source: "radar"`, carry `requestId: null` and `changes: []`, and quote the article in the text.
+
+With `source: "quote"` the changes are what an alternate supplier offered, not a change to this PO. Show them, never apply them.
+
+## What core puts in a request
+
+Beyond the common fields, each kind carries what Connect cannot read from Jira (Forge storage is per app):
+
+- **call**: `supplier: { name, timezone, contactName, phone }`, optionally `buyer: { name }` so the assistant can say who it calls for.
+- **track**: `tracking: [{ lineKey, carrier, number }]` (`carrier` may be null; Connect guesses from the number).
+- **quote**: `alternates: [{ name, timezone, contactName, phone }]`; Connect calls the first one.
+
+Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing: a call with no supplier phone is reported on the PO (the admin page's test phone is only for its test button), and a call whose supplier time zone is missing or invalid is skipped rather than dialled at an assumed hour. A quote calls the first alternate that has a usable phone number, not strictly the first entry.
+
+The request property is not signed: Connect trusts Jira's permission boundary. Anyone who can edit a PO in the Procurement project can write it, so keep Edit issues on that project limited to people who should be able to direct a call.
+
+## Supplier directory
+
+Supplier records live in core's app storage, which Connect cannot read. Core mirrors them to the Procurement project property `lucius.suppliers` (an array of `Supplier`) so the scheduled risk radar knows each supplier's country. No directory, no radar alerts.
+
+## Connect providers
+
+Set with `forge variables set --encrypt NAME`, which asks for the value:
+
+- `RETELL_API_KEY`, `RETELL_AGENT_ID`, `RETELL_FROM_NUMBER` for supplier calls.
+- `SHIPMENT_TRACKING_API_KEY` for tracking checks (shipmenttrackingapi.com).
+- `EXA_API_KEY` for the risk radar.
+
+Egress is allowlisted in `apps/connect/manifest.yml` to those three hosts.
 
 ## Installed marker
 
-On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: its own `accountId`, `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Writing a project property needs the `write:jira-work` scope and Administer projects on Procurement, so Connect writes it from its admin page as the admin (`asUser()`). Core trusts a ` ```lucius ` block only when the comment author is that `accountId`; anyone else's block is ignored. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".
+On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: its own `accountId`, `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Writing a project property needs the `manage:jira-project` scope and Administer projects on Procurement, so Connect writes it from its admin page as the admin (`asUser()`). Core trusts a ` ```lucius ` block only when the comment author is that `accountId`; anyone else's block is ignored. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".
