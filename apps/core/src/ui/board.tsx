@@ -100,7 +100,7 @@ function GroupTable({ group }: { group: Group }) {
   );
 }
 
-const WHO = { lead: "On its own", assist: "After you approve", off: "Never" };
+const WHO = { lead: "Lucius", assist: "A buyer, from the digest", off: "Nobody" };
 
 function Suppliers({ rows }: { rows: SupplierRow[] }) {
   return (
@@ -111,7 +111,7 @@ function Suppliers({ rows }: { rows: SupplierRow[] }) {
           <th scope="col">Open lines</th>
           <th scope="col">Usually delivers</th>
           <th scope="col">Answers within</th>
-          <th scope="col">Lucius chases</th>
+          <th scope="col">Chased by</th>
         </tr>
       </thead>
       <tbody>

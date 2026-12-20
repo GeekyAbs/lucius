@@ -45,7 +45,10 @@ function useAction() {
 }
 
 /** Loads on mount and whenever `version` changes; an answer to an older request is dropped. */
-function useLoaded<N extends "getSetupChecks" | "listSimulatorReplies">(name: N, version: number) {
+function useLoaded<N extends "getSetupChecks" | "listSimulatorReplies" | "listSuppliers">(
+  name: N,
+  version: number,
+) {
   const [data, setData] = useState<ResolverOutput<N> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -265,6 +268,61 @@ const Replies = ({ version }: { version: number }) => {
   );
 };
 
+const AUTONOMY = [
+  { value: "lead", label: "Lucius" },
+  { value: "assist", label: "A buyer, from the digest" },
+  { value: "off", label: "Nobody" },
+] as const;
+
+const Suppliers = ({ version, onChanged }: { version: number; onChanged: () => void }) => {
+  const { data: suppliers, error } = useLoaded("listSuppliers", version);
+  const saved = useAction();
+  const choose = (supplier: ResolverOutput<"listSuppliers">[number], autonomy: string) =>
+    saved.run(async () => {
+      await invoke("saveSupplier", { ...supplier, autonomy: autonomy as typeof supplier.autonomy });
+      onChanged();
+    });
+  return (
+    <Section
+      title="Who chases each supplier"
+      intro="Lucius emails a late supplier itself and applies clear answers. A buyer gets the late lines in their daily digest and chases them from the order. Nobody turns chasing off for that supplier."
+      error={error ?? saved.error}
+    >
+      {suppliers ? (
+        <DynamicTable
+          head={{
+            cells: [
+              { key: "name", content: "Supplier", width: 50 },
+              { key: "autonomy", content: "Chased by", width: 50 },
+            ],
+          }}
+          rows={suppliers.map((supplier) => ({
+            key: supplier.id,
+            cells: [
+              { key: "name", content: <Text weight="medium">{supplier.name}</Text> },
+              {
+                key: "autonomy",
+                content: (
+                  <Select
+                    aria-label={`Who chases ${supplier.name}`}
+                    options={[...AUTONOMY]}
+                    value={AUTONOMY.find(({ value }) => value === supplier.autonomy) ?? null}
+                    isDisabled={saved.busy}
+                    onChange={(option: { value: string }) => void choose(supplier, option.value)}
+                  />
+                ),
+              },
+            ],
+          }))}
+          emptyView={<Text>Load the demo data, or add suppliers, to set this.</Text>}
+        />
+      ) : (
+        !error && <Spinner />
+      )}
+    </Section>
+  );
+};
+
 const Scorecard = ({ onPublished }: { onPublished: () => void }) => {
   const [scorecard, setScorecard] = useState<ResolverOutput<"getScorecard"> | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -366,6 +424,7 @@ const AdminPage = () => {
       <Setup version={version} onChanged={changed} />
       <DemoData onLoaded={changed} />
       <Replies version={version} />
+      <Suppliers version={version} onChanged={changed} />
       <Scorecard onPublished={changed} />
       <Teams />
     </Stack>
