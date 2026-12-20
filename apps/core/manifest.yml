@@ -266,9 +266,10 @@ modules:
   graph:connector:
     - key: lucius-supply
       name: Lucius supply
+      # FIXME(connector-icon): Search shows a `resource:` icon as a broken image, so this one is inline.
       icons:
-        light: resource:icons;lucius.svg
-        dark: resource:icons;lucius.svg
+        light: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI1IiBmaWxsPSIjMGM2NmU0IiAvPjxwYXRoIGQ9Ik03IDUuNWgzdjEwaDd2M0g3eiIgZmlsbD0iI2ZmZiIgLz48L3N2Zz4=
+        dark: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI1IiBmaWxsPSIjMGM2NmU0IiAvPjxwYXRoIGQ9Ik03IDUuNWgzdjEwaDd2M0g3eiIgZmlsbD0iI2ZmZiIgLz48L3N2Zz4=
       capabilities:
         replicatesPermissions: false
         syncFidelity: upsert
@@ -341,8 +342,6 @@ resources:
   - key: admin-page
     bundler: manual@2026
     path: .admin
-  - key: icons
-    path: icons
 app:
   id: ari:cloud:ecosystem::app/6243375d-5b24-439a-9f8d-943dd6b9adee
   rovo:

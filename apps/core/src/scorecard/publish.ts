@@ -38,10 +38,9 @@ export async function publishScorecard(
   if (!spaceId) throw new Error(`There is no Confluence space with the key ${spaceKey}.`);
 
   const suppliers = await deps.suppliers();
-  const [history, lines] = await Promise.all([
-    Promise.all(suppliers.map(({ id }) => deps.history(id))),
-    deps.lines(),
-  ]);
+  // Reading the lines records deliveries nobody had noticed yet, so history comes after.
+  const lines = await deps.lines();
+  const history = await Promise.all(suppliers.map(({ id }) => deps.history(id)));
   const now = deps.now().toISOString();
   const scorecard = buildScorecard({
     suppliers,

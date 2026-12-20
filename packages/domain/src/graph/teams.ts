@@ -64,7 +64,7 @@ export const parseTeamsBySpace = (payload: unknown): GraphTeam[] =>
 export const parseSpacesByTeam = (payload: unknown): GraphSpace[] =>
   nodes(payload, "spacesByAtlassianTeam", SpaceNode).map((node) => ({
     ari: node.id,
-    name: node.jiraName ?? node.confluenceName ?? "",
+    name: node.jiraName || node.confluenceName || "an unnamed space",
     kind: node.__typename === "JiraSpace" ? "jira" : "confluence",
   }));
 

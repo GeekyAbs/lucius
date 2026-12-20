@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { SeedState, type Supplier } from "@lucius/domain";
+import { SeedState, type HistoryEvent, type Supplier } from "@lucius/domain";
 import { kestrelWorld } from "@lucius/domain/fixtures";
 import type { SeedDeps } from "../src/demo/deps.ts";
 import { demoLoaded, seedWorld, simulatorReplies } from "../src/demo/seed.ts";
@@ -21,6 +21,8 @@ function site({ msPerIssue = 0 } = {}) {
     desk: { id: "14" } as { id: string } | null,
     locked: false,
     suppliers: [] as Supplier[],
+    history: [] as HistoryEvent[],
+    requests: new Map<string, Parameters<SeedDeps["createRequest"]>[0]>(),
     mirrored: 0,
     lookups: 0,
     pos: new Map<string, unknown>(),
@@ -41,8 +43,9 @@ function site({ msPerIssue = 0 } = {}) {
       if (s.failSave && Object.keys(state.keys).length > 0) throw new Error("storage is down");
       s.state = SeedState.parse(state);
     },
-    async saveSupplier(supplier) {
+    async saveSupplier(supplier, history) {
       s.suppliers.push(supplier);
+      s.history.push(...history);
     },
     async mirrorSuppliers() {
       s.mirrored += 1;
@@ -64,7 +67,11 @@ function site({ msPerIssue = 0 } = {}) {
       );
     },
     createIssue: async (issue) => s.add(issue.projectKey, issue),
-    createRequest: async ({ summary }) => s.add("PRC", { summary }),
+    async createRequest(input) {
+      const key = s.add("PRC", { summary: input.summary });
+      s.requests.set(key, input);
+      return key;
+    },
     async savePo(key, po) {
       s.pos.set(key, po);
     },
@@ -90,10 +97,17 @@ describe("seedWorld", () => {
     expect(calls).toBe(1);
     expect(progress).toEqual({ done: true, created: 54, total: 54, seededOn: TODAY });
     expect(s.suppliers).toHaveLength(6);
+    expect(s.history).toHaveLength(world.history.length);
     expect(s.pos.size).toBe(14);
     expect(s.mirrored).toBe(1);
 
     const keys = s.state?.keys ?? {};
+    expect(s.requests.get(keys["po-jc-1"] ?? "")).toEqual({
+      deskId: "14",
+      typeId: "321",
+      summary: "KR-PO-2041: Motor controllers for EVT",
+      description: expect.stringContaining("KR-PO-2041"),
+    });
     const line = s.made.get(keys["po-jc-1-l1"] ?? "");
     expect(line).toMatchObject({
       projectKey: "PRC",
@@ -140,6 +154,7 @@ describe("seedWorld", () => {
     await loadAll(deps);
     expect(s.made.size).toBe(54);
     expect(s.suppliers).toHaveLength(6);
+    expect(s.history).toHaveLength(world.history.length);
   });
 
   test("starts over when the build space was deleted", async () => {

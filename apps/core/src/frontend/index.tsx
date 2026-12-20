@@ -44,6 +44,27 @@ function useAction() {
   return { busy, error, run };
 }
 
+/** Loads on mount and whenever `version` changes; an answer to an older request is dropped. */
+function useLoaded<N extends "getSetupChecks" | "listSimulatorReplies">(name: N, version: number) {
+  const [data, setData] = useState<ResolverOutput<N> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    invoke(name, {} as ResolverInput<N>).then(
+      (loaded) => {
+        if (!current) return;
+        setData(loaded);
+        setError(null);
+      },
+      (caught: unknown) => current && setError(message(caught)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [name, version]);
+  return { data, error };
+}
+
 const Section = ({
   title,
   intro,
@@ -74,11 +95,7 @@ const STATUS = {
 };
 
 const Setup = ({ version }: { version: number }) => {
-  const [checks, setChecks] = useState<ResolverOutput<"getSetupChecks"> | null>(null);
-  const { error, run } = useAction();
-  useEffect(() => {
-    void run(async () => setChecks(await invoke("getSetupChecks", {})));
-  }, [run, version]);
+  const { data: checks, error } = useLoaded("getSetupChecks", version);
   return (
     <Section
       title="Setup"
@@ -156,11 +173,7 @@ const DemoData = ({ onLoaded }: { onLoaded: () => void }) => {
 };
 
 const Replies = ({ version }: { version: number }) => {
-  const [replies, setReplies] = useState<ResolverOutput<"listSimulatorReplies"> | null>(null);
-  const { error, run } = useAction();
-  useEffect(() => {
-    void run(async () => setReplies(await invoke("listSimulatorReplies", {})));
-  }, [run, version]);
+  const { data: replies, error } = useLoaded("listSimulatorReplies", version);
   return (
     <Section
       title="Supplier replies to try"
@@ -260,7 +273,7 @@ const Teams = () => {
         <Label labelFor="team-po">Purchase order key</Label>
         <Textfield
           id="team-po"
-          placeholder="PRC-1"
+          placeholder="PRC-3"
           value={poKey}
           onChange={(event) => setPoKey(event.target.value)}
         />

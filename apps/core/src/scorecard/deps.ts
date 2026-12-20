@@ -14,7 +14,11 @@ async function confluence<T>(path: string, init?: { method: string; body: unknow
     ...(init && { body: JSON.stringify(init.body) }),
   });
   if (!response.ok) {
-    throw new Error(`Confluence ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    const problem = (await response.text()).slice(0, 300);
+    if (problem.includes("not installed")) {
+      throw new Error("Install Lucius in Confluence too, then reload this page.");
+    }
+    throw new Error(`Confluence ${response.status}: ${problem}`);
   }
   return response.json() as Promise<T>;
 }
@@ -22,10 +26,16 @@ async function confluence<T>(path: string, init?: { method: string; body: unknow
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
 
 export async function listSpaces(): Promise<{ key: string; name: string }[]> {
-  const { results } = await confluence<{ results: { key: string; name: string }[] }>(
-    `/wiki/api/v2/spaces?${query({ type: "global", status: "current", limit: "250" })}`,
-  );
-  return results.map(({ key, name }) => ({ key, name }));
+  const spaces: { key: string; name: string }[] = [];
+  let next: string | undefined =
+    `/wiki/api/v2/spaces?${query({ type: "global", status: "current", limit: "250" })}`;
+  while (next) {
+    const page: { results: { key: string; name: string }[]; _links?: { next?: string } } =
+      await confluence(next);
+    spaces.push(...page.results.map(({ key, name }) => ({ key, name })));
+    next = page._links?.next;
+  }
+  return spaces;
 }
 
 export const getScorecardPage = () => read(ScorecardPage, storageKey.scorecardPage());

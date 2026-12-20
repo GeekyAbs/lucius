@@ -77,7 +77,7 @@ export function graphDocuments(input: {
           displayName: name ? `${po.poNumber}, ${name}` : po.poNumber,
           url: `${siteUrl}/browse/${key}`,
           text: [
-            `Purchase order ${po.poNumber}${name ? ` from ${name}` : ""}.`,
+            `Purchase order ${po.poNumber}${name ? `, ordered from ${name}` : ""}:`,
             ...lines.map(
               (line) =>
                 `Line ${line.lineNo}: ${line.qtyOrdered} ${line.uom} ${line.partNumber} ${line.description}, ${line.status}, promised ${line.promised ?? "no date"}, predicted ${line.predicted ?? "unknown"}.`,

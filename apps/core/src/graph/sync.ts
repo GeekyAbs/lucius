@@ -20,12 +20,14 @@ export interface GraphDeps {
 export async function syncGraph(deps: GraphDeps): Promise<number | null> {
   const connectionId = await deps.connectionId();
   if (!connectionId) return null;
+  // Orders the documents, so it is taken before the reads: a slow sync must not beat a newer one.
+  const now = deps.now();
   const [siteUrl, suppliers, pos] = await Promise.all([
     deps.siteUrl(),
     deps.suppliers(),
     deps.pos(),
   ]);
-  const documents = graphDocuments({ siteUrl, now: deps.now(), suppliers, pos });
+  const documents = graphDocuments({ siteUrl, now, suppliers, pos });
   const refused: string[] = [];
   for (let i = 0; i < documents.length; i += MAX_OBJECTS) {
     refused.push(...(await deps.push(connectionId, documents.slice(i, i + MAX_OBJECTS))));

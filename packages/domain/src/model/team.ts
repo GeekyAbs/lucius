@@ -11,7 +11,7 @@ export const teamFromLabels = (labels: readonly string[] = []): TeamName | undef
 
 export const GraphSpace = z.object({
   ari: z.string().min(1),
-  name: z.string(),
+  name: z.string().min(1),
   kind: z.enum(["jira", "confluence"]),
 });
 export type GraphSpace = z.infer<typeof GraphSpace>;

@@ -16,7 +16,7 @@ Checked against https://developer.atlassian.com/platform/forge/getting-started/ 
 
 1. Install core in Jira, then in Confluence too if you want the supplier scorecard: `forge install -p Confluence` in `apps/core`.
 2. Open **Jira settings > Apps > Lucius** and click **Load demo data**. Jira asks you to allow access the first time; allow it and click again.
-3. For Teamwork Graph: **Atlassian Administration > Apps > Sites > your site > Connected apps > Lucius > Connections**, connect **Lucius supply**.
+3. For Teamwork Graph: **Atlassian Administration > Connectors > Add connector**, pick **Lucius supply** and give it any name.
 
 ## Every day
 
