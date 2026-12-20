@@ -154,7 +154,7 @@ type Tab = "parts" | "decide" | "suppliers";
 export function Board({ projectKey }: { projectKey: string | null }) {
   const { data, error, reload } = useLoad("getBoard", { projectKey: projectKey as never });
   const [tab, setTab] = useState<Tab>("parts");
-  if (!data) return <Loading error={error} />;
+  if (!data || error) return <Loading error={error} />;
   const board: ResolverOutput<"getBoard"> = data;
   const groups = byMilestone(board.parts);
   const pending = board.cards.length + board.asks.length;

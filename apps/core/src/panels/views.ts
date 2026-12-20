@@ -1,5 +1,6 @@
 import {
   IsoDate,
+  PROCUREMENT_KEY,
   PROPERTY,
   PoProperty,
   normalizePhone,
@@ -171,10 +172,15 @@ export async function getBoard(
   ]);
   return {
     parts,
-    // A build space shows only the cards about lines it can see.
+    // A build space shows only the cards about lines it can see; procurement sees them all.
     cards: cards
       .flat()
-      .filter(({ change }) => parts.some(({ line }) => line.key === change.lineKey)),
+      .filter(
+        ({ change }) =>
+          !projectKey ||
+          projectKey === PROCUREMENT_KEY ||
+          parts.some(({ line }) => line.key === change.lineKey),
+      ),
     asks: asks.flat(),
     suppliers: rows.sort((a, b) => b.lateLines - a.lateLines || a.name.localeCompare(b.name)),
     truncated,

@@ -58,7 +58,7 @@ function Row({ part, item, scale }: { part: Part; item: WorkItem; scale: Scale }
 
 export function BuildPanel({ issueKey, version }: { issueKey: IssueKey; version: number }) {
   const { data, error } = useLoad("getBuildPanel", { issueKey }, version);
-  if (!data) return <Loading error={error} />;
+  if (!data || error) return <Loading error={error} />;
   const { item, parts } = data;
   if (!item) return <p className="subtle">Lucius cannot read this work item.</p>;
   const scale = scaleFor(parts, todayIso(), [item.due]);

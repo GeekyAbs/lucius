@@ -56,7 +56,7 @@ function Correction({
         id={id}
         type={change.kind === "ship_date" ? "date" : "number"}
         min={change.kind === "ship_date" ? undefined : 0}
-        step={change.kind === "price" ? "0.01" : "1"}
+        step={change.kind === "price" ? String(1 / minorPerUnit(change.value.currency)) : "1"}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         required

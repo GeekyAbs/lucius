@@ -44,7 +44,7 @@ export function setupChecks(site: {
       title: "Panels on orders and build work",
       status: status(site.panels),
       detail:
-        "Done when the Purchase order and Parts this waits on panels show on every work item in PRC and K2. Loading the demo data turns them on, or press Show the panels. In any other space, open a panel from the Apps menu on a work item and choose Show for all work items in its menu.",
+        "Done when the Purchase order and Parts this waits on panels are switched on for PRC and K2; each shows on the work items it applies to. Loading the demo data turns them on, or press Show the panels. In any other space, open a panel from the Apps menu on a work item and choose Show for all work items in its menu.",
     },
     {
       id: "supplier-email",

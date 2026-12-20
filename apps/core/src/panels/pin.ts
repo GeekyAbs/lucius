@@ -41,8 +41,10 @@ export async function showPanels(): Promise<{ spaces: string[] }> {
       },
     });
   }
-  for (let tries = 0; tries < 5 && !(await panelsShown()); tries++) {
+  // The pins are queued already, so a failed check only means the checklist catches up later.
+  for (let tries = 0; tries < 5; tries++) {
     await new Promise((done) => setTimeout(done, 1000));
+    if (await panelsShown().catch(() => false)) break;
   }
   return { spaces: SPACES };
 }
