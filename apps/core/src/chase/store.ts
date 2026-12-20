@@ -1,5 +1,13 @@
 import { kvs } from "@forge/kvs";
-import { ChaseState, ConfirmLink, NEW_CHASE, storageKey } from "@lucius/domain";
+import {
+  BuildAsk,
+  ChaseState,
+  ConfirmLink,
+  NEW_CHASE,
+  storageKey,
+  type IsoDate,
+} from "@lucius/domain";
+import { read, readAll } from "../agent/storage.ts";
 
 /** Longer than any function may run, so a claim this old belongs to a run that died. */
 const LEASE_MS = 15 * 60_000;
@@ -57,3 +65,20 @@ export const getLink = async (token: string): Promise<ConfirmLink | undefined> =
 
 export const saveLink = (token: string, link: ConfirmLink, days: number): Promise<void> =>
   kvs.set(storageKey.confirm(token), link, { ttl: { unit: "DAYS", value: days } });
+
+/** Requests raised on one PO because the build moved, one per line. */
+export const getAsks = (poKey: string): Promise<BuildAsk[]> =>
+  readAll(BuildAsk, storageKey.asksOf(poKey));
+
+export const saveAsk = (ask: BuildAsk): Promise<void> =>
+  kvs.set(storageKey.ask(ask.poKey, ask.lineKey), ask);
+
+/** How late a line may ship since the build moved out, and whether the supplier was told; or null. */
+export async function pushOut(
+  poKey: string,
+  lineKey: string,
+): Promise<{ until: IsoDate; offered: boolean } | null> {
+  const ask = await read(BuildAsk, storageKey.ask(poKey, lineKey));
+  if (ask?.playbook !== "push_out" || ask.status === "dismissed") return null;
+  return { until: ask.askFor, offered: ask.status === "sent" };
+}

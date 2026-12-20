@@ -144,3 +144,18 @@ describe("checkReaderOutput", () => {
     expect(read([], unclear).result.unclear).toEqual(unclear);
   });
 });
+
+test("a backorder without a date or a parcel without a carrier may leave the field out", () => {
+  const base = { lineRef: null, evidence: "x", confidence: 0.9 };
+  const parsed = ReaderOutput.parse({
+    changes: [
+      { ...base, kind: "backorder", value: { qty: 15 } },
+      { ...base, kind: "tracking_number", value: { number: "7489" } },
+    ],
+    unclear: [],
+  });
+  expect(parsed.changes.map(({ value }) => value)).toEqual([
+    { qty: 15, until: null },
+    { carrier: null, number: "7489" },
+  ]);
+});

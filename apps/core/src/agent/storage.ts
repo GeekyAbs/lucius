@@ -8,14 +8,20 @@ import { HistoryEvent, ReviewCard, Supplier, storageKey, type SupplierId } from 
  */
 export interface ExpediterStore {
   getSupplier(id: SupplierId): Promise<Supplier | undefined>;
+  saveSupplier(supplier: Supplier): Promise<void>;
   getHistory(id: SupplierId): Promise<HistoryEvent[]>;
+  /** Reads the latest history and writes it back changed, or not at all when `change` returns it as is. */
+  updateHistory(
+    id: SupplierId,
+    change: (latest: readonly HistoryEvent[]) => readonly HistoryEvent[],
+  ): Promise<void>;
   getReviewCard(id: string): Promise<ReviewCard | undefined>;
   saveReviewCard(card: ReviewCard): Promise<void>;
   /** Open cards raised on one PO, oldest first. */
   openCards(poKey: string): Promise<ReviewCard[]>;
 }
 
-async function read<T>(
+export async function read<T>(
   schema: { safeParse(value: unknown): { success: boolean; data?: T } },
   key: string,
 ): Promise<T | undefined> {
@@ -24,6 +30,28 @@ async function read<T>(
   const parsed = schema.safeParse(raw);
   if (!parsed.success) console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
   return parsed.data;
+}
+
+/** Every valid record under a key prefix; a broken one is logged and skipped. */
+export async function readAll<T>(
+  schema: { safeParse(value: unknown): { data?: T } },
+  prefix: string,
+): Promise<T[]> {
+  const found: T[] = [];
+  let cursor: string | undefined;
+  do {
+    let query = kvs.query().where("key", WhereConditions.beginsWith(prefix)).limit(100);
+    if (cursor) query = query.cursor(cursor);
+    const page = await query.getMany<unknown>();
+    for (const { key, value } of page.results) {
+      const { data } = schema.safeParse(value);
+      if (data === undefined)
+        console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
+      else found.push(data);
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return found;
 }
 
 export const expediterStore: ExpediterStore = {
@@ -44,26 +72,21 @@ export const expediterStore: ExpediterStore = {
     }
     return events;
   },
+  async saveSupplier(supplier) {
+    await kvs.set(storageKey.supplier(supplier.id), supplier);
+  },
+  // Forge storage has no compare-and-set on a value; reading right before the write keeps the gap small.
+  async updateHistory(id, change) {
+    const latest = await expediterStore.getHistory(id);
+    const next = change(latest);
+    if (next !== latest) await kvs.set(storageKey.history(id), next);
+  },
   async saveReviewCard(card) {
     await kvs.set(storageKey.reviewCard(card.id), card);
   },
   async openCards(poKey) {
-    const cards: ReviewCard[] = [];
-    let cursor: string | undefined;
-    do {
-      let query = kvs
-        .query()
-        .where("key", WhereConditions.beginsWith(storageKey.reviewCardsOf(poKey)))
-        .limit(100);
-      if (cursor) query = query.cursor(cursor);
-      const page = await query.getMany<unknown>();
-      for (const { key, value } of page.results) {
-        const card = ReviewCard.safeParse(value).data;
-        if (!card) console.error(JSON.stringify({ event: "expediter.store.invalid", key }));
-        else if (card.status === "open") cards.push(card);
-      }
-      cursor = page.nextCursor;
-    } while (cursor);
+    const all = await readAll(ReviewCard, storageKey.reviewCardsOf(poKey));
+    const cards = all.filter(({ status }) => status === "open");
     return cards.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   },
 };

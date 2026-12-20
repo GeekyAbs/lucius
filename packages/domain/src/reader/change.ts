@@ -16,18 +16,18 @@ function changeUnion<Target extends z.ZodRawShape>(target: Target) {
       kind: z.literal("substitution"),
       value: z.object({ partNumber: z.string().min(1), description: z.string() }),
     }),
+    // Models often leave out a value that would be null, so null is the default wherever it is allowed.
     z.object({
       ...base,
       kind: z.literal("backorder"),
-      value: z.object({ qty: z.int().nonnegative(), until: IsoDate.nullable() }),
+      value: z.object({ qty: z.int().nonnegative(), until: IsoDate.nullable().default(null) }),
     }),
-    // Models often leave out a value that can only be null.
     z.object({ ...base, kind: z.literal("confirmation"), value: z.null().default(null) }),
     z.object({ ...base, kind: z.literal("check_back"), value: IsoDate }),
     z.object({
       ...base,
       kind: z.literal("tracking_number"),
-      value: z.object({ carrier: z.string().nullable(), number: z.string().min(1) }),
+      value: z.object({ carrier: z.string().nullable().default(null), number: z.string().min(1) }),
     }),
   ]);
 }

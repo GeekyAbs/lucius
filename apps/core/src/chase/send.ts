@@ -9,7 +9,7 @@ import {
   type PoProperty,
 } from "@lucius/domain";
 import type { ChaseDeps } from "./deps.ts";
-import { chaseText } from "./text.ts";
+import { chaseText, type BuildRequest } from "./text.ts";
 
 const LINK_DAYS = 14;
 const DAY_MS = 86_400_000;
@@ -24,9 +24,15 @@ export class ChaseTooSoonError extends Error {
 /** One public comment on the PO, which JSM emails to the supplier. */
 export async function sendChase(
   deps: ChaseDeps,
-  chase: { poKey: IssueKey; po: PoProperty; lines: readonly LineSnapshot[]; reason?: string },
+  chase: {
+    poKey: IssueKey;
+    po: PoProperty;
+    lines: readonly LineSnapshot[];
+    reason?: string;
+    request?: BuildRequest;
+  },
 ): Promise<{ commentId: string }> {
-  const { poKey, po, reason } = chase;
+  const { poKey, po, reason, request } = chase;
   const now = deps.now();
   const state = await deps.getState(poKey);
   const slot = storageKey.chaseSlot(poKey, state.lastChasedAt);
@@ -44,7 +50,9 @@ export async function sendChase(
     const lines = await Promise.all(
       chase.lines.map(async (line) => {
         const token = deps.newToken();
-        const link = { poKey, lineKey: line.key, promised: line.promised, expiresAt };
+        // A request names two dates, so "that date holds" would be ambiguous: its page asks for one.
+        const promised = request ? null : line.promised;
+        const link = { poKey, lineKey: line.key, promised, expiresAt };
         await deps.saveLink(token, link, LINK_DAYS);
         return { line, url: `${url}?t=${token}` };
       }),
@@ -56,6 +64,7 @@ export async function sendChase(
       today: IsoDate.parse(now.toISOString().slice(0, 10)),
       ...(contactName ? { contactName } : {}),
       ...(reason ? { reason } : {}),
+      ...(request ? { request } : {}),
     });
 
     // Counted before it is posted: a crash in between costs a day, not a second email.

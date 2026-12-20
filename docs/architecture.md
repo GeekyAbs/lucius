@@ -30,7 +30,7 @@ Connect has no screens of its own except an admin page. It posts every result as
 ## Data
 
 - **PO:** a Jira Service Management request; the supplier is a customer on it.
-- **PO line:** a child work item with due date (promised), predicted date, quantities, price, status, and "blocks" links to build work.
+- **PO line:** a child work item with due date (promised), predicted date, quantities, price, status, and "blocks" links to build work. Closing it in Jira means the part arrived, unless the resolution says it was cancelled (Won't do, Canceled, Duplicate), which takes the line off the order.
 - **Build plan:** a Jira project with build tasks, test slots, milestones and a release.
 - **Forge storage:** suppliers, parts and alternates, supplier history, review queue, chase schedule.
 
@@ -40,7 +40,7 @@ Connect has no screens of its own except an admin page. It posts every result as
 2. Each change must quote the reply exactly; code checks the quote and drops it if it is not there.
 3. Code checks each change against the PO: right line, quantity within the order, price drift, date not in the past.
 4. Low confidence or a failed check reruns on a larger model, then goes to the buyer if still unclear.
-5. `eval/` holds fictional test emails with expected changes; the runner reports accuracy per change type.
+5. `eval/` holds 60 fictional supplier emails with expected changes and reports accuracy per change type: see `eval.md`.
 
 ## Repo layout (planned)
 

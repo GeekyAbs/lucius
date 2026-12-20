@@ -21,6 +21,7 @@ export interface SurveyDeps {
 export interface SurveyedPo {
   poKey: IssueKey;
   po: PoProperty;
+  lines: LineSnapshot[];
   supplier: Supplier | null;
   state: ChaseState;
   cards: ReviewCard[];
@@ -45,5 +46,13 @@ export async function surveyPo(deps: SurveyDeps, poKey: IssueKey): Promise<Surve
     heldLines: new Set(cards.map(({ change }) => change.lineKey)),
     now: deps.chase.now(),
   });
-  return { poKey, po, supplier, state, cards, decision };
+  return {
+    poKey,
+    po,
+    lines,
+    supplier,
+    state,
+    cards,
+    decision,
+  };
 }

@@ -27,6 +27,11 @@ export const storageKey = {
   /** Claimed when the buyer is told a supplier went quiet, named by the last chase. */
   gaveUp: (poKey: string, lastChasedAt: string | null) => `gave-up:${poKey}:${lastChasedAt}`,
   digest: (date: string, accountId: string) => `digest:${date}:${accountId}`,
+  /** `BuildAsk` for one line; a newer move of the build replaces it. */
+  ask: (poKey: string, lineKey: string) => `ask:${poKey}:${lineKey}`,
+  asksOf: (poKey: string) => `ask:${poKey}:`,
+  /** Claimed per Jira changelog entry, so a repeated event asks once. */
+  planChange: (changelogId: string) => `plan-change:${changelogId}`,
   /** The line behind a confirm link. */
   confirm: (token: string) => `confirm:${token}`,
   confirmUsed: (token: string) => `confirm-used:${token}`,

@@ -37,6 +37,7 @@ export {
   daysBetween,
 } from "./primitives/ids.ts";
 export { PROPERTY, reviewCardId, storageKey } from "./keys.ts";
+export { BuildAsk, buildAsk, earliestDue } from "./model/ask.ts";
 export {
   ChaseState,
   ConfirmLink,
@@ -49,6 +50,8 @@ export {
 } from "./model/chase.ts";
 export type { ChaseDecision, DueLine } from "./model/chase.ts";
 export { CONFIDENT, applyChanges, decide } from "./model/decide.ts";
+export { predictDate, recordPromise, recordReceipt, supplierDrift } from "./model/predict.ts";
+export type { Drift, OrderLine } from "./model/predict.ts";
 export { AffectedItem, HistoryEvent, ReviewCard, SlipResult, lineSlip } from "./model/plan.ts";
 export type { BlockedItem } from "./model/plan.ts";
 export {
@@ -59,4 +62,4 @@ export {
   overOrder,
   withinOrder,
 } from "./model/po.ts";
-export { Autonomy, Contact, Supplier } from "./model/supplier.ts";
+export { Autonomy, Contact, Playbook, Supplier, autonomyFor } from "./model/supplier.ts";

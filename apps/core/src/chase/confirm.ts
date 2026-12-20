@@ -66,7 +66,8 @@ export async function answerLink(
   const used = storageKey.confirmUsed(token);
   if (!(await chase.claim(used))) return "answered";
   try {
-    await chase.saveState(link.poKey, afterReply(await chase.getState(link.poKey), [change]));
+    const heard = afterReply(await chase.getState(link.poKey), [change], now);
+    await chase.saveState(link.poKey, heard);
     await applyLinkAnswer(plan, { poKey: link.poKey, ...loaded }, change);
   } catch (error) {
     await chase.release(used);

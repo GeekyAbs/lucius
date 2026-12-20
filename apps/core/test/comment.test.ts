@@ -78,6 +78,7 @@ describe("onComment", () => {
     expect(store.get("chase:PRC-1")).toEqual({
       lastChasedAt: "2026-12-18T10:00:00Z",
       unanswered: 0,
+      lastHeardAt: expect.any(String),
       checkBack: { "PRC-2": "2026-12-24" },
     });
   });
