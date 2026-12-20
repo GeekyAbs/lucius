@@ -96,6 +96,15 @@ describe("handleTrack", () => {
     expect(jira.addComment).toHaveBeenCalledTimes(2);
   });
 
+  test("a comment Jira refuses three times ends the request", async () => {
+    store.set("track-attempts:req_track", 2);
+    tracking.trackShipment.mockResolvedValue({ status: "in_transit", events: [] });
+    jira.addComment.mockRejectedValueOnce(new Error("comment: 403"));
+
+    await expect(handleTrack("PRC-1", request)).rejects.toThrow("403");
+    expect(store.get("connect-handled:req_track")).toMatchObject({ state: "done" });
+  });
+
   test("after three attempts it explains and stops", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     store.set("track-attempts:req_track", 2);
