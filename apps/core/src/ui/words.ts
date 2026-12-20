@@ -175,6 +175,8 @@ export function scaleFor(
   for (let d = start; daysBetween(d, end) >= 0; d = addDays(d, 1)) {
     if (new Date(`${d}T00:00:00Z`).getUTCDay() === 1) ticks.push(d);
   }
-  return { start, end, at, ticks: span > 70 ? ticks.filter((_, i) => i % 2 === 0) : ticks };
+  // About six labels fit above a track; more print over each other.
+  const every = Math.ceil(ticks.length / 6);
+  return { start, end, at, ticks: ticks.filter((_, i) => i % every === 0) };
 }
 export type Scale = ReturnType<typeof scaleFor>;

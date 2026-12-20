@@ -31,11 +31,14 @@ export function Track({
   part,
   scale,
   marker,
+  measured = true,
 }: {
   part: Part;
   scale: Scale;
   /** A milestone or other date every track in a group shares. */
   marker?: IsoDate | null;
+  /** Off where the margin is printed beside the track already. */
+  measured?: boolean;
 }) {
   const { line, risk } = part;
   const need = risk.need?.due ?? null;
@@ -59,7 +62,7 @@ export function Track({
           className="dimension"
           style={{ left: at(scale, from), width: `${scale.at(to) - scale.at(from)}%` }}
         >
-          <span className="measure">{gap(risk)}</span>
+          {measured && <span className="measure">{gap(risk)}</span>}
         </span>
       )}
       {need && <span className="need" style={{ left: at(scale, need) }} />}

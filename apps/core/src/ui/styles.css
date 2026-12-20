@@ -233,7 +233,6 @@ blockquote footer {
   border-left: 1px solid currentcolor;
   border-right: 1px solid currentcolor;
   color: var(--quiet);
-  transform-origin: left;
 }
 
 .track .dimension::before {
@@ -273,20 +272,8 @@ blockquote footer {
   color: var(--fits);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .track .dimension::before {
-    animation: draw 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-    transform-origin: left;
-  }
-
-  @keyframes draw {
-    from {
-      transform: scaleX(0);
-    }
-  }
-}
-
 .legend {
+  margin-bottom: var(--ds-space-150, 12px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

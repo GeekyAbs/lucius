@@ -4,7 +4,7 @@ import { useLoad } from "./api.ts";
 import { Gap, IssueLink, Loading } from "./bits.tsx";
 import { Decisions } from "./decisions.tsx";
 import { Legend, Ruler, Track } from "./track.tsx";
-import { day, scaleFor, todayIso, type Scale } from "./words.ts";
+import { day, scaleFor, todayIso } from "./words.ts";
 
 interface Group {
   milestone: WorkItem | null;
@@ -34,60 +34,69 @@ function groupTitle({ milestone, parts }: Group): string {
   return `${milestone.summary}${milestone.due ? `, ${day(milestone.due)}` : ""}: ${count}`;
 }
 
-function Parts({ groups, scale }: { groups: Group[]; scale: Scale }) {
+function Parts({ groups }: { groups: Group[] }) {
   return (
     <>
       <Legend />
       {groups.map((group) => (
-        <section key={group.milestone?.key ?? "none"} className="group">
-          <h3>
-            {group.milestone ? (
-              <IssueLink issueKey={group.milestone.key}>{groupTitle(group)}</IssueLink>
-            ) : (
-              groupTitle(group)
-            )}
-          </h3>
-          <table className="board">
-            <thead>
-              <tr>
-                <th scope="col">Part</th>
-                <th scope="col">Supplier</th>
-                <th scope="col" className="track-col">
-                  <Ruler scale={scale} />
-                </th>
-                <th scope="col">Margin</th>
-              </tr>
-            </thead>
-            <tbody>
-              {group.parts.map((part) => (
-                <tr key={part.line.key}>
-                  <td>
-                    <IssueLink issueKey={part.poKey}>
-                      <strong className="part">{part.line.partNumber}</strong>
-                    </IssueLink>
-                    <span className="subtle block">{part.line.description}</span>
-                  </td>
-                  <td>
-                    {part.supplier}
-                    <span className="subtle block">{part.poNumber}</span>
-                  </td>
-                  <td className="track-col">
-                    <Track
-                      part={part}
-                      scale={scale}
-                      marker={group.milestone?.due as IsoDate | null}
-                    />
-                  </td>
-                  <td>
-                    <Gap part={part} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+        <GroupTable key={group.milestone?.key ?? "none"} group={group} />
       ))}
     </>
+  );
+}
+
+// Each group gets its own axis: one shared across months squeezes a near build into a sliver.
+function GroupTable({ group }: { group: Group }) {
+  const scale = scaleFor(group.parts, todayIso(), [group.milestone?.due ?? null]);
+  return (
+    <section key={group.milestone?.key ?? "none"} className="group">
+      <h3>
+        {group.milestone ? (
+          <IssueLink issueKey={group.milestone.key}>{groupTitle(group)}</IssueLink>
+        ) : (
+          groupTitle(group)
+        )}
+      </h3>
+      <table className="board">
+        <thead>
+          <tr>
+            <th scope="col">Part</th>
+            <th scope="col">Supplier</th>
+            <th scope="col" className="track-col">
+              <Ruler scale={scale} />
+            </th>
+            <th scope="col">Margin</th>
+          </tr>
+        </thead>
+        <tbody>
+          {group.parts.map((part) => (
+            <tr key={part.line.key}>
+              <td>
+                <IssueLink issueKey={part.poKey}>
+                  <strong className="part">{part.line.partNumber}</strong>
+                </IssueLink>
+                <span className="subtle block">{part.line.description}</span>
+              </td>
+              <td>
+                {part.supplier}
+                <span className="subtle block">{part.poNumber}</span>
+              </td>
+              <td className="track-col">
+                <Track
+                  part={part}
+                  scale={scale}
+                  marker={group.milestone?.due as IsoDate | null}
+                  measured={false}
+                />
+              </td>
+              <td>
+                <Gap part={part} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
@@ -143,11 +152,6 @@ export function Board({ projectKey }: { projectKey: string | null }) {
   if (!data) return <Loading error={error} />;
   const board: ResolverOutput<"getBoard"> = data;
   const groups = byMilestone(board.parts);
-  const scale = scaleFor(
-    board.parts,
-    todayIso(),
-    groups.map(({ milestone }) => milestone?.due ?? null),
-  );
   const pending = board.cards.length + board.asks.length;
   const next = groups.find(({ milestone }) => milestone?.due && milestone.due >= todayIso());
   const lateNext = next?.parts.filter(({ risk }) => risk.level === "late").length ?? 0;
@@ -186,7 +190,7 @@ export function Board({ projectKey }: { projectKey: string | null }) {
         ))}
       </div>
       <div role="tabpanel">
-        {tab === "parts" && <Parts groups={groups} scale={scale} />}
+        {tab === "parts" && <Parts groups={groups} />}
         {tab === "decide" &&
           (pending === 0 ? (
             <p className="subtle">

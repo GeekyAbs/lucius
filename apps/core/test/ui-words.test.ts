@@ -97,3 +97,12 @@ test("scaleFor spans every date with room either side and ticks on Mondays", () 
   expect(scale.ticks).toEqual(["2026-12-21", "2026-12-28"]);
   expect(scale.at(IsoDate.parse("2026-12-24"))).toBe(50);
 });
+
+test("scaleFor keeps the axis labels to about six, so they never print over each other", () => {
+  const today = IsoDate.parse("2026-12-21");
+  const far = IsoDate.parse("2027-03-22");
+  const scale = scaleFor([], today, [far]);
+  expect(scale.ticks.length).toBeLessThanOrEqual(6);
+  expect(scale.at(today)).toBeGreaterThan(0);
+  expect(scale.at(far)).toBeLessThan(100);
+});
