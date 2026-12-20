@@ -1,0 +1,318 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import ForgeReconciler, {
+  DynamicTable,
+  EmptyState,
+  Heading,
+  Inline,
+  Label,
+  Link,
+  List,
+  ListItem,
+  LoadingButton,
+  Lozenge,
+  ProgressBar,
+  SectionMessage,
+  Select,
+  Spinner,
+  Stack,
+  Text,
+  Textfield,
+} from "@forge/react";
+import { invoke as bridgeInvoke } from "@forge/bridge";
+import type { ResolverInput, ResolverName, ResolverOutput } from "@lucius/domain";
+
+const invoke = <N extends ResolverName>(name: N, input: ResolverInput<N>) =>
+  bridgeInvoke(name, input) as Promise<ResolverOutput<N>>;
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Runs one action at a time and keeps its failure next to the button that caused it. */
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = useCallback(async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  return { busy, error, run };
+}
+
+/** Loads on mount and whenever `version` changes; an answer to an older request is dropped. */
+function useLoaded<N extends "getSetupChecks" | "listSimulatorReplies">(name: N, version: number) {
+  const [data, setData] = useState<ResolverOutput<N> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    invoke(name, {} as ResolverInput<N>).then(
+      (loaded) => {
+        if (!current) return;
+        setData(loaded);
+        setError(null);
+      },
+      (caught: unknown) => current && setError(message(caught)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [name, version]);
+  return { data, error };
+}
+
+const Section = ({
+  title,
+  intro,
+  error,
+  children,
+}: {
+  title: string;
+  intro: string;
+  error: string | null;
+  children: ReactNode;
+}) => (
+  <Stack space="space.150">
+    <Heading size="medium">{title}</Heading>
+    <Text>{intro}</Text>
+    {children}
+    {error && (
+      <SectionMessage appearance="error">
+        <Text>{error}</Text>
+      </SectionMessage>
+    )}
+  </Stack>
+);
+
+const STATUS = {
+  done: <Lozenge appearance="success">Done</Lozenge>,
+  todo: <Lozenge appearance="inprogress">To do</Lozenge>,
+  manual: <Lozenge>Check yourself</Lozenge>,
+};
+
+const Setup = ({ version }: { version: number }) => {
+  const { data: checks, error } = useLoaded("getSetupChecks", version);
+  return (
+    <Section
+      title="Setup"
+      intro="Work through these once, from top to bottom. The last two are optional."
+      error={error}
+    >
+      {checks ? (
+        <DynamicTable
+          head={{
+            cells: [
+              { key: "step", content: "Step", width: 25 },
+              { key: "status", content: "Status", width: 15 },
+              { key: "how", content: "How", width: 60 },
+            ],
+          }}
+          rows={checks.map(({ id, title, status, detail }) => ({
+            key: id,
+            cells: [
+              { key: "step", content: <Text weight="medium">{title}</Text> },
+              { key: "status", content: STATUS[status] },
+              { key: "how", content: <Text>{detail}</Text> },
+            ],
+          }))}
+        />
+      ) : (
+        !error && <Spinner />
+      )}
+    </Section>
+  );
+};
+
+const DemoData = ({ onLoaded }: { onLoaded: () => void }) => {
+  const [progress, setProgress] = useState<ResolverOutput<"seedWorld"> | null>(null);
+  const { busy, error, run } = useAction();
+  const load = () =>
+    run(async () => {
+      let latest;
+      do {
+        latest = await invoke("seedWorld", {});
+        setProgress(latest);
+      } while (!latest.done);
+      onLoaded();
+      await invoke("syncGraph", {});
+    });
+  return (
+    <Section
+      title="Demo data"
+      intro="Kestrel Robotics is a fictional company nine days from its first K2 robot build. Loading takes about a minute and creates a K2 build space, 14 purchase orders from six suppliers, and their delivery history, all dated from today. Nothing already loaded is created twice."
+      error={error}
+    >
+      <Inline>
+        <LoadingButton appearance="primary" isLoading={busy} onClick={load}>
+          Load demo data
+        </LoadingButton>
+      </Inline>
+      {progress && !progress.done && (
+        <Stack space="space.050">
+          <ProgressBar value={progress.created / progress.total} ariaLabel="Loading demo data" />
+          <Text>
+            {progress.created} of {progress.total} work items created
+          </Text>
+        </Stack>
+      )}
+      {progress?.done && (
+        <SectionMessage appearance="success">
+          <Text>
+            Loaded, dated from {progress.seededOn}. Open the{" "}
+            <Link href="/browse/K2">K2 build plan</Link> or the{" "}
+            <Link href="/browse/PRC">purchase orders</Link>.
+          </Text>
+        </SectionMessage>
+      )}
+    </Section>
+  );
+};
+
+const Replies = ({ version }: { version: number }) => {
+  const { data: replies, error } = useLoaded("listSimulatorReplies", version);
+  return (
+    <Section
+      title="Supplier replies to try"
+      intro="One reply for each thing suppliers do. Send one as the supplier on its purchase order and watch the plan move."
+      error={error}
+    >
+      {replies ? (
+        <DynamicTable
+          head={{
+            cells: [
+              { key: "beat", content: "Shows", width: 20 },
+              { key: "po", content: "Purchase order", width: 20 },
+              { key: "text", content: "Reply", width: 60 },
+            ],
+          }}
+          rows={replies.map(({ beat, poKey, poNumber, text }) => ({
+            key: beat,
+            cells: [
+              { key: "beat", content: <Text weight="medium">{beat}</Text> },
+              {
+                key: "po",
+                content: poKey ? <Link href={`/browse/${poKey}`}>{poNumber}</Link> : poNumber,
+              },
+              { key: "text", content: <Text>{text}</Text> },
+            ],
+          }))}
+        />
+      ) : (
+        !error && <Spinner />
+      )}
+    </Section>
+  );
+};
+
+const Scorecard = ({ onPublished }: { onPublished: () => void }) => {
+  const [scorecard, setScorecard] = useState<ResolverOutput<"getScorecard"> | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
+  useEffect(() => {
+    void run(async () => setScorecard(await invoke("getScorecard", {})));
+  }, [run]);
+
+  const options = (scorecard?.spaces ?? []).map(({ key, name }) => ({ label: name, value: key }));
+  const spaceKey = picked ?? scorecard?.page?.spaceKey ?? null;
+  const publish = () =>
+    run(async () => {
+      if (!spaceKey) return;
+      const page = await invoke("publishScorecard", { spaceKey });
+      setScorecard((current) => ({ spaces: current?.spaces ?? [], page }));
+      onPublished();
+    });
+  return (
+    <Section
+      title="Supplier scorecard"
+      intro="A Confluence page with each supplier's late lines, on-time rate and reply time. Each week gets its own page; publishing again updates it."
+      error={error}
+    >
+      <Stack space="space.050">
+        <Label labelFor="scorecard-space">Confluence space</Label>
+        <Select
+          inputId="scorecard-space"
+          options={options}
+          value={options.find(({ value }) => value === spaceKey) ?? null}
+          onChange={(option: { value: string }) => setPicked(option.value)}
+        />
+      </Stack>
+      <Inline>
+        <LoadingButton isLoading={busy} isDisabled={!spaceKey} onClick={publish}>
+          Publish scorecard
+        </LoadingButton>
+      </Inline>
+      {scorecard?.page && (
+        <Text>
+          Latest: <Link href={scorecard.page.url}>week of {scorecard.page.weekOf}</Link>
+        </Text>
+      )}
+    </Section>
+  );
+};
+
+const Teams = () => {
+  const [poKey, setPoKey] = useState("");
+  const [teams, setTeams] = useState<ResolverOutput<"getTeamsForPo"> | null>(null);
+  const { busy, error, run } = useAction();
+  const find = () =>
+    run(async () => {
+      setTeams(null);
+      setTeams(await invoke("getTeamsForPo", { poKey: poKey.trim().toUpperCase() }));
+    });
+  return (
+    <Section
+      title="Teams behind a purchase order"
+      intro="Teamwork Graph shows who owns the build work a purchase order holds up, and where those teams work."
+      error={error}
+    >
+      <Stack space="space.050">
+        <Label labelFor="team-po">Purchase order key</Label>
+        <Textfield
+          id="team-po"
+          placeholder="PRC-3"
+          value={poKey}
+          onChange={(event) => setPoKey(event.target.value)}
+        />
+      </Stack>
+      <Inline>
+        <LoadingButton isLoading={busy} isDisabled={!poKey.trim()} onClick={find}>
+          Show teams
+        </LoadingButton>
+      </Inline>
+      {teams?.length === 0 && <EmptyState header="This order holds up no team's work" />}
+      {teams && teams.length > 0 && (
+        <List type="unordered">
+          {teams.map(({ name, ari, spaces }) => (
+            <ListItem key={name}>
+              {name}
+              {ari
+                ? spaces.length > 0 && `: works in ${spaces.map((space) => space.name).join(", ")}`
+                : ": link an Atlassian team with this name to the build space to see where it works"}
+            </ListItem>
+          ))}
+        </List>
+      )}
+    </Section>
+  );
+};
+
+const AdminPage = () => {
+  // Bumped when something the checklist or the replies depend on has changed.
+  const [version, setVersion] = useState(0);
+  const changed = () => setVersion((current) => current + 1);
+  return (
+    <Stack space="space.400">
+      <Setup version={version} />
+      <DemoData onLoaded={changed} />
+      <Replies version={version} />
+      <Scorecard onPublished={changed} />
+      <Teams />
+    </Stack>
+  );
+};
+
+ForgeReconciler.render(<AdminPage />);

@@ -12,6 +12,7 @@ catalog:
   "@forge/llm": ^1.1.2
   "@forge/react": ^12.6.2
   "@forge/resolver": ^2.0.2
+  "@forge/teamwork-graph": ^5.5.0
   "@types/node": ^26.6.12
   "@types/react": ^18.3.33
   knip: ^6.56.2
@@ -24,5 +25,5 @@ overrides:
   vite@*: "catalog:"
 
 allowBuilds:
-  # Transitive via @forge/bridge → @forge/react; its postinstall copies browser assets.
-  iframe-resizer: true
+  # Comes with @forge/bridge; its postinstall only copies files we do not use.
+  iframe-resizer: false

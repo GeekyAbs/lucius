@@ -42,6 +42,11 @@ export const storageKey = {
     `contact-calls:${phone.replace(/\D/g, "")}`,
   webhook: (event: string, callId: string) => `webhook:${event}:${callId}`,
   radar: (supplierId: SupplierId, day: string) => `radar:${supplierId}:${day}`,
+  seedState: () => "seed:state",
+  seedLock: () => "seed:lock",
+  scorecardPage: () => "scorecard:page",
+  /** The Teamwork Graph connection an admin made, which every push has to name. */
+  graphConnection: () => "graph:connection",
 } as const;
 
 /** Review card ids name the PO and the reply they came from, so cards list by PO. */

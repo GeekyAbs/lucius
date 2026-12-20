@@ -52,7 +52,16 @@ export type { ChaseDecision, DueLine } from "./model/chase.ts";
 export { CONFIDENT, applyChanges, decide } from "./model/decide.ts";
 export { predictDate, recordPromise, recordReceipt, supplierDrift } from "./model/predict.ts";
 export type { Drift, OrderLine } from "./model/predict.ts";
-export { AffectedItem, HistoryEvent, ReviewCard, SlipResult, lineSlip } from "./model/plan.ts";
+export {
+  AffectedItem,
+  HistoryEvent,
+  PlanKind,
+  ReviewCard,
+  SlipResult,
+  lineSlip,
+  planKindFromLabels,
+  planKindLabel,
+} from "./model/plan.ts";
 export type { BlockedItem } from "./model/plan.ts";
 export {
   LineProperty,
@@ -63,3 +72,31 @@ export {
   withinOrder,
 } from "./model/po.ts";
 export { Autonomy, Contact, Playbook, Supplier, autonomyFor } from "./model/supplier.ts";
+export { GraphSpace, TeamName, WorkTeam, teamFromLabels, teamLabel } from "./model/team.ts";
+export {
+  ScorecardPage,
+  buildScorecard,
+  renderScorecardHtml,
+  scorecardPageTitle,
+  weekOf,
+} from "./model/scorecard.ts";
+export type { Scorecard, ScorecardLine, SupplierScore } from "./model/scorecard.ts";
+export { SetupCheck, setupChecks } from "./model/setup.ts";
+export {
+  PLAN_PROJECT_KEY,
+  PROCUREMENT_KEY,
+  SeedProgress,
+  SeedState,
+  SimulatorReplyView,
+} from "./model/demo.ts";
+export { graphDocuments } from "./graph/documents.ts";
+export type { GraphPo } from "./graph/documents.ts";
+export {
+  SPACES_BY_TEAM_QUERY,
+  TEAMS_BY_SPACE_QUERY,
+  jiraSpaceAri,
+  parseSpacesByTeam,
+  parseTeamsBySpace,
+  teamsBehind,
+} from "./graph/teams.ts";
+export type { GraphTeam } from "./graph/teams.ts";

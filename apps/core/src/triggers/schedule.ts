@@ -3,6 +3,7 @@ import { forgeChaseDeps } from "../chase/deps.ts";
 import { digest, type DigestDeps } from "../chase/digest.ts";
 import type { SurveyDeps } from "../chase/survey.ts";
 import { watch } from "../chase/watch.ts";
+import { syncQuietly } from "../graph/deps.ts";
 import { request, searchIssues } from "../jira/client.ts";
 import { unreceivedLinesJql } from "../jira/links.ts";
 import { owners } from "../jira/owners.ts";
@@ -42,6 +43,7 @@ const digestDeps: DigestDeps = {
 
 export async function onWatch(): Promise<void> {
   console.log(JSON.stringify({ event: "watch.done", ...(await watch(surveyDeps)) }));
+  await syncQuietly();
 }
 
 export async function onDigest(): Promise<void> {

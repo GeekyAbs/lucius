@@ -1,4 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "vite.config.ts"]
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "allowJs": true
+  },
+  // `forge lint` reads the built files too, and stops on any file that is not listed here.
+  "include": ["src", ".admin/**/*.js", "bundle", "vite.config.ts", "vite.frontend.config.ts"]
 }

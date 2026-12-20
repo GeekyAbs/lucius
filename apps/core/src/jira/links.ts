@@ -1,4 +1,4 @@
-import type { AffectedItem } from "@lucius/domain";
+import { planKindFromLabels, type AffectedItem } from "@lucius/domain";
 import type { JiraIssue } from "./client.ts";
 
 /**
@@ -22,6 +22,9 @@ export function openLinesJql(projectKey?: string): string {
 
 /** Every PO line still to arrive, dated or not. */
 export const unreceivedLinesJql = () => 'luciusLineStatus != "received" ORDER BY duedate ASC';
+
+/** Every PO line, received or not. */
+export const allLinesJql = () => "luciusLineStatus is not EMPTY ORDER BY key ASC";
 
 export function issuesByKeysJql(keys: readonly string[]): string {
   return `key in (${keys.join(", ")})`;
@@ -47,8 +50,10 @@ export function blockingIssueKeys(issue: JiraIssue): string[] {
   return linkedKeys(issue, "inward");
 }
 
-/** Map a Jira issue type onto the plan model's affected-item kinds. */
+/** Map a build item onto the plan model's affected-item kinds: label first, then issue type. */
 export function affectedKind(issue: JiraIssue): AffectedItem["kind"] {
+  const labelled = planKindFromLabels(issue.fields.labels);
+  if (labelled) return labelled;
   const name = issue.fields.issuetype?.name ?? "";
   if (/\btests?\b/i.test(name)) return "test";
   if (/\bmilestones?\b/i.test(name)) return "milestone";

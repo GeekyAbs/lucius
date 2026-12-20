@@ -7,6 +7,7 @@
       "project": ["src/**/*.{ts,tsx}"],
       "entry": ["src/frontend/index.tsx"]
     },
+    "apps/core": { "entry": ["src/frontend/index.tsx"], "project": ["src/**/*.{ts,tsx}"] },
     "packages/*": { "project": ["src/**/*.ts"] },
     "eval": { "entry": ["src/{collect,deploy,report,run}.ts"], "project": ["src/**/*.ts"] }
   }
