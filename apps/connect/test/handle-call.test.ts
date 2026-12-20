@@ -1,31 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-const state = vi.hoisted(() => ({ store: new Map<string, unknown>() }));
+vi.mock("@forge/kvs", () => import("./fake-kvs.ts"));
 
-vi.mock("@forge/kvs", () => ({
-  kvs: {
-    get: async (key: string) => state.store.get(key),
-    set: async (key: string, value: unknown, options?: { keyPolicy?: string }) => {
-      if (options?.keyPolicy === "FAIL_IF_EXISTS" && state.store.has(key)) {
-        throw new Error("key already exists");
-      }
-      state.store.set(key, value);
-    },
-    delete: async (key: string) => {
-      state.store.delete(key);
-    },
-  },
-}));
+vi.mock("@forge/api", () => ({ webTrigger: { getUrl: async () => "https://example.com/hook" } }));
 
 const jira = vi.hoisted(() => ({
-  addComment: vi.fn(async () => undefined),
+  addComment: vi.fn<(poKey: string, adf: object) => Promise<void>>(async () => undefined),
   loadPo: vi.fn(),
   textAdf: (text: string) => ({ text }),
-  webTriggerUrl: vi.fn(async () => "https://example.com/hook"),
 }));
-vi.mock("../src/jira.ts", () => jira);
+vi.mock("../src/jira/comment.ts", () => jira);
+vi.mock("../src/jira/po.ts", () => jira);
 
-const retell = vi.hoisted(() => ({ createPhoneCall: vi.fn(async () => ({ callId: "call_1" })) }));
+const retell = vi.hoisted(() => ({
+  createPhoneCall: vi.fn(async () => ({ callId: "call_1" })),
+  missingRetellVariables: vi.fn((): string[] => []),
+}));
 vi.mock("../src/providers/retell.ts", () => retell);
 
 const tracking = vi.hoisted(() => ({ trackShipment: vi.fn() }));
@@ -36,6 +26,7 @@ vi.mock("../src/settings.ts", () => settings);
 
 import type { ConnectRequest } from "@lucius/domain";
 import { IssueKey } from "@lucius/domain";
+import { failSet, store } from "./fake-kvs.ts";
 import { handleCall } from "../src/calls/handle.ts";
 
 const PHONE = "+13125550142";
@@ -62,7 +53,7 @@ beforeEach(() => {
   // A Monday, so the weekend rule does not block the call under test.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-21T12:00:00Z"));
-  state.store.clear();
+  store.clear();
   jira.addComment.mockClear();
   jira.loadPo.mockReset();
   jira.loadPo.mockResolvedValue({
@@ -86,16 +77,17 @@ afterEach(() => {
 });
 
 describe("handleCall", () => {
-  test("places the call and records its context", async () => {
+  test("places the call, puts its context on it and marks it dialled", async () => {
     await handleCall("PRC-1", request());
 
     expect(retell.createPhoneCall).toHaveBeenCalledTimes(1);
     expect(retell.createPhoneCall).toHaveBeenCalledWith(
       expect.objectContaining({
         variables: expect.objectContaining({ call_purpose: expect.stringContaining("Chase") }),
+        metadata: { poKey: "PRC-1", requestId: "req_01", lineKeys: ["PRC-12"], source: "call" },
       }),
     );
-    expect(state.store.get("call:call_1")).toMatchObject({ requestId: "req_01" });
+    expect(store.get("connect-handled:req_01")).toMatchObject({ state: "dialled" });
     expect(jira.addComment).not.toHaveBeenCalled();
   });
 
@@ -127,7 +119,7 @@ describe("handleCall", () => {
     await handleCall("PRC-1", request());
 
     expect(retell.createPhoneCall).not.toHaveBeenCalled();
-    expect(state.store.get("connect-handled:req_01")).toBeUndefined();
+    expect(store.get("connect-handled:req_01")).toBeUndefined();
   });
 
   test("does not guess a time zone", async () => {
@@ -137,11 +129,11 @@ describe("handleCall", () => {
   });
 
   test("releases the claim when the contact cap is full", async () => {
-    state.store.set("contact-calls:13125550142", [new Date().toISOString()]);
+    store.set("contact-calls:13125550142", [new Date().toISOString()]);
     await handleCall("PRC-1", request());
 
     expect(retell.createPhoneCall).not.toHaveBeenCalled();
-    expect(state.store.get("connect-handled:req_01")).toBeUndefined();
+    expect(store.get("connect-handled:req_01")).toBeUndefined();
   });
 });
 
@@ -171,8 +163,8 @@ describe("handleCall with tracking", () => {
 
     expect(retell.createPhoneCall).not.toHaveBeenCalled();
     expect(jira.addComment).toHaveBeenCalledTimes(1);
-    expect(state.store.get("contact-calls:13125550142")).toEqual([]);
-    expect(state.store.get("connect-handled:req_01")).toMatchObject({ state: "done" });
+    expect(store.get("contact-calls:13125550142")).toEqual([]);
+    expect(store.get("connect-handled:req_01")).toMatchObject({ state: "done" });
   });
 
   test("a delayed package still calls, with the carrier status in the variables", async () => {
@@ -226,8 +218,35 @@ describe("handleCall failures", () => {
 
     await handleCall("PRC-1", request());
 
-    expect(state.store.get("contact-calls:13125550142")).toEqual([]);
-    expect(state.store.get("connect-handled:req_01")).toBeUndefined();
+    expect(store.get("contact-calls:13125550142")).toEqual([]);
+    expect(store.get("connect-handled:req_01")).toBeUndefined();
+  });
+
+  test("a missing Retell key is said once, not retried forever", async () => {
+    retell.missingRetellVariables.mockReturnValue(["RETELL_FROM_NUMBER"]);
+
+    await handleCall("PRC-1", request());
+    await handleCall("PRC-1", request());
+
+    expect(jira.addComment).toHaveBeenCalledTimes(1);
+    expect(jira.addComment.mock.calls[0]?.[1]).toEqual({
+      text: "I could not place the call: RETELL_FROM_NUMBER not set in Connect.",
+    });
+    expect(retell.createPhoneCall).not.toHaveBeenCalled();
+    retell.missingRetellVariables.mockReturnValue([]);
+  });
+
+  test("a storage error after the dial frees neither the request nor the contact", async () => {
+    retell.createPhoneCall.mockImplementationOnce(async () => {
+      failSet.add("connect-handled:req_01");
+      return { callId: "call_1" };
+    });
+
+    await expect(handleCall("PRC-1", request())).rejects.toThrow("kvs is down");
+    await handleCall("PRC-1", request());
+
+    expect(retell.createPhoneCall).toHaveBeenCalledTimes(1);
+    expect(store.get("contact-calls:13125550142")).toHaveLength(1);
   });
 
   test("a permanent provider error is said once and not retried", async () => {
@@ -236,6 +255,6 @@ describe("handleCall failures", () => {
     await handleCall("PRC-1", request());
 
     expect(jira.addComment).toHaveBeenCalledTimes(1);
-    expect(state.store.get("connect-handled:req_01")).toMatchObject({ state: "done" });
+    expect(store.get("connect-handled:req_01")).toMatchObject({ state: "done" });
   });
 });

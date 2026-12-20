@@ -5,12 +5,10 @@ import { afterAll, beforeEach, describe, expect, test, vi } from "vite-plus/test
  * End-to-end of Lucius Connect without core and without the Forge runtime:
  * the real poller, call handler, webhook handler, tracking client and comment
  * builder run; only the outside world is faked (Forge APIs, Retell HTTP,
- * carrier HTTP, the LLM). Every fake records what it was asked, so the run
- * itself is the proof.
+ * carrier HTTP, the LLM).
  */
 
 const world = vi.hoisted(() => ({
-  store: new Map<string, unknown>(),
   requests: [] as { key: string; properties?: Record<string, unknown> }[],
   lines: [] as {
     key: string;
@@ -21,18 +19,16 @@ const world = vi.hoisted(() => ({
   comments: [] as { key: string; adf: object }[],
 }));
 
-vi.mock("@forge/kvs", () => ({
-  kvs: {
-    get: async (key: string) => world.store.get(key),
-    set: async (key: string, value: unknown, options?: { keyPolicy?: string }) => {
-      if (options?.keyPolicy === "FAIL_IF_EXISTS" && world.store.has(key)) {
-        throw new Error("key already exists");
-      }
-      world.store.set(key, value);
-    },
-    delete: async (key: string) => {
-      world.store.delete(key);
-    },
+vi.mock("@forge/kvs", () => import("./fake-kvs.ts"));
+
+const queue = vi.hoisted(() => ({ events: [] as { body: never }[] }));
+vi.mock("@forge/events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@forge/events")>()),
+  Queue: class {
+    push = async (event: { body: never }) => {
+      queue.events.push(event);
+      return { jobId: "job_1" };
+    };
   },
 }));
 
@@ -80,6 +76,8 @@ vi.mock("@forge/llm", () => llm);
 import { adfToText, parseLuciusBlock } from "@lucius/domain";
 import type { WebTriggerRequest } from "@forge/api";
 import { pollRequests } from "../src/triggers/poll.ts";
+import { store } from "./fake-kvs.ts";
+import { onCallResult } from "../src/calls/result.ts";
 import { onCallback } from "../src/webtriggers/callback.ts";
 
 const UPS_NUMBER = "1Z999AA10123456784";
@@ -171,8 +169,6 @@ const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   throw new Error(`unexpected fetch: ${target}`);
 });
 
-const proof: Record<string, unknown> = { startedAt: new Date().toISOString() };
-
 const SETTINGS = {
   procurementProjectKey: "PROC",
   features: { call: true, track: true, quote: false, radar: false },
@@ -205,6 +201,11 @@ const request = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** Forge handing the queued events to the consumer. */
+const drainQueue = async () => {
+  for (const event of queue.events.splice(0)) await onCallResult(event as never);
+};
+
 /** A signed Retell webhook, exactly as the deployed web trigger would receive it. */
 const signedWebhook = (body: string) => {
   const timestamp = Date.now();
@@ -218,13 +219,16 @@ const signedWebhook = (body: string) => {
   } as unknown as WebTriggerRequest;
 };
 
-const analyzed = (callId: string) =>
+const analyzed = (callId: string, metadata: unknown) =>
   JSON.stringify({
     event: "call_analyzed",
     call: {
       call_id: callId,
-      transcript:
-        "Agent: Hello, I am calling about PO KR-1 and line 1.\nSupplier: we can ship forty units on the thirtieth",
+      metadata,
+      transcript_object: [
+        { role: "agent", content: "Hello, I am calling about PO KR-1 and line 1." },
+        { role: "user", content: "we can ship forty units on the thirtieth" },
+      ],
       public_log_url: "https://example.com/call",
       call_analysis: { call_summary: "Supplier confirmed 40 units." },
     },
@@ -234,7 +238,7 @@ beforeEach(() => {
   // A Monday, so the weekend rule does not block the call under test.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-21T12:00:00Z"));
-  world.store.clear();
+  store.clear();
   world.requests = [];
   world.lines = [];
   world.poProperty = null;
@@ -246,10 +250,10 @@ beforeEach(() => {
 
   process.env.RETELL_API_KEY = RETELL_KEY;
   process.env.RETELL_AGENT_ID = "agent_e2e";
-  process.env.RETELL_FROM_NUMBER = "+14155550100";
+  process.env.RETELL_FROM_NUMBER = "+13125550100";
   process.env.SHIPMENT_TRACKING_API_KEY = "tracking-e2e-key";
 
-  world.store.set("connect:settings", SETTINGS);
+  store.set("connect:settings", SETTINGS);
   world.requests = [{ key: "PRC-1", properties: { "lucius.request": request() } }];
   world.poProperty = {
     poNumber: "KR-1",
@@ -297,8 +301,6 @@ beforeEach(() => {
 
 afterAll(() => {
   vi.useRealTimers();
-  // The run itself is the proof: print what happened instead of writing outside the repo.
-  console.log(JSON.stringify(proof, null, 2));
 });
 
 describe("Connect end to end", () => {
@@ -308,11 +310,16 @@ describe("Connect end to end", () => {
     // 1. The poller read the request and placed exactly one call.
     expect(retellPayloads).toHaveLength(1);
     expect(retellPayloads[0]).toMatchObject({
-      from_number: "+14155550100",
+      from_number: "+13125550100",
       to_number: PHONE,
       override_agent_id: "agent_e2e",
       idempotency_key: "req_e2e1",
-      metadata: { poKey: "PRC-1", requestId: "req_e2e1", source: "call" },
+      metadata: {
+        poKey: "PRC-1",
+        requestId: "req_e2e1",
+        lineKeys: ["PRC-12"],
+        source: "call",
+      },
       agent_override: { agent: { webhook_url: "https://example.atlassian.net/provider-callback" } },
     });
     const variables = (
@@ -329,14 +336,16 @@ describe("Connect end to end", () => {
       last_location: "Louisville, KY, US",
     });
 
-    // 2. The call context was stored for the webhook.
-    expect(world.store.get("call:call_e2e_1")).toMatchObject({ requestId: "req_e2e1" });
+    // 2. The request is marked as dialled, so no later poll repeats it.
+    expect(store.get("connect-handled:req_e2e1")).toMatchObject({ state: "dialled" });
     expect(world.comments).toHaveLength(0);
 
     // 3. Retell posts call_analyzed back; the signature is real HMAC-SHA256.
-    const body = analyzed("call_e2e_1");
+    const body = analyzed("call_e2e_1", retellPayloads[0]?.metadata);
     const response = await onCallback(signedWebhook(body));
     expect(response.statusCode).toBe(200);
+    expect(world.comments).toHaveLength(0);
+    await drainQueue();
 
     // 4. One JSM comment, with the machine block core will read.
     expect(world.comments).toHaveLength(1);
@@ -347,11 +356,12 @@ describe("Connect end to end", () => {
       source: "call",
       changes: [{ kind: "ship_date", lineKey: "PRC-12", value: "2027-01-30" }],
     });
-    expect(world.store.get("connect-handled:req_e2e1")).toMatchObject({ state: "done" });
+    expect(store.get("connect-handled:req_e2e1")).toMatchObject({ state: "done" });
 
     // 5. A redelivery of the same event is ignored.
     const again = await onCallback(signedWebhook(body));
     expect(again.statusCode).toBe(200);
+    await drainQueue();
     expect(world.comments).toHaveLength(1);
 
     // 6. A forged signature is rejected before any work.
@@ -361,17 +371,8 @@ describe("Connect end to end", () => {
       body,
     } as unknown as WebTriggerRequest);
     expect(forged.statusCode).toBe(401);
+    expect(queue.events).toHaveLength(0);
     expect(world.comments).toHaveLength(1);
-
-    proof.callFlow = {
-      retellRequest: retellPayloads[0],
-      webhookStatus: response.statusCode,
-      redeliveryStatus: again.statusCode,
-      forgedSignatureStatus: forged.statusCode,
-      jsmCommentText: text,
-      callContext: world.store.get("call:call_e2e_1"),
-      requestState: world.store.get("connect-handled:req_e2e1"),
-    };
   });
 
   test("delivered: no call, a delivery comment instead", async () => {
@@ -393,9 +394,7 @@ describe("Connect end to end", () => {
     expect(world.comments).toHaveLength(1);
     const text = adfToText(world.comments[0]!.adf);
     expect(text).toContain("Delivered (Chicago, IL, US, 2026-12-18T14:30:00Z). No call needed.");
-    expect(world.store.get(`contact-calls:${PHONE}`)).toBeUndefined();
-
-    proof.deliveredFlow = { retellCalls: retellPayloads.length, jsmCommentText: text };
+    expect(store.get("contact-calls:13125550142")).toEqual([]);
   });
 
   test("track: an unknowable number is reported on the PO, not crashed", async () => {
@@ -420,7 +419,5 @@ describe("Connect end to end", () => {
     expect(text).toContain("PRC-12: Tracking 1Z999AA10123450000: no status from the carrier");
     expect(text).toContain("Tracking number not found");
     expect(parseLuciusBlock(text)).toMatchObject({ requestId: "req_e2e3", source: "track" });
-
-    proof.trackFlow = { jsmCommentText: text };
   });
 });

@@ -3,7 +3,16 @@
   "compilerOptions": {
     "module": "preserve",
     "moduleResolution": "bundler",
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "allowJs": true
   },
-  "include": ["src", "test", "vite.config.ts", "vite.frontend.config.ts"]
+  // `forge lint` reads the built files too, and stops on any file that is not listed here.
+  "include": [
+    "src",
+    "test",
+    ".admin/**/*.js",
+    "bundle",
+    "vite.config.ts",
+    "vite.frontend.config.ts"
+  ]
 }

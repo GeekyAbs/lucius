@@ -17,6 +17,10 @@ modules:
     - key: risk-radar
       function: run-radar
       interval: hour
+  consumer:
+    - key: call-result-consumer
+      queue: call-results
+      function: on-call-result
   webtrigger:
     - key: provider-callback
       function: on-callback
@@ -26,6 +30,9 @@ modules:
   function:
     - key: on-callback
       handler: index.onCallback
+    - key: on-call-result
+      handler: index.onCallResult
+      timeoutSeconds: 300
     - key: admin-resolver
       handler: index.adminResolver
     - key: poll-requests

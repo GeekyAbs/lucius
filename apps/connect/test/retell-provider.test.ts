@@ -3,7 +3,7 @@ import { createPhoneCall } from "../src/providers/retell.ts";
 
 const saved = { ...process.env };
 const input = {
-  toNumber: "+12135550100",
+  toNumber: "+13125550142",
   webhookUrl: "https://example.com/hook",
   requestId: "req_01",
   metadata: { poKey: "PRC-1" },
@@ -13,7 +13,7 @@ const input = {
 beforeEach(() => {
   process.env.RETELL_API_KEY = "key";
   process.env.RETELL_AGENT_ID = "agent_1";
-  process.env.RETELL_FROM_NUMBER = "+14155550100";
+  process.env.RETELL_FROM_NUMBER = "+13125550100";
 });
 
 afterEach(() => {
@@ -35,13 +35,21 @@ describe("createPhoneCall", () => {
     expect(url).toBe("https://api.retellai.com/v2/create-phone-call");
     expect(init?.headers).toMatchObject({ Authorization: "Bearer key" });
     expect(JSON.parse(typeof init?.body === "string" ? init.body : "{}")).toMatchObject({
-      from_number: "+14155550100",
-      to_number: "+12135550100",
+      from_number: "+13125550100",
+      to_number: "+13125550142",
       override_agent_id: "agent_1",
       idempotency_key: "req_01",
       metadata: { poKey: "PRC-1" },
-      retell_llm_dynamic_variables: { call_purpose: "Say hi and hang up" },
-      agent_override: { agent: { webhook_url: "https://example.com/hook" } },
+      // A variable nobody set must be sent empty, or the agent reads out "{{tracking_status}}".
+      retell_llm_dynamic_variables: { call_purpose: "Say hi and hang up", tracking_status: "" },
+      agent_override: {
+        agent: {
+          webhook_url: "https://example.com/hook",
+          webhook_events: ["call_analyzed"],
+          max_call_duration_ms: 300_000,
+        },
+        retell_llm: { begin_message: expect.stringContaining("an AI assistant calling for") },
+      },
     });
   });
 

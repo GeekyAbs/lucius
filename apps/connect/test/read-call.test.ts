@@ -5,8 +5,6 @@ vi.mock("@forge/llm", () => ({ chat: vi.fn() }));
 
 import { readCall } from "../src/calls/extract.ts";
 
-const TRANSCRIPT = "Supplier: we can ship on the fifth";
-const TODAY = IsoDate.parse("2026-12-20");
 const LINES = [
   {
     poKey: "PRC-1",
@@ -23,6 +21,12 @@ const LINES = [
     promised: null,
   },
 ] as never;
+const CALL = {
+  transcript: "Assistant: so that's 40 units on Dec 30?\nSupplier: we can ship on the fifth",
+  supplierSaid: "we can ship on the fifth",
+  lines: LINES,
+  today: IsoDate.parse("2026-12-20"),
+};
 
 const reply = (confidence: number) => ({
   choices: [
@@ -62,7 +66,7 @@ describe("readCall", () => {
       throw Object.assign(new Error("quota exceeded"), { status: 429 });
     });
 
-    const result = await readCall(TRANSCRIPT, LINES, TODAY, ask);
+    const result = await readCall(CALL, ask);
 
     expect(result?.result.changes).toHaveLength(1);
     expect(result?.result.changes[0]).toMatchObject({ kind: "ship_date", value: "2027-01-05" });
@@ -75,7 +79,7 @@ describe("readCall", () => {
       throw new Error("model exploded");
     });
 
-    await expect(readCall(TRANSCRIPT, LINES, TODAY, ask)).rejects.toThrow("model exploded");
+    await expect(readCall(CALL, ask)).rejects.toThrow("model exploded");
   });
 
   test("a quote from our own agent is not evidence", async () => {
@@ -106,13 +110,7 @@ describe("readCall", () => {
       ],
     });
 
-    const result = await readCall(
-      TRANSCRIPT,
-      LINES,
-      TODAY,
-      ask as never,
-      "Supplier: we can ship on the fifth",
-    );
+    const result = await readCall(CALL, ask as never);
 
     expect(result?.result.changes).toHaveLength(0);
     expect(result?.dropped[0]?.reason).toBe("evidence_not_in_source");

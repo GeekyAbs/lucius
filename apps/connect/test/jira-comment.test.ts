@@ -24,7 +24,7 @@ vi.mock("@forge/api", () => {
   };
 });
 
-import { addComment } from "../src/jira.ts";
+import { addComment } from "../src/jira/comment.ts";
 
 describe("addComment", () => {
   test("marks the comment internal so the supplier is not emailed", async () => {

@@ -4,12 +4,13 @@ import {
   ConnectResult,
   connectComment,
   guessCarrier,
+  storageKey,
   type TrackingStatus,
 } from "@lucius/domain";
-import { addComment, textAdf } from "../jira.ts";
+import { addComment } from "../jira/comment.ts";
 import { trackShipment, errorText, type TrackResult } from "../providers/tracking.ts";
 import { normalizeTracking } from "./normalize.ts";
-import { claimRequest, markRequestDone, releaseRequest } from "../requests.ts";
+import { claimRequest, markRequestDone, refuse, releaseRequest } from "../requests.ts";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -44,20 +45,12 @@ function describe(number: string, result: TrackResult): string {
 export async function handleTrack(poKey: string, request: ConnectRequest): Promise<void> {
   const refs = request.tracking ?? [];
   if (refs.length === 0) {
-    if (await claimRequest(request.id)) {
-      await addComment(
-        poKey,
-        textAdf(
-          `I could not check tracking for ${request.id}: the request carries no tracking numbers.`,
-        ),
-      );
-    }
-    return;
+    return refuse(poKey, request, "check tracking: the request carries no tracking numbers");
   }
   if (!(await claimRequest(request.id))) return;
 
   // A carrier outage must not retry forever: each poll can spend the monthly quota.
-  const attemptsKey = `track-attempts:${request.id}`;
+  const attemptsKey = storageKey.trackAttempts(request.id);
   const attempts = Number((await kvs.get(attemptsKey)) ?? 0) + 1;
   await kvs.set(attemptsKey, attempts, { ttl: { unit: "DAYS", value: 2 } });
 
@@ -91,21 +84,17 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
     await releaseRequest(request.id);
     return;
   }
+  const result = ConnectResult.parse({
+    requestId: request.id,
+    source: "track",
+    changes: [],
+    transcriptUrl: null,
+  });
   try {
-    const result = ConnectResult.parse({
-      requestId: request.id,
-      source: "track",
-      changes: [],
-      transcriptUrl: null,
-    });
     await addComment(poKey, connectComment(lines.join(" "), result));
-    await markRequestDone(request.id);
-    await kvs.delete(attemptsKey);
   } catch (err) {
-    console.error(JSON.stringify({ po: poKey, request: request.id, error: message(err) }));
-    await addComment(
-      poKey,
-      textAdf(`I could not check tracking for ${request.id}: ${message(err)}`),
-    );
+    await releaseRequest(request.id);
+    throw err;
   }
+  await markRequestDone(request.id);
 }

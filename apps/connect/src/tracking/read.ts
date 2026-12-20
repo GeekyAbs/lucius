@@ -6,17 +6,8 @@ export interface TrackingInfo {
   /** Every requested line has at least one delivered package. */
   delivered: boolean;
   summary: string | null;
-  /** Always all five keys: Retell would leave a missing variable as a raw `{{name}}`. */
   variables: Record<string, string>;
 }
-
-const emptyVariables = () => ({
-  tracking_number: "",
-  tracking_status: "",
-  last_event: "",
-  last_location: "",
-  last_updated: "",
-});
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -62,7 +53,6 @@ export async function readTracking(request: ConnectRequest): Promise<TrackingInf
       ? `Delivered (${locations.at(-1) ?? "location not reported"}, ${updated.at(-1) ?? "time not reported"}). No call needed.`
       : null,
     variables: {
-      ...emptyVariables(),
       tracking_number: numbers.join(", "),
       tracking_status: statuses.join(", "),
       last_event: events.at(-1) ?? "",

@@ -1,21 +1,28 @@
-import { kvs } from "@forge/kvs";
+import { webTrigger } from "@forge/api";
 import {
   ConnectRequest,
   ConnectResult,
+  IssueKey,
   type LineSnapshot,
   connectComment,
   normalizePhone,
-  storageKey,
   withinCallWindow,
 } from "@lucius/domain";
-import { addComment, loadPo, textAdf, webTriggerUrl } from "../jira.ts";
-import { createPhoneCall } from "../providers/retell.ts";
-import { claimRequest, markDialled, markRequestDone, releaseRequest } from "../requests.ts";
+import { addComment } from "../jira/comment.ts";
+import { loadPo } from "../jira/po.ts";
+import { createPhoneCall, missingRetellVariables } from "../providers/retell.ts";
+import {
+  claimRequest,
+  closeWith,
+  markDialled,
+  markRequestDone,
+  refuse,
+  releaseRequest,
+} from "../requests.ts";
 import { getSettings } from "../settings.ts";
 import { readTracking } from "../tracking/read.ts";
 import { releaseContactCall, reserveContactCall } from "./contact.ts";
-
-const CALL_TTL = { ttl: { unit: "DAYS", value: 14 } } as const;
+import type { CallMetadata } from "./result.ts";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -53,18 +60,6 @@ function callVariables(
   };
 }
 
-/** Claims the request, says on the PO why nothing happened, and stops it from looping. */
-async function refuse(poKey: string, request: ConnectRequest, why: string): Promise<void> {
-  if (!(await claimRequest(request.id))) return;
-  try {
-    await addComment(poKey, textAdf(`I could not ${why} for ${request.id}.`));
-    await markRequestDone(request.id);
-  } catch (err) {
-    await releaseRequest(request.id);
-    throw err;
-  }
-}
-
 /** A provider answer that a retry cannot fix. */
 function permanent(err: unknown): boolean {
   const status = Number(/retell create call: (\d{3})/.exec(message(err))?.[1]);
@@ -77,6 +72,11 @@ export async function handleCall(
   request: ConnectRequest,
   source: "call" | "quote" = "call",
 ): Promise<void> {
+  const missing = missingRetellVariables();
+  if (missing.length > 0) {
+    return refuse(poKey, request, `place the call: ${missing.join(", ")} not set in Connect`);
+  }
+
   const settings = await getSettings();
   const phone = normalizePhone(request.supplier?.phone ?? "");
   const now = new Date();
@@ -141,12 +141,19 @@ export async function handleCall(
     return;
   }
 
+  const metadata: CallMetadata = {
+    poKey: IssueKey.parse(poKey),
+    requestId: request.id,
+    lineKeys: lines.map((line) => line.key),
+    source,
+  };
+  let callId: string;
   try {
-    const { callId } = await createPhoneCall({
+    ({ callId } = await createPhoneCall({
       toNumber: phone,
-      webhookUrl: await webTriggerUrl("provider-callback"),
+      webhookUrl: await webTrigger.getUrl("provider-callback"),
       requestId: request.id,
-      metadata: { poKey, requestId: request.id, source },
+      metadata,
       variables: {
         ...callVariables(request, loaded.po.poNumber, lines, tracking.variables),
         call_purpose:
@@ -154,43 +161,22 @@ export async function handleCall(
             ? "Ask for a quote, availability and lead time for these parts"
             : "Chase the promised shipping date",
       },
-    });
-    try {
-      await kvs.set(
-        storageKey.call(callId),
-        { requestId: request.id, poKey, lineKeys: request.lineKeys, contactPhone: phone, source },
-        CALL_TTL,
-      );
-    } catch (err) {
-      // The call is already out; say so instead of pretending it failed.
-      console.error(
-        JSON.stringify({ po: poKey, request: request.id, callId, error: message(err) }),
-      );
-    }
-    await markDialled(request.id, callId);
-    console.log(JSON.stringify({ po: poKey, request: request.id, callId }));
+    }));
   } catch (err) {
     // The dial failed, so the contact did not use its slot.
     await releaseContactCall(phone, now);
     console.error(JSON.stringify({ po: poKey, request: request.id, error: message(err) }));
-
-    if (!permanent(err)) {
-      // A retryable outage: release quietly, the next poll tries again.
+    if (permanent(err)) {
+      await closeWith(poKey, request, `place the call: ${message(err)}`);
+    } else {
+      // An outage: release quietly, the next poll tries again.
       await releaseRequest(request.id);
-      return;
     }
-    // A retry will not fix this: tell the buyer once and stop.
-    try {
-      await addComment(
-        poKey,
-        textAdf(`I could not place the call for ${request.id}: ${message(err)}`),
-      );
-      await markRequestDone(request.id);
-    } catch (commentErr) {
-      await releaseRequest(request.id);
-      throw commentErr;
-    }
+    return;
   }
+  // Outside the try: the phone is ringing, so a failed write must not free the request or the slot.
+  await markDialled(request.id, callId);
+  console.log(JSON.stringify({ po: poKey, request: request.id, callId }));
 }
 
 /** Asks the first alternate supplier with a usable number for a quote, reusing the call pipeline. */

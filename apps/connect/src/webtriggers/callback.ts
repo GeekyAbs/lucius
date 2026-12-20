@@ -1,5 +1,5 @@
 import type { WebTriggerRequest, WebTriggerResponse } from "@forge/api";
-import { handleRetellEvent } from "../calls/webhook.ts";
+import { queueCallResult } from "../calls/result.ts";
 import { verifyWebhook } from "../providers/retell.ts";
 
 const reply = (statusCode: number, body = ""): WebTriggerResponse => ({
@@ -8,7 +8,10 @@ const reply = (statusCode: number, body = ""): WebTriggerResponse => ({
   body,
 });
 
-/** Retell call events. The payload is untrusted until the HMAC signature checks out. */
+/**
+ * Retell call events. The payload is untrusted until the HMAC signature checks out. Retell
+ * waits ten seconds, so the reading happens in the queue's consumer.
+ */
 export async function onCallback(request: WebTriggerRequest): Promise<WebTriggerResponse> {
   if (request.method !== "POST") return reply(405);
 
@@ -19,7 +22,7 @@ export async function onCallback(request: WebTriggerRequest): Promise<WebTrigger
   }
 
   try {
-    await handleRetellEvent(request.body);
+    await queueCallResult(request.body);
   } catch (err) {
     console.error(
       JSON.stringify({

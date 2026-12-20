@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { kvs } from "@forge/kvs";
-import { storageKey } from "@lucius/domain";
+import { type ConnectRequest, storageKey } from "@lucius/domain";
+import { addComment, textAdf } from "./jira/comment.ts";
 
 type Claim = { state?: string; at?: string; token?: string };
 
-/** A poll is capped at 60s, so a claim older than this belongs to a run that died. */
+/** A poll is capped at 5 minutes, so a claim older than this belongs to a run that died. */
 const CLAIM_STALE_MS = 10 * 60 * 1000;
 
 /** One winner per request id, even when two poll invocations overlap. */
@@ -37,15 +38,33 @@ export async function releaseRequest(id: string): Promise<void> {
   await kvs.delete(storageKey.connectHandled(id));
 }
 
-export async function markRequestDone(
-  id: string,
-  extra: Record<string, unknown> = {},
+export async function markRequestDone(id: string): Promise<void> {
+  await kvs.set(storageKey.connectHandled(id), { state: "done", at: new Date().toISOString() });
+}
+
+export async function isDone(id: string): Promise<boolean> {
+  return (await kvs.get<Claim>(storageKey.connectHandled(id)))?.state === "done";
+}
+
+/** Says on the PO why nothing happened, once, and closes the request. */
+export async function refuse(poKey: string, request: ConnectRequest, why: string): Promise<void> {
+  if (!(await claimRequest(request.id))) return;
+  await closeWith(poKey, request, why);
+}
+
+/** Same for a request this run already claimed. */
+export async function closeWith(
+  poKey: string,
+  request: ConnectRequest,
+  why: string,
 ): Promise<void> {
-  await kvs.set(storageKey.connectHandled(id), {
-    state: "done",
-    at: new Date().toISOString(),
-    ...extra,
-  });
+  try {
+    await addComment(poKey, textAdf(`I could not ${why}.`));
+  } catch (err) {
+    await releaseRequest(request.id);
+    throw err;
+  }
+  await markRequestDone(request.id);
 }
 
 /** The call is out: keep the claim, but never take it over or repeat it. */

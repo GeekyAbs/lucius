@@ -1,27 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-const state = vi.hoisted(() => ({ store: new Map<string, unknown>() }));
-
-vi.mock("@forge/kvs", () => ({
-  kvs: {
-    get: async (key: string) => state.store.get(key),
-    set: async (key: string, value: unknown, options?: { keyPolicy?: string }) => {
-      if (options?.keyPolicy === "FAIL_IF_EXISTS" && state.store.has(key)) {
-        throw new Error("key already exists");
-      }
-      state.store.set(key, value);
-    },
-    delete: async (key: string) => {
-      state.store.delete(key);
-    },
-  },
-}));
+vi.mock("@forge/kvs", () => import("./fake-kvs.ts"));
 
 const jira = vi.hoisted(() => ({
   addComment: vi.fn<(issueKey: string, adf: object) => Promise<void>>(async () => undefined),
   textAdf: (text: string) => ({ type: "doc", text }),
 }));
-vi.mock("../src/jira.ts", () => jira);
+vi.mock("../src/jira/comment.ts", () => jira);
 
 const tracking = vi.hoisted(() => ({ trackShipment: vi.fn() }));
 vi.mock("../src/providers/tracking.ts", async (importOriginal) => ({
@@ -30,6 +15,7 @@ vi.mock("../src/providers/tracking.ts", async (importOriginal) => ({
 }));
 
 import { adfToText, parseLuciusBlock } from "@lucius/domain";
+import { store } from "./fake-kvs.ts";
 import { handleTrack } from "../src/tracking/handle.ts";
 
 const request = {
@@ -45,7 +31,7 @@ const request = {
 } as never;
 
 beforeEach(() => {
-  state.store.clear();
+  store.clear();
   jira.addComment.mockClear();
   tracking.trackShipment.mockReset();
 });
@@ -53,7 +39,7 @@ beforeEach(() => {
 describe("handleTrack", () => {
   test("one failing number does not throw away the other", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    state.store.set("track-attempts:req_track", 2);
+    store.set("track-attempts:req_track", 2);
     tracking.trackShipment
       .mockRejectedValueOnce(new Error("carrier is down"))
       .mockResolvedValueOnce({
@@ -76,7 +62,7 @@ describe("handleTrack", () => {
     expect(text).toContain("PRC-12: tracking 1Z999AA10123456784 failed: carrier is down");
     expect(text).toContain("PRC-13: Tracking 1Z999AA10123450000");
     expect(parseLuciusBlock(text)?.source).toBe("track");
-    expect(state.store.get("connect-handled:req_track")).toMatchObject({ state: "done" });
+    expect(store.get("connect-handled:req_track")).toMatchObject({ state: "done" });
     expect(logged).toHaveBeenCalled();
     logged.mockRestore();
   });
@@ -88,18 +74,37 @@ describe("handleTrack", () => {
     await handleTrack("PRC-1", request);
 
     expect(jira.addComment).not.toHaveBeenCalled();
-    expect(state.store.get("connect-handled:req_track")).toBeUndefined();
+    expect(store.get("connect-handled:req_track")).toBeUndefined();
+  });
+
+  test("a request without numbers is answered once", async () => {
+    const empty = { ...(request as object), tracking: [] } as never;
+    await handleTrack("PRC-1", empty);
+
+    expect(jira.addComment).toHaveBeenCalledTimes(1);
+    expect(store.get("connect-handled:req_track")).toMatchObject({ state: "done" });
+  });
+
+  test("a comment Jira refuses leaves the request for the next poll", async () => {
+    tracking.trackShipment.mockResolvedValue({ status: "in_transit", events: [] });
+    jira.addComment.mockRejectedValueOnce(new Error("comment: 503"));
+
+    await expect(handleTrack("PRC-1", request)).rejects.toThrow("503");
+    expect(store.get("connect-handled:req_track")).toBeUndefined();
+
+    await handleTrack("PRC-1", request);
+    expect(jira.addComment).toHaveBeenCalledTimes(2);
   });
 
   test("after three attempts it explains and stops", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    state.store.set("track-attempts:req_track", 2);
+    store.set("track-attempts:req_track", 2);
     tracking.trackShipment.mockRejectedValue(new Error("carrier is down"));
 
     await handleTrack("PRC-1", request);
 
     expect(jira.addComment).toHaveBeenCalledTimes(1);
     expect(adfToText(jira.addComment.mock.calls[0]?.[1])).toContain("carrier is down");
-    expect(state.store.get("connect-handled:req_track")).toMatchObject({ state: "done" });
+    expect(store.get("connect-handled:req_track")).toMatchObject({ state: "done" });
   });
 });

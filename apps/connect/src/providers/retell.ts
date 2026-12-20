@@ -9,7 +9,7 @@ export interface CallInput {
   webhookUrl: string;
   /** Also the Retell idempotency key: the same request never places two calls. */
   requestId: string;
-  metadata: Record<string, string>;
+  metadata: Record<string, unknown>;
   variables: Record<string, string>;
 }
 
@@ -19,14 +19,25 @@ function required(name: string): string {
   return value;
 }
 
-/** Which provider variables the admin has configured. Never the values. */
-export function retellConfig(): { apiKey: boolean; agentId: boolean; fromNumber: boolean } {
-  return {
-    apiKey: Boolean(process.env.RETELL_API_KEY),
-    agentId: Boolean(process.env.RETELL_AGENT_ID),
-    fromNumber: Boolean(process.env.RETELL_FROM_NUMBER),
-  };
-}
+/** Names of the provider variables nobody has set yet. Never the values. */
+export const missingRetellVariables = (): string[] =>
+  ["RETELL_API_KEY", "RETELL_AGENT_ID", "RETELL_FROM_NUMBER"].filter((name) => !process.env[name]);
+
+/** Every variable the agent's prompt uses. Retell reads a missing one out as `{{name}}`. */
+const NO_VARIABLES = {
+  po_number: "",
+  supplier_name: "",
+  contact_name: "",
+  buyer_name: "the procurement team",
+  reason: "",
+  line_details: "",
+  call_purpose: "",
+  tracking_number: "",
+  tracking_status: "",
+  last_event: "",
+  last_location: "",
+  last_updated: "",
+};
 
 function isTimeout(err: unknown): boolean {
   return err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
@@ -40,12 +51,15 @@ export async function createPhoneCall(input: CallInput): Promise<{ callId: strin
     override_agent_id: required("RETELL_AGENT_ID"),
     idempotency_key: input.requestId,
     metadata: input.metadata,
-    retell_llm_dynamic_variables: input.variables,
+    retell_llm_dynamic_variables: { ...NO_VARIABLES, ...input.variables },
     agent_override: {
       agent: {
         webhook_url: input.webhookUrl,
         // Only call_analyzed is handled; the other events just cost invocations.
         webhook_events: ["call_analyzed"],
+        // Retell's own limits are an hour of talk and ten minutes of silence, all billed.
+        max_call_duration_ms: 5 * 60_000,
+        end_call_after_silence_ms: 30_000,
       },
       retell_llm: {
         // The opening line comes from code, not from whoever edited the dashboard.
