@@ -125,9 +125,11 @@ function Card({
           {EDITABLE.has(card.change.kind) && (
             <Button onClick={() => setCorrecting(true)}>Correct</Button>
           )}
-          <Button busy={busy === "again"} onClick={again}>
-            Ask the supplier again
-          </Button>
+          {part && (
+            <Button busy={busy === "again"} onClick={again}>
+              Ask the supplier again
+            </Button>
+          )}
           <Button
             busy={busy === "dismissed"}
             onClick={() =>

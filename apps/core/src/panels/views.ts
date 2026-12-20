@@ -172,14 +172,12 @@ export async function getBoard(
   ]);
   return {
     parts,
-    // A build space shows only the cards about lines it can see; procurement sees them all.
+    // Other boards show only cards about lines they list; the procurement board shows them all.
     cards: cards
       .flat()
       .filter(
         ({ change }) =>
-          !projectKey ||
-          projectKey === PROCUREMENT_KEY ||
-          parts.some(({ line }) => line.key === change.lineKey),
+          projectKey === PROCUREMENT_KEY || parts.some(({ line }) => line.key === change.lineKey),
       ),
     asks: asks.flat(),
     suppliers: rows.sort((a, b) => b.lateLines - a.lateLines || a.name.localeCompare(b.name)),
