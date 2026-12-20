@@ -18,6 +18,15 @@ export const TrackingStatus = z.enum([
 ]);
 export type TrackingStatus = z.infer<typeof TrackingStatus>;
 
+/** The carrier a supplier named ("FedEx Express"), or null when it is not one we can check. */
+export const carrierNamed = (name: string): TrackingCarrier | null =>
+  TrackingCarrier.options.find((carrier) =>
+    name
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .includes(carrier),
+  ) ?? null;
+
 /** Best guess from the number's shape, or null when it is ambiguous. */
 export function guessCarrier(number: string): TrackingCarrier | null {
   const n = number.replace(/[\s-]/g, "").toUpperCase();

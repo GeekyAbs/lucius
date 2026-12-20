@@ -21,7 +21,7 @@ export {
 } from "./connect/settings.ts";
 export { capAllows, normalizePhone, recentCalls, withinCallWindow } from "./connect/call.ts";
 export { connectComment } from "./connect/comment.ts";
-export { TrackingCarrier, TrackingStatus, guessCarrier } from "./connect/tracking.ts";
+export { TrackingCarrier, TrackingStatus, carrierNamed, guessCarrier } from "./connect/tracking.ts";
 export { RadarOutput, checkRadar, radarJsonSchema } from "./connect/radar.ts";
 export type { Article, RadarAlert } from "./connect/radar.ts";
 export { changeProblem, checkReaderOutput } from "./reader/check.ts";

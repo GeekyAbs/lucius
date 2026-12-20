@@ -13,7 +13,15 @@ Core sets an entity property on the PO request:
   "createdAt": "2026-12-19T09:00:00Z" } }
 ```
 
-Connect picks it up (trigger or schedule), does the work, and answers once per `id`.
+Connect picks it up (trigger or schedule), does the work, and answers once per `id`. A PO holds one request, so a new one replaces an unanswered one.
+
+Core writes a request only when Connect's marker lists that kind:
+
+- **call**: the hourly watch, when a supplier set to `lead` has left three chases unanswered. One call per silence.
+- **track**: when a supplier's reply or call gives a tracking number.
+- **quote**: only when a buyer asks, because it tells another company what you need. Alternates are the `alternates` list on the supplier record.
+
+A buyer can ask for a call or a quote from the PO.
 
 ## Connect answers: a comment with a machine block
 
@@ -33,6 +41,8 @@ Called the motor controller supplier (AI assistant for the Kestrel buyer). They 
 Post the block as an ADF `codeBlock` with `language: "lucius"`. Core reads the comment with `adfToText` and `parseLuciusBlock`, which takes the last `lucius` block and returns null if it is missing or does not match `ConnectResult`. `transcriptUrl` must be https.
 
 Evidence quotes the supplier exactly, as with email replies; on a call only the supplier's own turns count, never the assistant's. Radar alerts use `source: "radar"`, carry `requestId: null` and `changes: []`, and quote the article in the text.
+
+With `source: "call"` core checks the changes against the PO again and treats them like an email reply: confident dates and quantities apply, the rest becomes a review card.
 
 With `source: "quote"` the changes are what an alternate supplier offered, not a change to this PO. Show them, never apply them.
 

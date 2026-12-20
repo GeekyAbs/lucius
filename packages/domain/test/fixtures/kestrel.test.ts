@@ -28,6 +28,9 @@ describe("kestrelWorld", () => {
         if (line.unitPrice.currency !== po.property.currency) problems.push(`${line.ref} currency`);
       }
     }
+    for (const { id, alternates } of world.suppliers)
+      for (const other of alternates)
+        if (other === id || !suppliers.has(other)) problems.push(`${id} alternate ${other}`);
     for (const event of world.history)
       if (!suppliers.has(event.supplierId)) problems.push(event.supplierId);
     for (const reply of world.replies) {

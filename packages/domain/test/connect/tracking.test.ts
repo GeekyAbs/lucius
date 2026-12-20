@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { guessCarrier } from "../../src/index.ts";
+import { carrierNamed, guessCarrier } from "../../src/index.ts";
 
 describe("guessCarrier", () => {
   test("recognises the four carriers", () => {
@@ -17,5 +17,17 @@ describe("guessCarrier", () => {
   test("returns null when it cannot tell", () => {
     expect(guessCarrier("not-a-number")).toBeNull();
     expect(guessCarrier("12345")).toBeNull();
+  });
+});
+
+describe("carrierNamed", () => {
+  test("finds the carrier in the way people write it", () => {
+    expect(carrierNamed("FedEx Express")).toBe("fedex");
+    expect(carrierNamed("DHL")).toBe("dhl");
+  });
+
+  test("returns null for a carrier we cannot check", () => {
+    expect(carrierNamed("Maersk")).toBeNull();
+    expect(carrierNamed("Upsala Freight")).toBeNull();
   });
 });

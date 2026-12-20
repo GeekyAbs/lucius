@@ -51,6 +51,8 @@ export const Supplier = z.object({
   autonomy: Autonomy,
   /** Exceptions to `autonomy`, by playbook. */
   playbooks: z.partialRecord(Playbook, Autonomy).default({}),
+  /** Suppliers who could make the same parts, best first. Connect can ask them for a quote. */
+  alternates: z.array(SupplierId).default([]),
   planOn: z.enum(["promised", "predicted"]),
   typicalReplyHours: z.number().positive(),
 });
