@@ -46,8 +46,8 @@ interface TriggerContext {
   installContext?: string;
 }
 
-// The app is also installed in Confluence for the graph, and Forge runs schedules once per
-// install. That install has its own empty storage, so only the Jira one may act.
+// The app is also installed in Confluence for the supplier scorecard, and Forge runs schedules
+// once per install. That install has its own empty storage, so only the Jira one may act.
 const inJira = (context?: TriggerContext) =>
   context?.installContext?.startsWith("ari:cloud:jira::") ?? false;
 

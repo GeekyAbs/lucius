@@ -11,7 +11,7 @@ import {
   type WorkItem,
 } from "@lucius/domain";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const SHORT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 /** "Jan 16". Dates are calendar days, so they are read in UTC and never shift with the viewer. */
@@ -78,9 +78,11 @@ export function orderHeadline(parts: readonly Part[]): string {
   if (dated.length === 0)
     return "No ship dates yet, so Lucius cannot tell whether the build is safe.";
   const tightest = Math.min(...dated.map(({ risk }) => risk.margin!));
+  const undated = open.filter(({ risk }) => risk.expected === null).length;
+  const rest = undated > 0 ? ` ${undatedText(undated)}` : "";
   return tightest === 0
-    ? "On time, with no day to spare on the tightest line."
-    : `On time, with ${plural(tightest, "day")} to spare on the tightest line.`;
+    ? `On time, with no day to spare on the tightest line.${rest}`
+    : `On time, with ${plural(tightest, "day")} to spare on the tightest line.${rest}`;
 }
 
 /** The one sentence at the top of the build panel. */
@@ -88,7 +90,10 @@ export function buildHeadline(item: WorkItem, parts: readonly Part[]): string {
   if (parts.length === 0) return "No purchase order line holds this up.";
   const behind = late(parts);
   if (behind.length === 0) {
-    return `All ${plural(parts.length, "part")} it waits on are due in time.`;
+    const undated = parts.filter(({ risk }) => risk.expected === null).length;
+    return undated === 0
+      ? `All ${plural(parts.length, "part")} it waits on are due in time.`
+      : `None of the ${plural(parts.length, "part")} it waits on is late yet. ${undatedText(undated)}`;
   }
   const worst = behind
     .map((part) => knockOn(part, item))
@@ -99,8 +104,21 @@ export function buildHeadline(item: WorkItem, parts: readonly Part[]): string {
   return `${behind.length} of the ${plural(parts.length, "part")} it waits on ${behind.length === 1 ? "lands" : "land"} late.${slip}`;
 }
 
+const currencyFormat = (currency: string) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency });
+
+/** How many minor units make one: 100 for USD, 1 for JPY, 1000 for KWD. */
+export const minorPerUnit = (currency: string) =>
+  10 ** (currencyFormat(currency).resolvedOptions().maximumFractionDigits ?? 2);
+
 const money = (minor: number, currency: string) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(minor / 100);
+  currencyFormat(currency).format(minor / minorPerUnit(currency));
+
+/** "1 line has no ship date yet, so it is not counted." */
+const undatedText = (count: number) =>
+  count === 1
+    ? "1 line has no ship date yet, so it is not counted."
+    : `${count} lines have no ship date yet, so they are not counted.`;
 
 /** A change in the words a buyer uses. */
 export function describeChange(change: Change, part?: Part): string {

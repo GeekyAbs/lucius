@@ -49,8 +49,10 @@ export async function loadParts(
     return (await Promise.all(pages)).flatMap(({ issues }) => issues);
   };
 
-  const poKeys = [...new Set(found.issues.flatMap(({ fields }) => fields.parent?.key ?? []))];
-  const roots = found.issues.flatMap(blockedIssueKeys);
+  // Cancelled lines and lines outside an order are dropped below, so they must not use up the walk.
+  const kept = found.issues.filter((issue) => issue.fields.parent && toLine(issue));
+  const poKeys = [...new Set(kept.flatMap(({ fields }) => fields.parent?.key ?? []))];
+  const roots = kept.flatMap(blockedIssueKeys);
   const [orders, work] = await Promise.all([
     byKeys(poKeys, [PROPERTY.po]),
     loadBlockedItems(roots, byKeys, MAX_WORK),

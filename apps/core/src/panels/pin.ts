@@ -30,7 +30,7 @@ export async function panelsShown(): Promise<boolean> {
   return all.every(({ statuses }) => statuses.length > 0 && statuses.every((s) => s.pinned));
 }
 
-/** Pins both panels as the admin who asked. Jira does it in the background, within seconds. */
+/** Pins both panels as the admin who asked, and waits a few seconds for Jira to finish. */
 export async function showPanels(): Promise<{ spaces: string[] }> {
   for (const moduleId of moduleIds()) {
     await request(`${API}/async`, {
@@ -40,6 +40,9 @@ export async function showPanels(): Promise<{ spaces: string[] }> {
         projectList: SPACES.map((projectIdOrKey) => ({ action: "PIN", projectIdOrKey })),
       },
     });
+  }
+  for (let tries = 0; tries < 5 && !(await panelsShown()); tries++) {
+    await new Promise((done) => setTimeout(done, 1000));
   }
   return { spaces: SPACES };
 }

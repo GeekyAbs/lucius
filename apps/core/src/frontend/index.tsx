@@ -249,7 +249,7 @@ const Replies = ({ version }: { version: number }) => {
                   <Stack space="space.050">
                     <LoadingButton
                       isLoading={sent.busy && sending === beat}
-                      isDisabled={sent.busy && sending !== beat}
+                      isDisabled={(sent.busy && sending !== beat) || Boolean(outcome[beat])}
                       onClick={() => send(beat, poKey, text)}
                     >
                       Send as supplier
@@ -279,7 +279,12 @@ const Suppliers = ({ version, onChanged }: { version: number; onChanged: () => v
   const saved = useAction();
   const choose = (supplier: ResolverOutput<"listSuppliers">[number], autonomy: string) =>
     saved.run(async () => {
-      await invoke("saveSupplier", { ...supplier, autonomy: autonomy as typeof supplier.autonomy });
+      // One choice for the whole supplier, as the Rovo action does: per-playbook exceptions go.
+      await invoke("saveSupplier", {
+        ...supplier,
+        autonomy: autonomy as typeof supplier.autonomy,
+        playbooks: {},
+      });
       onChanged();
     });
   return (

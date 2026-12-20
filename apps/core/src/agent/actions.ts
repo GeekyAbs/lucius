@@ -367,6 +367,7 @@ async function confirmReviewCard(
       { poKey: card.poKey, ...loaded },
       [change],
       card.channel,
+      IsoDate.parse(card.createdAt.slice(0, 10)),
     ));
     const chase = await deps.chase.getState(card.poKey);
     // Only the check-backs: the buyer decided, the supplier did not write.

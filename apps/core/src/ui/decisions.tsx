@@ -2,16 +2,24 @@ import { useState } from "react";
 import { Change, type BuildAsk, type Part, type ReviewCard } from "@lucius/domain";
 import { invoke, useAction } from "./api.ts";
 import { Button, IssueLink, Outcome } from "./bits.tsx";
-import { askText, describeChange, how, reason } from "./words.ts";
+import { askText, describeChange, how, minorPerUnit, reason } from "./words.ts";
 
 /** Kinds a buyer can correct by typing a value; the rest are accepted or dismissed. */
 const EDITABLE = new Set(["ship_date", "quantity", "price"]);
 
-function Correction({ card, onSave }: { card: ReviewCard; onSave: (change: Change) => void }) {
+function Correction({
+  card,
+  onSave,
+  onCancel,
+}: {
+  card: ReviewCard;
+  onSave: (change: Change) => void;
+  onCancel: () => void;
+}) {
   const { change } = card;
   const initial =
     change.kind === "price"
-      ? String(change.value.amountMinor / 100)
+      ? String(change.value.amountMinor / minorPerUnit(change.value.currency))
       : change.kind === "ship_date" || change.kind === "quantity"
         ? String(change.value)
         : "";
@@ -20,7 +28,10 @@ function Correction({ card, onSave }: { card: ReviewCard; onSave: (change: Chang
     ...change,
     value:
       change.kind === "price"
-        ? { ...change.value, amountMinor: Math.round(Number(value) * 100) }
+        ? {
+            ...change.value,
+            amountMinor: Math.round(Number(value) * minorPerUnit(change.value.currency)),
+          }
         : change.kind === "quantity"
           ? Number(value)
           : value,
@@ -50,9 +61,12 @@ function Correction({ card, onSave }: { card: ReviewCard; onSave: (change: Chang
         onChange={(event) => setValue(event.target.value)}
         required
       />
-      <button type="submit" className="button primary" disabled={!parsed.success}>
-        Save correction
-      </button>
+      <div className="actions">
+        <button type="submit" className="button primary" disabled={!parsed.success}>
+          Save correction
+        </button>
+        <Button onClick={onCancel}>Cancel</Button>
+      </div>
     </form>
   );
 }
@@ -66,7 +80,7 @@ function Card({
   card: ReviewCard;
   part: Part | undefined;
   canEdit: boolean;
-  onDone: () => void;
+  onDone: (text: string) => void;
 }) {
   const { busy, result, run } = useAction(onDone);
   const [correcting, setCorrecting] = useState(false);
@@ -81,13 +95,13 @@ function Card({
       await invoke("chaseSupplier", {
         poKey: card.poKey,
         lineKeys: [card.change.lineKey],
-        reason: `please confirm: ${describeChange(card.change, part).toLowerCase()}`,
+        reason: `Please confirm: ${describeChange(card.change, part)}`,
       });
       await invoke("decideReviewCard", { id: card.id, decision: "dismissed" });
       return "Emailed the supplier. The card is closed; their answer comes back as a new reply.";
     });
   return (
-    <li className="card">
+    <div className="card">
       <p className="card-title">
         {describeChange(card.change, part)}{" "}
         <span className="subtle">on {part?.line.partNumber ?? card.change.lineKey}</span>
@@ -130,10 +144,11 @@ function Card({
           onSave={(change) =>
             void decide({ id: card.id, decision: "corrected", change }, "Corrected and applied.")
           }
+          onCancel={() => setCorrecting(false)}
         />
       )}
-      <Outcome result={result} />
-    </li>
+      {result && !result.ok && <Outcome result={result} />}
+    </div>
   );
 }
 
@@ -146,7 +161,7 @@ function Ask({
   ask: BuildAsk;
   supplier: string;
   canEdit: boolean;
-  onDone: () => void;
+  onDone: (text: string) => void;
 }) {
   const { busy, result, run } = useAction(onDone);
   const decide = (decision: "send" | "dismiss") =>
@@ -155,7 +170,7 @@ function Ask({
       return decision === "send" ? `Emailed ${supplier}.` : "Dismissed. Nothing was sent.";
     });
   return (
-    <li className="card">
+    <div className="card">
       <p className="card-title">{askText(ask, supplier)}</p>
       <p className="subtle">
         The build moved, not the supplier: <IssueLink issueKey={ask.because.key} /> changed date.
@@ -170,8 +185,8 @@ function Ask({
           </Button>
         </div>
       )}
-      <Outcome result={result} />
-    </li>
+      {result && !result.ok && <Outcome result={result} />}
+    </div>
   );
 }
 
@@ -191,7 +206,15 @@ export function Decisions({
   onDone: () => void;
   showOrder?: boolean;
 }) {
-  if (cards.length + asks.length === 0) return null;
+  // The card is gone once the list reloads, so what happened is said here, above the list.
+  const [notice, setNotice] = useState<string | null>(null);
+  const done = (text: string) => {
+    setNotice(text);
+    onDone();
+  };
+  if (cards.length + asks.length === 0) {
+    return notice ? <Outcome result={{ ok: true, text: notice }} /> : null;
+  }
   const partOf = (lineKey: string) => parts.find(({ line }) => line.key === lineKey);
   return (
     <section aria-labelledby="decide">
@@ -200,24 +223,20 @@ export function Decisions({
           ? "One thing needs your decision"
           : `${cards.length + asks.length} things need your decision`}
       </h3>
+      {notice && <Outcome result={{ ok: true, text: notice }} />}
       <ul className="cards">
         {cards.map((card) => (
-          <div key={card.id}>
+          <li key={card.id}>
             {showOrder && (
               <p className="subtle order">
                 <IssueLink issueKey={card.poKey} />
               </p>
             )}
-            <Card
-              card={card}
-              part={partOf(card.change.lineKey)}
-              canEdit={canEdit}
-              onDone={onDone}
-            />
-          </div>
+            <Card card={card} part={partOf(card.change.lineKey)} canEdit={canEdit} onDone={done} />
+          </li>
         ))}
         {asks.map((ask) => (
-          <div key={ask.lineKey}>
+          <li key={ask.lineKey}>
             {showOrder && (
               <p className="subtle order">
                 <IssueLink issueKey={ask.poKey} />
@@ -227,9 +246,9 @@ export function Decisions({
               ask={ask}
               supplier={partOf(ask.lineKey)?.supplier ?? "the supplier"}
               canEdit={canEdit}
-              onDone={onDone}
+              onDone={done}
             />
-          </div>
+          </li>
         ))}
       </ul>
     </section>

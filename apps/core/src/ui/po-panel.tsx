@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { IssueKey, Part, ResolverOutput } from "@lucius/domain";
+import { normalizePhone, type IssueKey, type Part, type ResolverOutput } from "@lucius/domain";
 import { invoke, useAction, useLoad } from "./api.ts";
 import { Button, IssueLink, Loading, Outcome, Status } from "./bits.tsx";
 import { Decisions } from "./decisions.tsx";
@@ -89,8 +89,12 @@ function Contact({ panel, onDone }: { panel: Panel; onDone: () => void }) {
   const [note, setNote] = useState("");
   const supplier = panel.supplier;
   const contact = supplier?.contacts[0];
-  const phone = supplier?.contacts.some((c) => c.phone);
-  const lineKeys = [...picked] as IssueKey[];
+  // Connect dials the first contact with a number, so that is who the buttons name.
+  const callee = supplier?.contacts.find((c) => c.phone && normalizePhone(c.phone));
+  // A line received since the form opened has no checkbox any more.
+  const lineKeys = [...picked].filter((key) =>
+    waiting.some(({ line }) => line.key === key),
+  ) as IssueKey[];
   const chase = chaseText(panel.chase, new Date());
   const name = supplier?.name ?? "the supplier";
   if (waiting.length === 0 || !panel.canEdit) return null;
@@ -115,7 +119,7 @@ function Contact({ panel, onDone }: { panel: Panel; onDone: () => void }) {
       });
       setOpen(null);
       return kind === "call"
-        ? `Lucius Connect will call ${contact?.name ?? name} in their business hours. The call's result lands on this order.`
+        ? `Lucius Connect will call ${callee?.name ?? name} in their business hours. The call's result lands on this order.`
         : `Lucius Connect will call ${panel.alternates[0]} for a quote. Nothing on this order changes on its own.`;
     });
 
@@ -127,8 +131,8 @@ function Contact({ panel, onDone }: { panel: Panel; onDone: () => void }) {
         <Button primary={open === null} disabled={!chase.canChase} onClick={() => setOpen("email")}>
           Email {contact?.name ?? name}
         </Button>
-        {panel.connect?.includes("call") && phone && (
-          <Button onClick={() => setOpen("call")}>Call {contact?.name ?? name}</Button>
+        {panel.connect?.includes("call") && callee && (
+          <Button onClick={() => setOpen("call")}>Call {callee.name}</Button>
         )}
         {panel.connect?.includes("quote") && panel.alternates.length > 0 && (
           <Button onClick={() => setOpen("quote")}>Ask {panel.alternates[0]} for a quote</Button>
@@ -180,14 +184,14 @@ function Contact({ panel, onDone }: { panel: Panel; onDone: () => void }) {
             {open === "email"
               ? `${contact?.name ?? name} gets this as an email from your service desk, with a link to confirm or change each date.`
               : open === "call"
-                ? `Lucius Connect calls ${supplier?.contacts.find((c) => c.phone)?.name ?? name} only in their business hours and says it is an AI calling for you.`
+                ? `Lucius Connect calls ${callee?.name ?? name} only in their business hours and says it is an AI calling for you.`
                 : `${panel.alternates[0]} is asked for a price and lead time. ${name} is not told.`}
           </p>
           <div className="actions">
             <button
               type="submit"
               className="button primary"
-              disabled={picked.size === 0 || busy !== null}
+              disabled={lineKeys.length === 0 || busy !== null}
               aria-busy={busy !== null}
             >
               {busy
@@ -207,8 +211,8 @@ function Contact({ panel, onDone }: { panel: Panel; onDone: () => void }) {
   );
 }
 
-export function PoPanel({ poKey }: { poKey: IssueKey }) {
-  const { data, error, reload } = useLoad("getPoPanel", { poKey });
+export function PoPanel({ poKey, version }: { poKey: IssueKey; version: number }) {
+  const { data, error, reload } = useLoad("getPoPanel", { poKey }, version);
   if (!data) return <Loading error={error} />;
   const scale = scaleFor(data.parts, todayIso());
   return (

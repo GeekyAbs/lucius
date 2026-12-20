@@ -75,7 +75,7 @@ export const Loading = ({ error }: { error: string | null }) =>
       {error}
     </p>
   ) : (
-    <div className="loading" aria-label="Loading">
+    <div className="loading" role="status" aria-label="Loading">
       <span />
       <span />
       <span />

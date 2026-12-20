@@ -4,7 +4,7 @@ import { useLoad } from "./api.ts";
 import { Gap, IssueLink, Loading } from "./bits.tsx";
 import { Decisions } from "./decisions.tsx";
 import { Legend, Ruler, Track } from "./track.tsx";
-import { day, scaleFor, todayIso } from "./words.ts";
+import { day, plural, scaleFor, todayIso } from "./words.ts";
 
 interface Group {
   milestone: WorkItem | null;
@@ -28,8 +28,13 @@ function byMilestone(parts: readonly Part[]): Group[] {
 
 function groupTitle({ milestone, parts }: Group): string {
   const late = parts.filter(({ risk }) => risk.level === "late").length;
+  const undated = parts.filter(({ risk }) => risk.expected === null).length;
   const count =
-    late === 0 ? `all ${parts.length} parts in time` : `${late} of ${parts.length} parts late`;
+    late > 0
+      ? `${late} of ${parts.length} parts late`
+      : undated > 0
+        ? `none late, ${undated} without a ship date`
+        : `all ${parts.length} parts in time`;
   if (!milestone) return `Not tied to a milestone: ${count}`;
   return `${milestone.summary}${milestone.due ? `, ${day(milestone.due)}` : ""}: ${count}`;
 }
@@ -129,7 +134,7 @@ function Suppliers({ rows }: { rows: SupplierRow[] }) {
               {row.drift
                 ? row.drift.days === 0
                   ? "On the promised day"
-                  : `${Math.abs(row.drift.days)} days ${row.drift.days > 0 ? "after" : "before"} the promise`
+                  : `${plural(Math.abs(row.drift.days), "day")} ${row.drift.days > 0 ? "after" : "before"} the promise`
                 : "Too few deliveries to tell"}
               {row.drift && (
                 <span className="subtle block">from {row.drift.samples} deliveries</span>
@@ -182,8 +187,21 @@ export function Board({ projectKey }: { projectKey: string | null }) {
             role="tab"
             type="button"
             aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
             className="tab"
             onClick={() => setTab(id)}
+            onKeyDown={(event) => {
+              const at = tabs.findIndex(([key]) => key === id);
+              const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+              if (!step) return;
+              const next = tabs[(at + step + tabs.length) % tabs.length]![0];
+              setTab(next);
+              (
+                event.currentTarget.parentElement?.children[
+                  tabs.findIndex(([key]) => key === next)
+                ] as HTMLElement | undefined
+              )?.focus();
+            }}
           >
             {label}
           </button>
@@ -209,7 +227,12 @@ export function Board({ projectKey }: { projectKey: string | null }) {
           ))}
         {tab === "suppliers" && <Suppliers rows={board.suppliers} />}
       </div>
-      {board.truncated && <p className="subtle">Showing the first 300 lines.</p>}
+      {board.truncated && (
+        <p className="subtle">
+          There are more parts or linked work than Lucius reads at once, so some parts or dates may
+          be missing.
+        </p>
+      )}
     </main>
   );
 }

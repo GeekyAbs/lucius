@@ -204,6 +204,26 @@ describe("listAtRiskBuilds", () => {
   const lineIssue = issue("PRC-12", { parent: { key: "PRC-1" }, issuelinks: [blocks("K2-7")] });
   const poIssue = issue("PRC-1");
 
+  test("a call card keeps what the supplier said on the call, on the day they said it", async () => {
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, issue("PRC-12", { parent: { key: "PRC-1" } })],
+      cards: [card({ channel: "call" })],
+    });
+    const actions = createExpediterActions(fake.deps);
+    const result = await actions.confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      confirmDecision: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(fake.plan.lines.at(-1)?.said).toEqual({
+      quote: change.evidence,
+      channel: "call",
+      on: "2026-12-18",
+    });
+  });
+
   test("turns a late line into a SlipResult over the build it blocks", async () => {
     const world = makeWorld({
       pos: { "PRC-1": { po, lines: [line("PRC-12")] } },

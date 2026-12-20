@@ -50,14 +50,14 @@ function Row({ part, item, scale }: { part: Part; item: WorkItem; scale: Scale }
         </p>
         <Gap part={part} />
       </div>
-      <Track part={part} scale={scale} marker={item.due} />
+      <Track part={part} scale={scale} marker={item.due} measured={false} />
       {part.risk.level !== "fits" && <Chain part={part} item={item} />}
     </li>
   );
 }
 
-export function BuildPanel({ issueKey }: { issueKey: IssueKey }) {
-  const { data, error } = useLoad("getBuildPanel", { issueKey });
+export function BuildPanel({ issueKey, version }: { issueKey: IssueKey; version: number }) {
+  const { data, error } = useLoad("getBuildPanel", { issueKey }, version);
   if (!data) return <Loading error={error} />;
   const { item, parts } = data;
   if (!item) return <p className="subtle">Lucius cannot read this work item.</p>;

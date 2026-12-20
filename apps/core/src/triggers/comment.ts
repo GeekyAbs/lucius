@@ -97,11 +97,12 @@ async function onConnectResult(
 export async function simulateReply(poKey: IssueKey, text: string): Promise<ReaderResult> {
   const loaded = await loadPo(poKey);
   if (!loaded) throw new Error(`${poKey} is not a Lucius purchase order.`);
-  const { id } = await addComment(poKey, `Simulated supplier reply:\n\n${text}`);
+  // Read first, so a failed read leaves nothing on the order.
   const { checked } = await readReply(text, loaded.lines, todayUtc()).catch((error: unknown) => {
     if (isQuotaError(error)) throw new Error("Forge LLM is over its hourly limit. Try later.");
     throw error;
   });
+  const { id } = await addComment(poKey, `Simulated supplier reply:\n\n${text}`);
   await supplierSaid(poKey, loaded, id, checked, "reply");
   return checked?.result ?? { changes: [], unclear: [] };
 }

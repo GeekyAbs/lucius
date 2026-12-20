@@ -60,6 +60,8 @@ export async function applyToLines(
   { poKey, po, lines }: Po,
   changes: readonly Change[],
   channel: Channel = "reply",
+  /** The day the supplier said it; a buyer approving a card later is not a new statement. */
+  saidOn?: IsoDate,
 ): Promise<Omit<ReplySummary, "cards" | "unclear">> {
   const applied: ReplySummary["applied"] = [];
   const moved: string[] = [];
@@ -94,7 +96,7 @@ export async function applyToLines(
     const next = {
       ...changed,
       predicted: predictDate(changed.promised, drift, today),
-      said: { quote, channel, on: today },
+      said: { quote, channel, on: saidOn ?? today },
     };
     // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;

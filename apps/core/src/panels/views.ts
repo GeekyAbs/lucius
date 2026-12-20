@@ -1,4 +1,5 @@
 import {
+  IsoDate,
   PROPERTY,
   PoProperty,
   normalizePhone,
@@ -66,7 +67,11 @@ export async function getPoPanel(
   ]);
   const [asks, others] = await Promise.all([
     openAsks(deps, poKey, parts),
-    Promise.all((supplier?.alternates ?? []).map((id) => deps.getSupplier(id))),
+    Promise.all(
+      (supplier?.alternates ?? [])
+        .filter((id) => id !== supplier?.id)
+        .map((id) => deps.getSupplier(id)),
+    ),
   ]);
   return {
     key,
@@ -90,7 +95,7 @@ const toWorkItem = (issue: JiraIssue): WorkItem => ({
   kind: affectedKind(issue),
   summary: issue.fields.summary ?? issue.key,
   ownerName: issue.fields.assignee?.displayName ?? null,
-  due: (issue.fields.duedate as WorkItem["due"]) ?? null,
+  due: IsoDate.safeParse(issue.fields.duedate).data ?? null,
 });
 
 /** Walks the "blocks" links back from one piece of build work to every part it waits on. */
@@ -103,7 +108,6 @@ export async function getBuildPanel(
   while (pending.length > 0 && seen.size < MAX_WALK) {
     const batch = pending.slice(0, Math.min(100, MAX_WALK - seen.size));
     const { issues } = await deps.search(issuesByKeysJql(batch), batch.length);
-    if (issues.length === 0) break;
     for (const issue of issues) seen.set(issue.key, issue);
     pending = [...new Set([...pending.slice(batch.length), ...issues.flatMap(blockingIssueKeys)])];
     pending = pending.filter((key) => !seen.has(key) && !batch.includes(key));
@@ -167,7 +171,10 @@ export async function getBoard(
   ]);
   return {
     parts,
-    cards: cards.flat(),
+    // A build space shows only the cards about lines it can see.
+    cards: cards
+      .flat()
+      .filter(({ change }) => parts.some(({ line }) => line.key === change.lineKey)),
     asks: asks.flat(),
     suppliers: rows.sort((a, b) => b.lateLines - a.lateLines || a.name.localeCompare(b.name)),
     truncated,
