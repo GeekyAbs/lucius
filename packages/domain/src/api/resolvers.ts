@@ -39,8 +39,10 @@ export const resolvers = {
   listSuppliers: { input: z.object({}), output: z.array(Supplier) },
   saveSupplier: { input: Supplier, output: Supplier },
   requestConnect: {
-    input: ConnectRequest.pick({ kind: true, lineKeys: true, reason: true }).extend({
+    // A tracking check needs the supplier's number, so only a reply asks for one.
+    input: ConnectRequest.pick({ lineKeys: true, reason: true }).extend({
       poKey: IssueKey,
+      kind: z.enum(["call", "quote"]),
     }),
     output: ConnectRequest,
   },

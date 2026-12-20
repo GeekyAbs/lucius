@@ -24,10 +24,17 @@ describe("carrierNamed", () => {
   test("finds the carrier in the way people write it", () => {
     expect(carrierNamed("FedEx Express")).toBe("fedex");
     expect(carrierNamed("DHL")).toBe("dhl");
+    expect(carrierNamed("United Parcel Service")).toBe("ups");
+    expect(carrierNamed("Federal Express")).toBe("fedex");
+    expect(carrierNamed("US Postal Service")).toBe("usps");
   });
 
   test("returns null for a carrier we cannot check", () => {
     expect(carrierNamed("Maersk")).toBeNull();
     expect(carrierNamed("Upsala Freight")).toBeNull();
+  });
+
+  test("returns null when the reply names more than one", () => {
+    expect(carrierNamed("UPS or FedEx")).toBeNull();
   });
 });

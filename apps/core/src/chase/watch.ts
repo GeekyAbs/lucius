@@ -9,24 +9,19 @@ export interface WatchDeps extends SurveyDeps {
   connect: ConnectDeps;
 }
 
-/** Whether Connect will call the supplier. The id names the silence, so a retried run asks for the same call. */
+/** Whether a call request was saved. Its id names the silence, so a retried run asks for the same call. */
 async function askForCall(deps: WatchDeps, found: SurveyedPo): Promise<boolean> {
   const { poKey, po, state, decision } = found;
   const silence = Date.parse(state.lastChasedAt ?? "") || 0;
-  try {
-    const asked = await askConnect(deps.connect, {
-      id: `req_call${poKey.replace(/[^A-Za-z0-9]/g, "")}x${silence}`,
-      poKey,
-      po,
-      kind: "call",
-      lineKeys: decision.due.map(({ line }) => line.key),
-      reason: `no reply after ${state.unanswered} emails`,
-    });
-    return "request" in asked;
-  } catch (error) {
-    logFailure("watch.call_request_failed", poKey, error);
-    return false;
-  }
+  const asked = await askConnect(deps.connect, {
+    id: `req_call${poKey.replace(/[^A-Za-z0-9]/g, "")}x${silence}`,
+    poKey,
+    po,
+    kind: "call",
+    lineKeys: decision.due.map(({ line }) => line.key),
+    reason: `no reply after ${state.unanswered} emails`,
+  });
+  return "request" in asked;
 }
 
 /** A call if Connect can make one, and an internal note to the buyer, once per silence. */

@@ -45,7 +45,9 @@ function callee(supplier: Supplier | undefined) {
 }
 
 async function alternatesOf(deps: ConnectDeps, supplier: Supplier | undefined) {
-  const found = await Promise.all((supplier?.alternates ?? []).map((id) => deps.getSupplier(id)));
+  // Asking the same supplier for a quote would tell it we are looking elsewhere.
+  const ids = (supplier?.alternates ?? []).filter((id) => id !== supplier?.id);
+  const found = await Promise.all(ids.map((id) => deps.getSupplier(id)));
   return found.flatMap((other) => callee(other) ?? []);
 }
 
@@ -124,7 +126,14 @@ export interface BuyerDeps extends ConnectDeps {
 /** The `requestConnect` resolver. TODO(#2): wire it to the PO panel's buttons. */
 export async function requestFromBuyer(
   deps: BuyerDeps,
-  { poKey, kind, lineKeys, reason }: Pick<Ask, "poKey" | "kind" | "lineKeys" | "reason">,
+  {
+    poKey,
+    kind,
+    lineKeys,
+    reason,
+  }: Pick<Ask, "poKey" | "lineKeys" | "reason"> & {
+    kind: "call" | "quote";
+  },
 ): Promise<ConnectRequest> {
   if (!(await deps.canEdit(poKey))) {
     throw new Error("You do not have permission to contact suppliers about this order.");

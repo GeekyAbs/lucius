@@ -88,7 +88,7 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
   return { po: po.data, lines, closedOn };
 }
 
-/** The `lucius.connect` project marker, or null when Connect is not installed. */
+/** The `lucius.connect` project marker, or null when Connect is not installed or the marker does not parse. */
 export async function connectMarker(projectKey: string): Promise<ConnectMarker | null> {
   const res = await api
     .asApp()

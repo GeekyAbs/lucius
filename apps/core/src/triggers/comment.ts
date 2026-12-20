@@ -102,6 +102,7 @@ export async function onComment(event: CommentEvent): Promise<void> {
   if (authorType === "app") {
     const marker = await connectMarker(key.split("-")[0] ?? "");
     if (!marker || event.comment.author?.accountId !== marker.accountId) return;
+    console.log(JSON.stringify({ issue: key, connect: parseLuciusBlock(text) }));
     return onConnectResult(key, loaded, id, text);
   }
 

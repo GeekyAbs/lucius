@@ -123,14 +123,22 @@ describe("watch", () => {
       log.mockRestore();
     });
 
-    test("the buyer still hears about the silence when the request cannot be written", async () => {
+    test("a request Jira refused is tried again on the next run, before the buyer is told", async () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      const { deps, world } = silent(["call"]);
-      deps.connect.save = async () => {
-        throw new Error("Jira 500");
+      const { deps, world, requests } = silent(["call"]);
+      const { connect } = deps;
+      deps.connect = {
+        ...connect,
+        save: async () => {
+          throw new Error("Jira 500");
+        },
       };
+      expect((await watch(deps)).failed).toEqual(["PRC-1"]);
+      expect(world.comments).toEqual([]);
+      deps.connect = connect;
       expect((await watch(deps)).gaveUp).toEqual(["PRC-1"]);
-      expect(adfText(world.comments[0]!.body)).toContain("a call may work better");
+      expect(requests).toHaveLength(1);
+      expect(adfText(world.comments[0]!.body)).toContain("asked Lucius Connect to call them");
       log.mockRestore();
     });
   });

@@ -68,6 +68,17 @@ describe("askConnect", () => {
     expect(requests[0]!.request.supplier).toBeUndefined();
   });
 
+  test("never asks a supplier to quote against itself", async () => {
+    const { deps, requests } = fakeConnect({
+      suppliers: suppliers.map((s) =>
+        s.id === "sup_quillbridge" ? { ...s, alternates: ["sup_quillbridge"] } : s,
+      ) as typeof suppliers,
+    });
+    const asked = await askConnect(deps, { ...call, kind: "quote" });
+    expect(asked).toHaveProperty("refused");
+    expect(requests).toEqual([]);
+  });
+
   test("a quote with no alternate on record is refused", async () => {
     const { deps, requests } = fakeConnect({ suppliers });
     const asked = await askConnect(deps, { ...call, kind: "quote", po: orderFrom("sup_ironpine") });
@@ -134,13 +145,6 @@ describe("requestFromBuyer", () => {
     ).rejects.toThrow("permission");
     const other = { ...input, lineKeys: [IssueKey.parse("PRC-9")] };
     await expect(requestFromBuyer({ ...deps, ...buyer }, other)).rejects.toThrow("PRC-9");
-    expect(requests).toEqual([]);
-  });
-
-  test("checks the numbers it is given for a tracking request", async () => {
-    const { deps, requests } = fakeConnect({ suppliers });
-    const asked = requestFromBuyer({ ...deps, ...buyer }, { ...input, kind: "track" });
-    await expect(asked).rejects.toThrow("tracking number");
     expect(requests).toEqual([]);
   });
 });
