@@ -213,10 +213,16 @@ catalogs:
     '@types/react':
       specifier: ^18.3.33
       version: 18.3.33
+    '@types/react-dom':
+      specifier: ^18.3.7
+      version: 18.3.7
     knip:
       specifier: ^6.56.2
       version: 6.56.2
     react:
+      specifier: ^18.3.1
+      version: 18.3.1
+    react-dom:
       specifier: ^18.3.1
       version: 18.3.1
     typescript:
@@ -326,9 +332,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.33
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 18.3.7(@types/react@18.3.33)
       react:
         specifier: 'catalog:'
         version: 18.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 18.3.1(react@18.3.1)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1668,6 +1680,11 @@ packages:
 
   '@types/prop-types@15.7.15':
     resolution: {integrity: sha512-F6bEyamV9jKGAFBEmlQnesRPGOQqS2+Uwi0Em15xenOxHaf2hv6L8YCVn3rPdPJOiJfPiCnLIRyvwVaqMY3MIw==}
+
+  '@types/react-dom@18.3.7':
+    resolution: {integrity: sha512-MEe3UeoENYVFXzoXEWsvcpg6ZvlrFNlOQ7EOsvhI3CfAXwzPfO8Qwuxd40nepsYKqyyVQnTdEfv68q91yLcKrQ==}
+    peerDependencies:
+      '@types/react': ^18.0.0
 
   '@types/react-reconciler@0.28.9':
     resolution: {integrity: sha512-HHM3nxyUZ3zAylX8ZEyrDNd2XZOnQ0D5XfunJF5FLQnZbHHYq4UWvW1QfelQNXv1ICNkwYhfxjwfnqivYB6bFg==}
@@ -4882,6 +4899,10 @@ snapshots:
   '@types/parse-json@4.0.2': {}
 
   '@types/prop-types@15.7.15': {}
+
+  '@types/react-dom@18.3.7(@types/react@18.3.33)':
+    dependencies:
+      '@types/react': 18.3.33
 
   '@types/react-reconciler@0.28.9(@types/react@18.3.33)':
     dependencies:

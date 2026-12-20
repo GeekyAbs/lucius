@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Change } from "../reader/change.ts";
+import { Channel } from "./po.ts";
 import {
   IsoDate,
   IsoDateTime,
@@ -87,6 +88,7 @@ export const ReviewCard = z.object({
   commentId: z.string().nullable(),
   change: Change,
   reasons: z.array(z.string()).min(1),
+  channel: Channel.default("reply"),
   status: z.enum(["open", "confirmed", "corrected", "dismissed"]),
   createdAt: IsoDateTime,
 });

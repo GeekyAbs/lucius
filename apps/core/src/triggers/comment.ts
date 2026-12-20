@@ -6,16 +6,18 @@ import {
   decide,
   parseLuciusBlock,
   storageKey,
+  type Channel,
   type CheckedReply,
+  type ReaderResult,
 } from "@lucius/domain";
 import { claim, finish, getState, release, saveState } from "../chase/store.ts";
 import { forgeConnectDeps } from "../connect/deps.ts";
 import { trackReply } from "../connect/request.ts";
+import { addComment } from "../jira/client.ts";
 import { commentText, connectMarker, loadPo, type LoadedPo } from "../jira/po.ts";
 import { logFailure } from "../log.ts";
 import { applyReply } from "../plan/apply.ts";
 import { forgePlanDeps } from "../plan/deps.ts";
-import type { Channel } from "../plan/notes.ts";
 import { isQuotaError, readReply } from "../reader/extract.ts";
 
 interface CommentEvent {
@@ -86,6 +88,22 @@ async function onConnectResult(
     await supplierSaid(poKey, loaded, commentId, checked, "call");
     return "done";
   });
+}
+
+/**
+ * Plays the supplier from the admin page. The text takes the path of a real reply, and is kept on
+ * the PO as an internal note, so nobody is emailed.
+ */
+export async function simulateReply(poKey: IssueKey, text: string): Promise<ReaderResult> {
+  const loaded = await loadPo(poKey);
+  if (!loaded) throw new Error(`${poKey} is not a Lucius purchase order.`);
+  const { id } = await addComment(poKey, `Simulated supplier reply:\n\n${text}`);
+  const { checked } = await readReply(text, loaded.lines, todayUtc()).catch((error: unknown) => {
+    if (isQuotaError(error)) throw new Error("Forge LLM is over its hourly limit. Try later.");
+    throw error;
+  });
+  await supplierSaid(poKey, loaded, id, checked, "reply");
+  return checked?.result ?? { changes: [], unclear: [] };
 }
 
 /** Supplier replies go through the LLM reader; Connect's results carry a machine block and skip it. */

@@ -2,7 +2,14 @@ import { z } from "zod";
 
 /** One setup step on this site. `manual` steps cannot be checked from inside the app. */
 export const SetupCheck = z.object({
-  id: z.enum(["procurement", "demo-data", "supplier-email", "teamwork-graph", "scorecard"]),
+  id: z.enum([
+    "procurement",
+    "demo-data",
+    "panels",
+    "supplier-email",
+    "teamwork-graph",
+    "scorecard",
+  ]),
   title: z.string().min(1),
   status: z.enum(["done", "todo", "manual"]),
   detail: z.string().min(1),
@@ -13,6 +20,7 @@ export type SetupCheck = z.infer<typeof SetupCheck>;
 export function setupChecks(site: {
   procurement: boolean;
   demoData: boolean;
+  panels: boolean;
   graph: boolean;
   scorecard: boolean;
 }): SetupCheck[] {
@@ -30,6 +38,13 @@ export function setupChecks(site: {
       title: "Demo data",
       status: status(site.demoData),
       detail: "Load Kestrel Robotics below: a build plan, purchase orders and supplier history.",
+    },
+    {
+      id: "panels",
+      title: "Panels on orders and build work",
+      status: status(site.panels),
+      detail:
+        "Loading the demo data turns them on. For another space, open Lucius from the Apps menu on a work item, then choose Show for all work items in the panel's menu.",
     },
     {
       id: "supplier-email",

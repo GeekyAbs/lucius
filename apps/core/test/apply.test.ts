@@ -169,6 +169,12 @@ describe("applyReply", () => {
   });
 });
 
+test("each moved line keeps the supplier's words for the panel", async () => {
+  const { deps, writes } = fakePlan(jira);
+  await applyReply(deps, target, "1", reply([change("ship_date", "2026-12-29", "Dec 29")]), "call");
+  expect(writes.lines[0]!.said).toEqual({ quote: "Dec 29", channel: "call", on: "2026-12-19" });
+});
+
 describe("a supplier call", () => {
   test("is quoted as speech, not as writing", async () => {
     const { deps, writes } = fakePlan(jira);
