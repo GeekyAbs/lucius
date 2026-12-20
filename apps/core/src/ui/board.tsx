@@ -225,7 +225,7 @@ export function Board({ projectKey }: { projectKey: string | null }) {
               cards={board.cards}
               asks={board.asks}
               parts={board.parts}
-              canEdit
+              canEdit={!error}
               onDone={reload}
               showOrder
             />

@@ -226,7 +226,7 @@ export function PoPanel({ poKey, version }: { poKey: IssueKey; version: number }
         cards={data.cards}
         asks={data.asks}
         parts={data.parts}
-        canEdit={data.canEdit}
+        canEdit={data.canEdit && !error}
         onDone={reload}
       />
       <section aria-labelledby="lines">
