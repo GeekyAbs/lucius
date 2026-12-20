@@ -73,7 +73,8 @@ export async function onCallResult(
         transcript: turns
           .map(({ role, content }) => `${role === "user" ? "Supplier" : "Assistant"}: ${content}`)
           .join("\n"),
-        supplierSaid: supplierSaid.join("\n"),
+        // The divider keeps a quote from running across two separate turns.
+        supplierSaid: supplierSaid.join("\n---\n"),
         // Only the lines the request was about: a call for one line must not move others.
         lines: loaded.lines.filter((line) => lineKeys.includes(line.key)),
         today: IsoDate.parse(new Date().toISOString().slice(0, 10)),
@@ -87,10 +88,11 @@ export async function onCallResult(
           said.push(`Still unclear: ${unclear.map((entry) => entry.question).join(" ")}`);
         }
         if (checked.dropped.length > 0) {
+          const kinds = new Set(
+            checked.dropped.map(({ change }) => change.kind.replaceAll("_", " ")),
+          );
           said.push(
-            `Left out, because it did not match the supplier's words or the PO: ${checked.dropped
-              .map(({ change }) => change.kind.replaceAll("_", " "))
-              .join(", ")}. Check the transcript.`,
+            `Left out, because it did not match the supplier's words or the PO: ${[...kinds].join(", ")}. Check the transcript.`,
           );
         }
       }

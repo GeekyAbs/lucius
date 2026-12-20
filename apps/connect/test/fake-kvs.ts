@@ -5,8 +5,6 @@ const FORGE_KEY = /^(?!\s+$)[a-zA-Z0-9:._\s-#]+$/;
 
 /** What storage holds. Clear it before each test. */
 export const store = new Map<string, unknown>();
-/** Keys whose next write fails without landing. */
-export const failSet = new Set<string>();
 /** Keys whose next write lands and then fails. */
 export const failAfterSet = new Set<string>();
 
@@ -18,7 +16,6 @@ export const kvs = {
     if (options?.keyPolicy === "FAIL_IF_EXISTS" && store.has(key)) {
       throw new Error("key already exists");
     }
-    if (failSet.delete(key)) throw new Error(`kvs is down for ${key}`);
     store.set(key, value);
     if (failAfterSet.delete(key)) throw new Error("network died after commit");
   }),

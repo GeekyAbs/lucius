@@ -26,7 +26,7 @@ vi.mock("../src/settings.ts", () => settings);
 
 import type { ConnectRequest } from "@lucius/domain";
 import { IssueKey } from "@lucius/domain";
-import { failSet, store } from "./fake-kvs.ts";
+import { kvs, store } from "./fake-kvs.ts";
 import { handleCall } from "../src/calls/handle.ts";
 
 const PHONE = "+13125550142";
@@ -237,9 +237,10 @@ describe("handleCall failures", () => {
     retell.missingRetellVariables.mockReturnValue([]);
   });
 
-  test("a storage error after the dial frees neither the request nor the contact", async () => {
+  test("storage that stays down after the dial frees neither the request nor the contact", async () => {
     retell.createPhoneCall.mockImplementationOnce(async () => {
-      failSet.add("connect-handled:req_01");
+      const down = new Error("kvs is down");
+      for (let i = 0; i < 3; i += 1) kvs.set.mockRejectedValueOnce(down);
       return { callId: "call_1" };
     });
 
@@ -248,6 +249,15 @@ describe("handleCall failures", () => {
 
     expect(retell.createPhoneCall).toHaveBeenCalledTimes(1);
     expect(store.get("contact-calls:13125550142")).toHaveLength(1);
+  });
+
+  test("one failed write after the dial is tried again", async () => {
+    retell.createPhoneCall.mockImplementationOnce(async () => {
+      kvs.set.mockRejectedValueOnce(new Error("kvs is down"));
+      return { callId: "call_1" };
+    });
+    await handleCall("PRC-1", request());
+    expect(store.get("connect-handled:req_01")).toMatchObject({ state: "dialled" });
   });
 
   test("a permanent provider error is said once and not retried", async () => {

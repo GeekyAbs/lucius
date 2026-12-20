@@ -32,7 +32,7 @@ Called the motor controller supplier (AI assistant for the Kestrel buyer). They 
 
 Post the block as an ADF `codeBlock` with `language: "lucius"`. Core reads the comment with `adfToText` and `parseLuciusBlock`, which takes the last `lucius` block and returns null if it is missing or does not match `ConnectResult`. `transcriptUrl` must be https.
 
-Evidence quotes the supplier exactly, as with email replies; on a call only the supplier's own turns count, never the assistant's. Radar alerts use `source: "radar"`, arrive with no `requestId` and no `changes`, and quote the article in the text.
+Evidence quotes the supplier exactly, as with email replies; on a call only the supplier's own turns count, never the assistant's. Radar alerts use `source: "radar"`, carry `requestId: null` and `changes: []`, and quote the article in the text.
 
 With `source: "quote"` the changes are what an alternate supplier offered, not a change to this PO. Show them, never apply them.
 

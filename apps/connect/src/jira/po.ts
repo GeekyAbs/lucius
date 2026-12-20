@@ -1,5 +1,5 @@
 import api, { route } from "@forge/api";
-import { IsoDate, LineSnapshot, PROPERTY, PoProperty, Supplier } from "@lucius/domain";
+import { IsoDate, LineSnapshot, PROPERTY, PoProperty, Supplier, isCancelled } from "@lucius/domain";
 import { json } from "./client.ts";
 
 /** The PO behind an issue, or null when it is not a Lucius PO. Same shape core loads. */
@@ -17,7 +17,7 @@ export async function loadPo(
 
   type Found = {
     key: string;
-    fields: { duedate: string | null };
+    fields: { duedate: string | null; resolution?: { name?: string } | null };
     properties?: Record<string, unknown>;
   };
   const issues: Found[] = [];
@@ -28,7 +28,7 @@ export async function loadPo(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         jql: `parent = "${issueKey}"`,
-        fields: ["duedate"],
+        fields: ["duedate", "resolution"],
         properties: [PROPERTY.line],
         maxResults: 100,
         nextPageToken,
@@ -40,6 +40,7 @@ export async function loadPo(
   } while (nextPageToken);
 
   const lines = issues.flatMap((issue) => {
+    if (isCancelled(issue.fields.resolution?.name)) return [];
     const due = IsoDate.safeParse(issue.fields.duedate);
     const line = LineSnapshot.safeParse({
       ...(issue.properties?.[PROPERTY.line] as object),

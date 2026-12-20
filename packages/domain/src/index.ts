@@ -69,6 +69,7 @@ export {
   LineSnapshot,
   LineStatus,
   PoProperty,
+  isCancelled,
   overOrder,
   withinOrder,
 } from "./model/po.ts";

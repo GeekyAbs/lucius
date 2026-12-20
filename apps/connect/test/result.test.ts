@@ -26,7 +26,7 @@ const reader = vi.hoisted(() => ({ readCall: vi.fn() }));
 vi.mock("../src/calls/extract.ts", () => reader);
 
 import { adfToText, parseLuciusBlock } from "@lucius/domain";
-import { failSet, store } from "./fake-kvs.ts";
+import { kvs, store } from "./fake-kvs.ts";
 import { onCallResult, queueCallResult } from "../src/calls/result.ts";
 
 const metadata = { poKey: "PRC-1", requestId: "req_01", lineKeys: ["PRC-12"], source: "call" };
@@ -36,6 +36,8 @@ const finished = (over: object = {}) => ({
   transcript_object: [
     { role: "agent", content: "So that's 40 units on Dec 30?", words: [{ word: "So", start: 0 }] },
     { role: "user", content: "Maybe next week." },
+    { role: "agent", content: "Which day?" },
+    { role: "user", content: "Can't say." },
   ],
   public_log_url: "https://example.com/call",
   call_analysis: { call_summary: "Supplier was vague." },
@@ -52,7 +54,6 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   store.clear();
-  failSet.clear();
   queue.push.mockClear();
   jira.addComment.mockClear();
   reader.readCall.mockReset();
@@ -82,14 +83,20 @@ describe("onCallResult", () => {
   test("only the supplier's turns count as evidence, and only the requested lines are read", async () => {
     await deliver();
     expect(reader.readCall).toHaveBeenCalledWith(
-      expect.objectContaining({ supplierSaid: "Maybe next week.", lines: [{ key: "PRC-12" }] }),
+      expect.objectContaining({
+        supplierSaid: "Maybe next week.\n---\nCan't say.",
+        lines: [{ key: "PRC-12" }],
+      }),
     );
   });
 
   test("tells the buyer what stayed unclear and what was left out", async () => {
     reader.readCall.mockResolvedValue({
       result: { changes: [], unclear: [{ question: "Which day next week?", evidence: null }] },
-      dropped: [{ change: { kind: "ship_date" }, reason: "evidence_not_in_source" }],
+      dropped: [
+        { change: { kind: "ship_date" }, reason: "evidence_not_in_source" },
+        { change: { kind: "ship_date" }, reason: "date_in_past" },
+      ],
     });
     await deliver();
 
@@ -106,7 +113,8 @@ describe("onCallResult", () => {
   });
 
   test("a storage error after the comment does not ask for a retry", async () => {
-    failSet.add("connect-handled:req_01");
+    const down = new Error("kvs is down");
+    for (let i = 0; i < 3; i += 1) kvs.set.mockRejectedValueOnce(down);
     expect(await deliver()).toBeUndefined();
     expect(jira.addComment).toHaveBeenCalledTimes(1);
   });

@@ -60,7 +60,7 @@ const AdminPage = () => {
 
   const { settings, marker, projects, missing } = state;
   const change = (patch: Partial<ConnectSettings>) =>
-    setState({ ...state, settings: { ...settings, ...patch } });
+    setState((now) => now && { ...now, settings: { ...now.settings, ...patch } });
   const fail = (title: string, body: string) => setNotice({ appearance: "error", title, body });
 
   const run = async (kind: "save" | "test", title: string, action: () => Promise<Notice>) => {
@@ -88,7 +88,8 @@ const AdminPage = () => {
         "saveSettings",
         { settings: parsed.data },
       );
-      setState({ ...state, ...saved });
+      // Only the marker: the form may have been edited while this was saving.
+      setState((now) => now && { ...now, marker: saved.marker });
       return {
         appearance: "success",
         title: "Saved",
@@ -164,12 +165,7 @@ const AdminPage = () => {
         ))}
       </Stack>
 
-      <CallSettings
-        settings={settings}
-        change={change}
-        testing={busy === "test"}
-        onTestCall={testCall}
-      />
+      <CallSettings settings={settings} change={change} busy={busy} onTestCall={testCall} />
       <Providers missing={missing} />
 
       {notice ? (

@@ -45,3 +45,9 @@ export const LineSnapshot = z
   .object({ ...lineShape, key: IssueKey, promised: IsoDate.nullable() })
   .refine(withinOrder, overOrder);
 export type LineSnapshot = z.infer<typeof LineSnapshot>;
+
+const CANCELLED = /^(won.?t (do|fix)|cancell?ed|declined|duplicate|rejected)$/i;
+
+/** Does this Jira resolution mean the line is off the order, rather than delivered? */
+export const isCancelled = (resolution: string | null | undefined): boolean =>
+  CANCELLED.test(resolution ?? "");

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { ReaderOutput, readerJsonSchema } from "../../src/index.ts";
+import { ReaderOutput, radarJsonSchema, readerJsonSchema } from "../../src/index.ts";
 
 const claudeUnsupported = new Set([
   "oneOf",
@@ -19,9 +19,12 @@ function walk(node: unknown, visit: (obj: Record<string, unknown>) => void) {
 }
 
 describe("readerJsonSchema", () => {
-  test("uses only keywords Claude structured outputs accept", () => {
+  test.each([
+    ["reader", readerJsonSchema],
+    ["radar", radarJsonSchema],
+  ])("the %s schema uses only keywords Claude structured outputs accept", (_name, schema) => {
     const problems: string[] = [];
-    walk(readerJsonSchema, (obj) => {
+    walk(schema, (obj) => {
       for (const key of Object.keys(obj)) if (claudeUnsupported.has(key)) problems.push(key);
       if (obj.type === "object" && obj.additionalProperties !== false) problems.push("open object");
     });

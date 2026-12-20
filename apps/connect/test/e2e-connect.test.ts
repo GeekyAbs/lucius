@@ -12,7 +12,7 @@ const world = vi.hoisted(() => ({
   requests: [] as { key: string; properties?: Record<string, unknown> }[],
   lines: [] as {
     key: string;
-    fields: { duedate: string | null };
+    fields: { duedate: string | null; resolution?: { name: string } };
     properties?: Record<string, unknown>;
   }[],
   poProperty: null as unknown,
@@ -373,6 +373,20 @@ describe("Connect end to end", () => {
     expect(forged.statusCode).toBe(401);
     expect(queue.events).toHaveLength(0);
     expect(world.comments).toHaveLength(1);
+  });
+
+  test("a line cancelled in Jira is not chased", async () => {
+    world.lines = [
+      {
+        key: "PRC-12",
+        fields: { duedate: "2026-12-24", resolution: { name: "Won't Do" } },
+        properties: { "lucius.line": LINE },
+      },
+    ];
+    await pollRequests();
+
+    expect(retellPayloads).toHaveLength(0);
+    expect(adfToText(world.comments[0]?.adf)).toContain("none of the requested lines exist");
   });
 
   test("delivered: no call, a delivery comment instead", async () => {

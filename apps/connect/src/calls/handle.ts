@@ -178,6 +178,7 @@ export async function handleCall(
     return;
   }
   // Outside the try: the phone is ringing, so a failed write must not free the request or the slot.
+  // If it never lands, the stale claim is dialled again with the same idempotency key.
   await markDialled(request.id, callId);
   console.log(JSON.stringify({ po: poKey, request: request.id, callId }));
 }

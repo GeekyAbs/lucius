@@ -5,7 +5,7 @@ import { addComment, textAdf } from "./jira/comment.ts";
 
 type Claim = { state?: string; at?: string; token?: string };
 
-/** A poll is capped at 5 minutes, so a claim older than this belongs to a run that died. */
+/** A poll runs for at most 5 minutes; a claim twice that old belongs to a run that died. */
 const CLAIM_STALE_MS = 10 * 60 * 1000;
 
 /** One winner per request id, even when two poll invocations overlap. */
@@ -38,9 +38,14 @@ export async function releaseRequest(id: string): Promise<void> {
   await kvs.delete(storageKey.connectHandled(id));
 }
 
-export async function markRequestDone(id: string): Promise<void> {
-  await kvs.set(storageKey.connectHandled(id), { state: "done", at: new Date().toISOString() });
+/** The work is already out by now, and a lost write would repeat it, so one failure is not the end. */
+async function settle(id: string, value: object): Promise<void> {
+  const write = () =>
+    kvs.set(storageKey.connectHandled(id), { ...value, at: new Date().toISOString() });
+  await write().catch(write).catch(write);
 }
+
+export const markRequestDone = (id: string): Promise<void> => settle(id, { state: "done" });
 
 export async function isDone(id: string): Promise<boolean> {
   return (await kvs.get<Claim>(storageKey.connectHandled(id)))?.state === "done";
@@ -68,10 +73,5 @@ export async function closeWith(
 }
 
 /** The call is out: keep the claim, but never take it over or repeat it. */
-export async function markDialled(id: string, callId: string): Promise<void> {
-  await kvs.set(storageKey.connectHandled(id), {
-    state: "dialled",
-    at: new Date().toISOString(),
-    callId,
-  });
-}
+export const markDialled = (id: string, callId: string): Promise<void> =>
+  settle(id, { state: "dialled", callId });

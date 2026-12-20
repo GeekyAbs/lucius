@@ -26,24 +26,24 @@ const HourSelect = (props: {
 export const CallSettings = (props: {
   settings: ConnectSettings;
   change: (patch: Partial<ConnectSettings>) => void;
-  testing: boolean;
+  busy: "save" | "test" | null;
   onTestCall: () => void;
 }) => {
-  const { settings, change, testing, onTestCall } = props;
+  const { settings, change, busy, onTestCall } = props;
   const { callWindow } = settings;
   return (
     <>
       <Heading as="h2">Calling</Heading>
       <Stack space="space.050">
-        <Label labelFor="call-window-start">Supplier call hours</Label>
         <Inline space="space.100" alignBlock="center">
+          <Label labelFor="call-window-start">Call suppliers from</Label>
           <HourSelect
             id="call-window-start"
             hour={callWindow.startHour}
             options={HOURS.slice(0, 24)}
             onChange={(startHour) => change({ callWindow: { ...callWindow, startHour } })}
           />
-          <Label labelFor="call-window-end">to</Label>
+          <Label labelFor="call-window-end">until</Label>
           <HourSelect
             id="call-window-end"
             hour={callWindow.endHour}
@@ -77,8 +77,8 @@ export const CallSettings = (props: {
         <Text>
           Only for the test call below. Include the country code, for example +13125550142.
         </Text>
-        <Button isDisabled={testing || !settings.testPhone} onClick={onTestCall}>
-          {testing ? "Calling..." : "Place test call"}
+        <Button isDisabled={busy !== null || !settings.testPhone} onClick={onTestCall}>
+          {busy === "test" ? "Calling..." : "Place test call"}
         </Button>
       </Box>
     </>

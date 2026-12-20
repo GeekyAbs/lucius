@@ -6,6 +6,7 @@ import {
   PROPERTY,
   PoProperty,
   adfToText,
+  isCancelled,
 } from "@lucius/domain";
 
 async function json(res: APIResponse, what: string): Promise<unknown> {
@@ -20,9 +21,6 @@ export async function commentText(issueKey: string, commentId: string): Promise<
   const { body } = (await json(res, "comment")) as { body: unknown };
   return adfToText(body);
 }
-
-/** Resolutions that mean the part is not coming; the line is then left out altogether. */
-const CANCELLED = /^(won.?t (do|fix)|cancell?ed|declined|duplicate|rejected)$/i;
 
 export interface LoadedPo {
   po: PoProperty;
@@ -71,7 +69,7 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
     nextPageToken = page.nextPageToken;
   } while (nextPageToken);
 
-  const onOrder = issues.filter(({ fields }) => !CANCELLED.test(fields.resolution?.name ?? ""));
+  const onOrder = issues.filter(({ fields }) => !isCancelled(fields.resolution?.name));
   const lines = onOrder.flatMap((issue) => {
     const due = IsoDate.safeParse(issue.fields.duedate);
     const line = LineSnapshot.safeParse({

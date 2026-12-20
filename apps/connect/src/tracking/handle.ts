@@ -12,6 +12,8 @@ import { trackShipment, errorText, type TrackResult } from "../providers/trackin
 import { normalizeTracking } from "./normalize.ts";
 import { claimRequest, markRequestDone, refuse, releaseRequest } from "../requests.ts";
 
+const MAX_ATTEMPTS = 3;
+
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 const STATUS_WORDS: Record<TrackingStatus, string> = {
@@ -79,7 +81,7 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
       lines.push(`${ref.lineKey}: tracking ${ref.number} failed: ${message(err)}`);
     }
   }
-  if (failures > 0 && attempts < 3) {
+  if (failures > 0 && attempts < MAX_ATTEMPTS) {
     // Leave the request for a later poll, but only a few times.
     await releaseRequest(request.id);
     return;
@@ -93,7 +95,8 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
   try {
     await addComment(poKey, connectComment(lines.join("\n"), result));
   } catch (err) {
-    await releaseRequest(request.id);
+    // Jira refusing three times is not an outage, and every try spends carrier quota.
+    await (attempts < MAX_ATTEMPTS ? releaseRequest(request.id) : markRequestDone(request.id));
     throw err;
   }
   await markRequestDone(request.id);

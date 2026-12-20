@@ -30,6 +30,12 @@ describe("connectComment", () => {
     expect(parseLuciusBlock(adfToText(adf))).toEqual(result);
   });
 
+  test("one paragraph per line, blank lines dropped", () => {
+    const adf = connectComment("Risk radar\n\nport strike", result);
+    expect(adf.content.map((node) => node.type)).toEqual(["paragraph", "paragraph", "codeBlock"]);
+    expect(parseLuciusBlock(adfToText(adf))).toEqual(result);
+  });
+
   test("the block is a lucius code block", () => {
     const adf = connectComment("summary", result) as {
       content: { type: string; attrs?: { language?: string } }[];
