@@ -1,144 +1,86 @@
 import { z } from "zod";
-import { GraphSpace, type WorkTeam } from "../model/team.ts";
+import type { GraphSpace, WorkTeam } from "../model/team.ts";
 
-/** Curated Teamwork Graph query: Atlassian teams linked to a Jira project space. */
-export const TEAMS_BY_SPACE_QUERY = `query LuciusTeamsBySpace($spaceAri: ID!, $after: String) {
-  atlassianTeamsBySpace(spaceAri: $spaceAri, first: 25, after: $after) {
-    edges {
-      node {
-        id
-        displayName
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+/**
+ * Curated Teamwork Graph queries. Operation names must read `company_operation`, and a query
+ * the graph rejects still answers 200 with `errors`, so the parsers below throw on those.
+ * https://developer.atlassian.com/platform/teamwork-graph/curated-queries/
+ */
+export const TEAMS_BY_SPACE_QUERY = `query lucius_teamsBySpace($spaceAri: ID!) {
+  atlassianTeamsBySpace(spaceAri: $spaceAri, first: 25) {
+    edges { node { ... on AtlassianTeam { id displayName } } }
   }
 }`;
 
-/** Curated Teamwork Graph query: Jira and Confluence spaces linked from a team. */
-export const SPACES_BY_TEAM_QUERY = `query LuciusSpacesByTeam($teamAri: ID!, $after: String) {
-  spacesByAtlassianTeam(teamAri: $teamAri, first: 25, after: $after) {
+// `name` is nullable on one type and not the other, which GraphQL refuses without aliases.
+export const SPACES_BY_TEAM_QUERY = `query lucius_spacesByTeam($teamAri: ID!) {
+  spacesByAtlassianTeam(teamAri: $teamAri, first: 25) {
     edges {
       node {
         __typename
-        ... on JiraSpace {
-          id
-          name
-        }
-        ... on ConfluenceSpace {
-          id
-          name
-        }
+        ... on JiraSpace { id jiraName: name }
+        ... on ConfluenceSpace { id confluenceName: name }
       }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
     }
   }
 }`;
 
-export const GraphTeam = z.object({
-  ari: z.string().min(1),
-  name: z.string().min(1),
+export interface GraphTeam {
+  ari: string;
+  name: string;
+}
+
+const connection = <T extends z.ZodType>(field: string, node: T) =>
+  z.object({
+    errors: z.array(z.object({ message: z.string() })).optional(),
+    data: z
+      .object({
+        [field]: z.object({ edges: z.array(z.object({ node: node.nullable() })) }).nullish(),
+      })
+      .nullish(),
+  });
+
+function nodes<T>(payload: unknown, field: string, node: z.ZodType<T>): T[] {
+  const { errors, data } = connection(field, node).parse(payload);
+  if (errors?.[0]) throw new Error(`Teamwork Graph: ${errors[0].message}`);
+  // A node the user may not see comes back null.
+  return (data?.[field]?.edges ?? []).flatMap((edge) => (edge.node as T | null) ?? []);
+}
+
+const TeamNode = z.object({ id: z.string(), displayName: z.string().nullable() });
+const SpaceNode = z.object({
+  id: z.string(),
+  jiraName: z.string().nullish(),
+  confluenceName: z.string().nullish(),
+  __typename: z.enum(["JiraSpace", "ConfluenceSpace"]),
 });
-export type GraphTeam = z.infer<typeof GraphTeam>;
 
-function connectionNodes(payload: unknown, field: string): Record<string, unknown>[] {
-  if (!payload || typeof payload !== "object") return [];
-  const data = (payload as { data?: unknown }).data;
-  if (!data || typeof data !== "object") return [];
-  const connection = (data as Record<string, unknown>)[field];
-  if (!connection || typeof connection !== "object") return [];
-  const edges = (connection as { edges?: unknown }).edges;
-  if (!Array.isArray(edges)) return [];
-  return edges.flatMap((edge) => {
-    if (!edge || typeof edge !== "object") return [];
-    const node = (edge as { node?: unknown }).node;
-    return node && typeof node === "object" ? [node as Record<string, unknown>] : [];
-  });
-}
+export const parseTeamsBySpace = (payload: unknown): GraphTeam[] =>
+  nodes(payload, "atlassianTeamsBySpace", TeamNode).map(({ id, displayName }) => ({
+    ari: id,
+    name: displayName ?? "Unnamed team",
+  }));
 
-const text = (value: unknown): string | null =>
-  typeof value === "string" && value.length > 0 ? value : null;
+export const parseSpacesByTeam = (payload: unknown): GraphSpace[] =>
+  nodes(payload, "spacesByAtlassianTeam", SpaceNode).map((node) => ({
+    ari: node.id,
+    name: node.jiraName ?? node.confluenceName ?? "",
+    kind: node.__typename === "JiraSpace" ? "jira" : "confluence",
+  }));
 
-/** Cursor of a GraphQL connection, so the caller can follow pages until the graph runs out. */
-export function connectionPageInfo(
-  payload: unknown,
-  field: string,
-): { hasNextPage: boolean; endCursor: string | null } {
-  const data = (payload as { data?: Record<string, unknown> } | null)?.data;
-  const connection = data?.[field] as { pageInfo?: Record<string, unknown> } | undefined;
-  return {
-    hasNextPage: connection?.pageInfo?.["hasNextPage"] === true,
-    endCursor: text(connection?.pageInfo?.["endCursor"]),
-  };
-}
+/** How Teamwork Graph names a Jira space. */
+export const jiraSpaceAri = (cloudId: string, projectId: string) =>
+  `ari:cloud:jira:${cloudId}:project/${projectId}`;
 
-export function parseTeamsBySpace(payload: unknown): GraphTeam[] {
-  return connectionNodes(payload, "atlassianTeamsBySpace").flatMap((node) => {
-    const ari = text(node["id"]);
-    if (!ari) return [];
-    return [{ ari, name: text(node["displayName"]) ?? ari }];
-  });
-}
-
-export function parseSpacesByTeam(payload: unknown): GraphSpace[] {
-  return connectionNodes(payload, "spacesByAtlassianTeam").flatMap((node) => {
-    const ari = text(node["id"]);
-    if (!ari) return [];
-    const typename = text(node["__typename"]);
-    const kind =
-      typename === "JiraSpace" ? "jira" : typename === "ConfluenceSpace" ? "confluence" : "unknown";
-    // JiraSpace and ConfluenceSpace expose their name as `name`, unlike AtlassianTeam's displayName.
-    return [{ ari, name: text(node["name"]), kind }];
-  });
-}
-
-/** ARI of a Jira project/space, which Teamwork Graph addresses as `project/<id>`. */
-export function jiraSpaceAri(cloudId: string, projectId: string): string {
-  return `ari:cloud:jira:${cloudId}:project/${projectId}`;
-}
-
-export function jiraWorkItemAri(cloudId: string, issueId: string): string {
-  return `ari:cloud:jira:${cloudId}:issue/${issueId}`;
-}
-
-const keyName = (name: string) => name.trim().toLowerCase();
-
-/** Pairs the teams a plan item names with the Atlassian teams and spaces Teamwork Graph knows. */
-export function workTeams(input: {
-  names: readonly string[];
-  graphTeams: readonly GraphTeam[];
-  spacesByTeam: ReadonlyMap<string, readonly GraphSpace[]>;
-}): WorkTeam[] {
-  const wanted = new Map<string, string>();
-  for (const name of input.names) {
-    const trimmed = name.trim();
-    if (trimmed) wanted.set(keyName(trimmed), trimmed);
-  }
-  const byName = new Map(input.graphTeams.map((team) => [keyName(team.name), team]));
-  const result: WorkTeam[] = [];
-
-  for (const [key, name] of wanted) {
-    const team = byName.get(key);
-    result.push(
-      team
-        ? { name, ari: team.ari, spaces: [...(input.spacesByTeam.get(team.ari) ?? [])] }
-        : { name, ari: null, spaces: [] },
-    );
-  }
-  // When the plan carries no team names, show every team linked to the space.
-  if (wanted.size === 0) {
-    for (const team of input.graphTeams) {
-      result.push({
-        name: team.name,
-        ari: team.ari,
-        spaces: [...(input.spacesByTeam.get(team.ari) ?? [])],
-      });
-    }
-  }
-  return result;
+/**
+ * The teams to show for blocked work: the ones it names, matched to the Atlassian teams linked
+ * to its space, or every linked team when it names none.
+ */
+export function teamsBehind(
+  named: readonly string[],
+  linked: readonly GraphTeam[],
+): Omit<WorkTeam, "spaces">[] {
+  if (named.length === 0) return [...linked];
+  const byName = new Map(linked.map((team) => [team.name.toLowerCase(), team]));
+  return [...new Set(named)].map((name) => byName.get(name.toLowerCase()) ?? { name, ari: null });
 }

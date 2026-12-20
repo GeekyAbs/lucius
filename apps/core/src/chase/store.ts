@@ -17,8 +17,8 @@ const LEASE_MS = 15 * 60_000;
  * claimed first, then finished, or released if it failed.
  * https://developer.atlassian.com/platform/forge/storage-reference/kvs-api/
  */
-export async function claim(key: string): Promise<boolean> {
-  const held = { until: Date.now() + LEASE_MS };
+export async function claim(key: string, leaseMs = LEASE_MS): Promise<boolean> {
+  const held = { until: Date.now() + leaseMs };
   try {
     await kvs.set(key, held, { keyPolicy: "FAIL_IF_EXISTS" });
     return true;

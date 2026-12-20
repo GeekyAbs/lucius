@@ -1,14 +1,16 @@
 import { kvs } from "@forge/kvs";
 import {
-  DemoTeam,
-  HistoryEvent,
-  IsoDate,
+  PROPERTY,
   SeedState,
-  SimulatorReplyView,
-  Supplier,
-  type SupplierId,
   storageKey,
+  type HistoryEvent,
+  type IsoDate,
+  type LineProperty,
+  type PoProperty,
+  type Supplier,
 } from "@lucius/domain";
+import { expediterStore, read } from "../agent/storage.ts";
+import { claim, release } from "../chase/store.ts";
 import { request } from "../jira/client.ts";
 
 export interface IssueType {
@@ -17,296 +19,193 @@ export interface IssueType {
   subtask: boolean;
 }
 
-export interface CreateSeedIssue {
+interface NewIssue {
   projectKey: string;
-  issueTypeId: string;
+  typeId: string;
   summary: string;
-  description?: string;
-  dueDate?: IsoDate;
-  labels?: string[];
+  dueDate: IsoDate | null;
+  /** Issues this one blocks. */
+  blocks: readonly string[];
   parentKey?: string;
-  fixVersions?: { id: string }[];
-  properties?: { key: string; value: unknown }[];
+  labels?: string[];
+  versionId?: string;
+  line?: LineProperty;
 }
 
-/**
- * Everything the demo loader touches: Jira, JSM, and Forge storage.
- * The admin page runs it as the installing admin, who can create the project and requests.
- */
+/** What the demo loader touches. Jira calls run as the admin who clicked, so they own the result. */
 export interface SeedDeps {
   now(): Date;
-  getSeedState(): Promise<SeedState | undefined>;
-  saveSeedState(state: SeedState): Promise<void>;
-  /** Claims the single-writer lock for a load; false when another load holds it. */
-  claimSeedLock(): Promise<boolean>;
-  releaseSeedLock(): Promise<void>;
-  /** An existing issue with this exact summary, so a retry adopts a create whose save was lost. */
-  findIssue(projectKey: string, summary: string): Promise<string | null>;
-  saveSupplier(supplier: Supplier): Promise<void>;
-  saveHistory(supplierId: SupplierId, history: HistoryEvent[]): Promise<void>;
-  saveTeams(teams: DemoTeam[]): Promise<void>;
-  saveReplies(replies: SimulatorReplyView[]): Promise<void>;
-  findProject(key: string): Promise<{ id: string; key: string } | null>;
-  createProject(input: {
-    key: string;
-    name: string;
-    description: string;
-  }): Promise<{ id: string; key: string }>;
-  findVersion(projectId: string, name: string): Promise<{ id: string } | null>;
-  createVersion(input: {
-    projectId: string;
-    name: string;
-    releaseDate: IsoDate;
-  }): Promise<{ id: string }>;
+  claimLock(): Promise<boolean>;
+  releaseLock(): Promise<void>;
+  getState(): Promise<SeedState | undefined>;
+  saveState(state: SeedState): Promise<void>;
+  saveSupplier(supplier: Supplier, history: HistoryEvent[]): Promise<void>;
+  /** Copies the supplier directory to a project property, where Lucius Connect can read it. */
+  mirrorSuppliers(projectKey: string): Promise<void>;
+  findServiceDesk(projectKey: string): Promise<{ id: string } | null>;
+  /** A request type that needs nothing but a summary and description. */
+  plainRequestType(deskId: string): Promise<string | null>;
+  findProject(key: string): Promise<{ id: string } | null>;
+  createProject(input: { key: string; name: string }): Promise<{ id: string }>;
+  ensureVersion(
+    projectId: string,
+    release: { name: string; releaseDate: IsoDate },
+  ): Promise<string>;
   issueTypes(projectKey: string): Promise<IssueType[]>;
-  createIssue(input: CreateSeedIssue): Promise<{ id: string; key: string }>;
-  /** Creates a Jira "Blocks" link: the blocking issue blocks the blocked issue. */
-  linkBlocks(blockingKey: string, blockedKey: string): Promise<void>;
-  /** Issues a "Blocks" link already points at, so a retry does not duplicate links. */
-  blockedKeys(blockingKey: string): Promise<string[]>;
-  findServiceDesk(key: string): Promise<{ id: string; projectKey: string } | null>;
-  requestTypes(serviceDeskId: string): Promise<{ id: string; name: string }[]>;
+  findIssue(projectKey: string, summary: string): Promise<string | null>;
+  createIssue(input: NewIssue): Promise<string>;
   createRequest(input: {
-    serviceDeskId: string;
-    requestTypeId: string;
+    deskId: string;
+    typeId: string;
     summary: string;
     description: string;
-  }): Promise<{ issueKey: string }>;
-  setProperty(issueKey: string, key: string, value: unknown): Promise<void>;
+  }): Promise<string>;
+  savePo(key: string, po: PoProperty): Promise<void>;
 }
 
-async function statusOf(error: unknown): Promise<number | undefined> {
-  return (error as { status?: number }).status;
-}
+const segment = encodeURIComponent;
 
-const adf = (text: string) => ({
-  type: "doc",
-  version: 1,
-  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-});
-
-interface Paged<T> {
-  values?: T[];
-  isLastPage?: boolean;
-  start?: number;
-}
-
-/** Paged JSM endpoints; every page is small on a new site, but follow the flag anyway. */
-async function paged<T>(path: string): Promise<T[]> {
-  const values: T[] = [];
-  for (let page = 0; page < 10; page += 1) {
-    const separator = path.includes("?") ? "&" : "?";
-    const response = await request<Paged<T>>(`${path}${separator}start=${page * 50}&limit=50`);
-    const batch = response.values ?? [];
-    values.push(...batch);
-    if (response.isLastPage !== false || batch.length === 0) break;
+async function orNull<T>(found: Promise<T>): Promise<T | null> {
+  try {
+    return await found;
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return null;
+    throw error;
   }
-  return values;
 }
 
-export const forgeSeedDeps: SeedDeps = {
+/** Also what the admin checklist asks, so "done" there means the loader will find it. */
+export const findServiceDesk: SeedDeps["findServiceDesk"] = (projectKey) =>
+  orNull(request<{ id: string }>(`/rest/servicedeskapi/servicedesk/${segment(projectKey)}`));
+
+export const getSeedState = () => read(SeedState, storageKey.seedState());
+
+/** `accountId` is the admin who clicked: Jira refuses a new project without a lead. */
+export const forgeSeedDeps = (accountId: string): SeedDeps => ({
   now: () => new Date(),
-
-  async getSeedState() {
-    const raw = await kvs.get(storageKey.seedState());
-    if (raw === undefined) return undefined;
-    const parsed = SeedState.safeParse(raw);
-    if (parsed.success) return parsed.data;
-    console.error(JSON.stringify({ event: "demo.state.invalid" }));
-    return undefined;
+  // A little longer than the 25 seconds a resolver may live.
+  claimLock: () => claim(storageKey.seedLock(), 40_000),
+  releaseLock: () => release(storageKey.seedLock()),
+  getState: getSeedState,
+  saveState: (state) => kvs.set(storageKey.seedState(), state),
+  async saveSupplier(supplier, history) {
+    await expediterStore.saveSupplier(supplier);
+    await expediterStore.updateHistory(supplier.id, () => history);
   },
-  saveSeedState: (state) => kvs.set(storageKey.seedState(), state),
-
-  // FAIL_IF_EXISTS makes the claim atomic; the TTL lets a crashed run's lock expire.
-  async claimSeedLock() {
-    const key = storageKey.seedLock();
-    try {
-      await kvs.set(
-        key,
-        { at: new Date().toISOString() },
-        { keyPolicy: "FAIL_IF_EXISTS", ttl: { value: 10, unit: "MINUTES" } },
+  async mirrorSuppliers(projectKey) {
+    await request(`/rest/api/3/project/${segment(projectKey)}/properties/${PROPERTY.suppliers}`, {
+      method: "PUT",
+      body: await expediterStore.listSuppliers(),
+    });
+  },
+  findServiceDesk,
+  async plainRequestType(deskId) {
+    const path = `/rest/servicedeskapi/servicedesk/${segment(deskId)}/requesttype`;
+    const { values } = await request<{ values: { id: string }[] }>(`${path}?limit=50`);
+    for (const { id } of values) {
+      const { requestTypeFields } = await request<{
+        requestTypeFields: { fieldId: string; required: boolean }[];
+      }>(`${path}/${segment(id)}/field`);
+      const ids = requestTypeFields.map(({ fieldId }) => fieldId);
+      const extra = requestTypeFields.some(
+        ({ fieldId, required }) => required && fieldId !== "summary" && fieldId !== "description",
       );
-      return true;
-    } catch (error) {
-      if ((await kvs.get(key)) !== undefined) return false;
-      throw error;
+      if (!extra && ids.includes("summary") && ids.includes("description")) return id;
     }
+    return null;
   },
-  releaseSeedLock: () => kvs.delete(storageKey.seedLock()),
-
+  async findProject(key) {
+    const project = await orNull(
+      request<{ id: string | number }>(`/rest/api/3/project/${segment(key)}`),
+    );
+    return project && { id: String(project.id) };
+  },
+  async createProject({ key, name }) {
+    const { id } = await request<{ id: string | number }>("/rest/api/3/project", {
+      method: "POST",
+      body: {
+        key,
+        name,
+        description: "Build plan for the K2 warehouse robot. Lucius demo data, all fictional.",
+        leadAccountId: accountId,
+        projectTypeKey: "software",
+        // Company-managed: due dates, releases and links are on its screens from the start.
+        projectTemplateKey: "com.pyxis.greenhopper.jira:gh-simplified-kanban-classic",
+      },
+    });
+    return { id: String(id) };
+  },
+  async ensureVersion(projectId, { name, releaseDate }) {
+    const versions = await request<{ id: string; name: string }[]>(
+      `/rest/api/3/project/${segment(projectId)}/versions`,
+    );
+    const found = versions.find((version) => version.name === name);
+    if (found) return found.id;
+    const created = await request<{ id: string }>("/rest/api/3/version", {
+      method: "POST",
+      body: { name, releaseDate, projectId: Number(projectId) },
+    });
+    return created.id;
+  },
+  async issueTypes(projectKey) {
+    const { issueTypes } = await request<{ issueTypes: IssueType[] }>(
+      `/rest/api/3/issue/createmeta/${segment(projectKey)}/issuetypes`,
+    );
+    return issueTypes;
+  },
   async findIssue(projectKey, summary) {
-    // JQL text search is fuzzy, so only an exact summary match is adopted.
-    const escaped = summary.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
-    const response = await request<{ issues?: { key: string; fields?: { summary?: string } }[] }>(
+    // JQL only matches text loosely, so the summary is compared again here.
+    const { issues } = await request<{ issues: { key: string; fields: { summary: string } }[] }>(
       "/rest/api/3/search/jql",
       {
         method: "POST",
         body: {
-          jql: `project = "${projectKey}" AND summary ~ "${escaped}" ORDER BY created ASC`,
+          jql: `project = "${projectKey}" AND summary ~ ${JSON.stringify(summary)} ORDER BY created DESC`,
           fields: ["summary"],
-          maxResults: 5,
+          maxResults: 20,
         },
-        asApp: true,
       },
     );
-    return response.issues?.find((issue) => issue.fields?.summary === summary)?.key ?? null;
+    return issues.find(({ fields }) => fields.summary === summary)?.key ?? null;
   },
-
-  saveSupplier: (supplier) => kvs.set(storageKey.supplier(supplier.id), supplier),
-  saveHistory: (supplierId, history) => kvs.set(storageKey.history(supplierId), history),
-  saveTeams: (teams) => kvs.set(storageKey.demoTeams(), teams),
-  saveReplies: (replies) => kvs.set(storageKey.simulatorReplies(), replies),
-
-  async findProject(key) {
-    try {
-      const project = await request<{ id: string | number; key: string }>(
-        `/rest/api/3/project/${encodeURIComponent(key)}`,
-      );
-      return { id: String(project.id), key: project.key };
-    } catch (error) {
-      if ((await statusOf(error)) === 404) return null;
-      throw error;
-    }
-  },
-  createProject: async ({ key, name, description }) => {
-    const created = await request<{ id: string | number; key: string }>("/rest/api/3/project", {
-      method: "POST",
-      body: {
-        key,
-        name,
-        description,
-        projectTypeKey: "software",
-        projectTemplateKey: "com.pyxis.greenhopper.jira:gh-simplified-agility-scrum",
-      },
-    });
-    return { id: String(created.id), key: created.key };
-  },
-
-  async findVersion(projectId, name) {
-    const versions = await request<{ id: string | number; name: string }[]>(
-      `/rest/api/3/project/${encodeURIComponent(projectId)}/versions`,
-    );
-    const found = versions.find((version) => version.name === name);
-    return found ? { id: String(found.id) } : null;
-  },
-  createVersion: async ({ projectId, name, releaseDate }) => {
-    const created = await request<{ id: string | number }>("/rest/api/3/version", {
-      method: "POST",
-      body: {
-        name,
-        description: "Kestrel Robotics demo release",
-        projectId: Number(projectId),
-        releaseDate,
-        released: false,
-      },
-    });
-    return { id: String(created.id) };
-  },
-
-  async issueTypes(projectKey) {
-    type Raw = { id: string | number; name: string; subtask?: boolean };
-    const types: IssueType[] = [];
-    for (let startAt = 0; startAt < 200; startAt += 50) {
-      const page = await request<{ issueTypes?: Raw[]; total?: number }>(
-        `/rest/api/3/issue/createmeta/${encodeURIComponent(projectKey)}/issuetypes?startAt=${startAt}&maxResults=50`,
-      );
-      const batch = page.issueTypes ?? [];
-      types.push(
-        ...batch.map((type) => ({
-          id: String(type.id),
-          name: type.name,
-          subtask: type.subtask === true,
-        })),
-      );
-      if (batch.length === 0 || types.length >= (page.total ?? 0)) break;
-    }
-    return types;
-  },
-  createIssue: ({
-    projectKey,
-    issueTypeId,
-    summary,
-    description,
-    dueDate,
-    labels,
-    parentKey,
-    fixVersions,
-    properties,
-  }) =>
-    request<{ id: string; key: string }>("/rest/api/3/issue", {
+  async createIssue({ line, ...issue }) {
+    const { key } = await request<{ key: string }>("/rest/api/3/issue", {
       method: "POST",
       body: {
         fields: {
-          project: { key: projectKey },
-          issuetype: { id: issueTypeId },
-          summary,
-          ...(description ? { description: adf(description) } : {}),
-          ...(dueDate ? { duedate: dueDate } : {}),
-          ...(labels && labels.length > 0 ? { labels } : {}),
-          ...(parentKey ? { parent: { key: parentKey } } : {}),
-          ...(fixVersions && fixVersions.length > 0 ? { fixVersions } : {}),
+          project: { key: issue.projectKey },
+          issuetype: { id: issue.typeId },
+          summary: issue.summary,
+          ...(issue.dueDate && { duedate: issue.dueDate }),
+          ...(issue.labels && { labels: issue.labels }),
+          ...(issue.parentKey && { parent: { key: issue.parentKey } }),
+          ...(issue.versionId && { fixVersions: [{ id: issue.versionId }] }),
         },
-        ...(properties && properties.length > 0 ? { properties } : {}),
+        // On a new issue, `outwardIssue` is the one it blocks.
+        update: {
+          issuelinks: issue.blocks.map((key) => ({
+            add: { type: { name: "Blocks" }, outwardIssue: { key } },
+          })),
+        },
+        ...(line && { properties: [{ key: PROPERTY.line, value: line }] }),
       },
-    }),
-  linkBlocks: (blockingKey, blockedKey) =>
-    request("/rest/api/3/issueLink", {
-      method: "POST",
-      body: {
-        type: { name: "Blocks" },
-        outwardIssue: { key: blockingKey },
-        inwardIssue: { key: blockedKey },
-      },
-    }),
-  async blockedKeys(blockingKey) {
-    const issue = await request<{
-      fields?: {
-        issuelinks?: { type?: { name?: string }; outwardIssue?: { key: string } }[];
-      };
-    }>(`/rest/api/3/issue/${encodeURIComponent(blockingKey)}?fields=issuelinks`, {
-      asApp: true,
     });
-    return (issue.fields?.issuelinks ?? []).flatMap((link) =>
-      link.type?.name?.toLowerCase() === "blocks" && link.outwardIssue
-        ? [link.outwardIssue.key]
-        : [],
-    );
+    return key;
   },
-
-  async findServiceDesk(key) {
-    try {
-      const desks = await paged<{ id: string | number; projectKey: string }>(
-        "/rest/servicedeskapi/servicedesk",
-      );
-      const found = desks.find((desk) => desk.projectKey === key);
-      return found ? { id: String(found.id), projectKey: found.projectKey } : null;
-    } catch (error) {
-      const status = await statusOf(error);
-      if (status === 404 || status === 403) return null;
-      throw error;
-    }
-  },
-  async requestTypes(serviceDeskId) {
-    const types = await paged<{ id: string | number; name: string }>(
-      `/rest/servicedeskapi/servicedesk/${encodeURIComponent(serviceDeskId)}/requesttype`,
-    );
-    return types.map((type) => ({ id: String(type.id), name: type.name }));
-  },
-  async createRequest({ serviceDeskId, requestTypeId, summary, description }) {
-    const created = await request<{ issueKey: string }>("/rest/servicedeskapi/request", {
+  async createRequest({ deskId, typeId, summary, description }) {
+    const { issueKey } = await request<{ issueKey: string }>("/rest/servicedeskapi/request", {
       method: "POST",
       body: {
-        serviceDeskId,
-        requestTypeId,
-        isAdfRequest: false,
+        serviceDeskId: deskId,
+        requestTypeId: typeId,
         requestFieldValues: { summary, description },
       },
     });
-    return { issueKey: created.issueKey };
+    return issueKey;
   },
-  setProperty: (issueKey, key, value) =>
-    request(
-      `/rest/api/3/issue/${encodeURIComponent(issueKey)}/properties/${encodeURIComponent(key)}`,
-      { method: "PUT", body: value },
-    ),
-};
+  savePo: (key, po) =>
+    request(`/rest/api/3/issue/${segment(key)}/properties/${PROPERTY.po}`, {
+      method: "PUT",
+      body: po,
+    }),
+});

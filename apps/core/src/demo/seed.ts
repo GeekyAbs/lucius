@@ -1,325 +1,220 @@
 import {
-  DEMO_TEAMS,
   IsoDate,
   IssueKey,
   LineProperty,
-  PLAN_LABEL,
-  PO_PROJECT_KEY,
-  PROCUREMENT_SERVICE_DESK_KEY,
-  PROPERTY,
-  SeedState,
-  type DemoTeam,
-  type SimulatorReplyView,
+  PLAN_PROJECT_KEY,
+  PROCUREMENT_KEY,
   planKindLabel,
   teamLabel,
+  type SeedProgress,
+  type SeedState,
+  type SimulatorReplyView,
 } from "@lucius/domain";
 import { kestrelWorld, type World } from "@lucius/domain/fixtures";
 import type { IssueType, SeedDeps } from "./deps.ts";
 
-export class DemoSeedError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "DemoSeedError";
-  }
+/** Resolvers stop at 25 seconds, so a call hands back well before that and the page calls again. */
+const BUDGET_MS = 14_000;
+
+/** One Jira issue to create. Order matters: an issue links to the work it blocks, so that comes first. */
+interface Step {
+  ref: string;
+  projectKey: string;
+  summary: string;
+  create(): Promise<string>;
+  /** Runs on a found issue as well as a new one. */
+  complete?(key: string): Promise<void>;
 }
-
-export interface SeedResult {
-  suppliers: number;
-  pos: number;
-  lines: number;
-  seededOn: IsoDate;
-}
-
-const pickType = (
-  types: readonly IssueType[],
-  preferred: RegExp,
-  { subtask }: { subtask?: boolean } = {},
-): IssueType | undefined => {
-  const pool = subtask === undefined ? types : types.filter((type) => type.subtask === subtask);
-  return pool.find((type) => preferred.test(type.name)) ?? pool[0];
-};
-
-/** Prefer a normal task-like type; project templates vary in what they call it. */
-export function planIssueType(types: readonly IssueType[]): IssueType | undefined {
-  return (
-    pickType(types, /\b(task|story|work item)\b/i, { subtask: false }) ??
-    pickType(types, /\b(task|story|work item)\b/i)
-  );
-}
-
-/** Prefer a subtask so the line really is a child of the PO request; next-gen accepts any child. */
-export function lineIssueType(types: readonly IssueType[]): IssueType | undefined {
-  return (
-    pickType(types, /\b(sub-?task|task|work item|question)\b/i, { subtask: true }) ??
-    pickType(types, /\b(task|sub-?task|work item|question)\b/i) ??
-    types[0]
-  );
-}
-
-const demoTeams = (world: World): DemoTeam[] =>
-  DEMO_TEAMS.filter((team) => (world.teams as readonly string[]).includes(team.name));
-
-/** Links `from` to each target it blocks, skipping links a retry already made. */
-const linkMissing = async (deps: SeedDeps, from: string, targets: readonly string[]) => {
-  if (targets.length === 0) return;
-  const already = new Set(await deps.blockedKeys(from));
-  for (const to of targets) {
-    if (!already.has(to)) await deps.linkBlocks(from, to);
-  }
-};
-
-const linkPlan = async (
-  deps: SeedDeps,
-  planKeys: Readonly<Record<string, string>>,
-  item: { ref: string; blocks: readonly string[] },
-) => {
-  const from = planKeys[item.ref];
-  if (!from) return;
-  await linkMissing(
-    deps,
-    from,
-    item.blocks.flatMap((ref) => planKeys[ref] ?? []),
-  );
-};
-
-/** The demo replies as the admin page lists them, with each reply's PO key once it exists. */
-const repliesFor = (world: World, poKeys: Readonly<Record<string, string>>): SimulatorReplyView[] =>
-  world.replies.map((reply) => ({
-    beat: reply.beat,
-    poRef: reply.poRef,
-    poKey: IssueKey.safeParse(poKeys[reply.poRef]).data ?? null,
-    from: reply.from,
-    text: reply.text,
-  }));
 
 /**
- * Loads Kestrel Robotics into Jira, JSM and Forge storage, dated from the seeding day.
- * A saved SeedState lets a retry pick up after a failed call without duplicating issues.
+ * Loads Kestrel Robotics into Jira and Forge storage, dated from the day of the first call.
+ * Does as much as fits in one resolver call; call again until `done`.
  */
-export async function seedDemoWorld(deps: SeedDeps): Promise<SeedResult> {
-  const existing = await deps.getSeedState();
-  const seededOn = existing?.seededOn ?? IsoDate.parse(deps.now().toISOString().slice(0, 10));
-  const world = kestrelWorld(seededOn);
-  const teams = demoTeams(world);
-  const lineCount = world.pos.reduce((count, po) => count + po.lines.length, 0);
-
-  // Supplier records, history and teams are plain storage writes, safe to repeat.
-  for (const supplier of world.suppliers) {
-    await deps.saveSupplier(supplier);
-    await deps.saveHistory(
-      supplier.id,
-      world.history.filter((event) => event.supplierId === supplier.id),
-    );
-  }
-  await deps.saveTeams(teams);
-
-  if (existing?.complete) {
-    await deps.saveReplies(repliesFor(world, existing.poKeys));
-    return {
-      suppliers: world.suppliers.length,
-      pos: world.pos.length,
-      lines: lineCount,
-      seededOn: existing.seededOn,
-    };
-  }
-
-  // One writer at a time: two admin clicks must not create the same demo world twice.
-  // The lock expires, so a crashed load can be retried after the TTL.
-  if (!(await deps.claimSeedLock())) {
-    throw new DemoSeedError(
-      "A demo load is already running. Wait for it to finish, then try again.",
-    );
+export async function seedWorld(deps: SeedDeps): Promise<SeedProgress> {
+  if (!(await deps.claimLock())) {
+    throw new Error("The demo data is already loading. Try again in a minute.");
   }
   try {
-    return await seedLocked(deps, world, teams, seededOn, existing, lineCount);
+    return await load(deps);
   } finally {
-    // A failed cleanup must not turn a successful seed into an error; the lock expires anyway.
-    await deps.releaseSeedLock().catch((error: unknown) => {
-      console.error(
-        JSON.stringify({
-          event: "demo.lock.release_failed",
-          message: error instanceof Error ? error.message : "unknown error",
-        }),
-      );
-    });
+    await deps.releaseLock();
   }
 }
 
-/** The creating half of the loader; the caller holds the seed lock. */
-async function seedLocked(
+async function load(deps: SeedDeps): Promise<SeedProgress> {
+  const stopAt = deps.now().getTime() + BUDGET_MS;
+  const desk = await deps.findServiceDesk(PROCUREMENT_KEY);
+  if (!desk) {
+    throw new Error(
+      `Create a service space with the key ${PROCUREMENT_KEY} first. Setup step 1 says how.`,
+    );
+  }
+
+  const project = await deps.findProject(PLAN_PROJECT_KEY);
+  const saved = await deps.getState();
+  // A deleted build space takes its issues with it, so what was saved about them is void.
+  const resumed = saved !== undefined && saved.projectId === project?.id;
+  let state = resumed ? saved : await start(deps, project);
+
+  const world = kestrelWorld(state.seededOn);
+  const keyOf = (ref: string) => state.keys[ref];
+  const steps = await planSteps(deps, { world, desk, versionId: state.versionId, keyOf });
+  const progress = (): SeedProgress => {
+    const created = steps.filter(({ ref }) => keyOf(ref)).length;
+    const { seededOn } = state;
+    return { done: created === steps.length, created, total: steps.length, seededOn };
+  };
+
+  // Only the first missing issue can exist already: a call that died between Jira and storage.
+  let maybeCreated = resumed;
+  for (const step of steps) {
+    if (keyOf(step.ref)) continue;
+    if (deps.now().getTime() >= stopAt) return progress();
+    const found = maybeCreated ? await deps.findIssue(step.projectKey, step.summary) : null;
+    maybeCreated = false;
+    const key = found ?? (await step.create());
+    await step.complete?.(key);
+    state = { ...state, keys: { ...state.keys, [step.ref]: IssueKey.parse(key) } };
+    await deps.saveState(state);
+  }
+  await deps.mirrorSuppliers(PROCUREMENT_KEY);
+  return progress();
+}
+
+async function start(deps: SeedDeps, existing: { id: string } | null): Promise<SeedState> {
+  const seededOn = IsoDate.parse(deps.now().toISOString().slice(0, 10));
+  const world = kestrelWorld(seededOn);
+  const project =
+    existing ?? (await deps.createProject({ key: PLAN_PROJECT_KEY, name: "Kestrel Robotics K2" }));
+  const versionId = await deps.ensureVersion(project.id, world.release);
+  for (const supplier of world.suppliers) {
+    const history = world.history.filter(({ supplierId }) => supplierId === supplier.id);
+    await deps.saveSupplier(supplier, history);
+  }
+  const state = { seededOn, projectId: project.id, versionId, keys: {} };
+  await deps.saveState(state);
+  return state;
+}
+
+async function planSteps(
   deps: SeedDeps,
-  world: World,
-  teams: DemoTeam[],
-  seededOn: IsoDate,
-  existing: SeedState | undefined,
-  lineCount: number,
-): Promise<SeedResult> {
-  // A retry may have created an issue whose key was never saved; adopt by summary.
-  const reconcile = existing !== undefined;
-  let state = existing;
-  if (!state) {
-    const desk = await deps.findServiceDesk(PROCUREMENT_SERVICE_DESK_KEY);
-    if (!desk) {
-      throw new DemoSeedError(
-        "No Procurement service desk with key PRC was found. Create a Service management space named Procurement with key PRC in Jira, then load the demo data again. A project created with POST /rest/api/3/project has no service desk behind it.",
-      );
-    }
-    const requestTypes = await deps.requestTypes(desk.id);
-    const requestType =
-      requestTypes.find((type) =>
-        /\b(get help|general|something else|request)\b/i.test(type.name),
-      ) ?? requestTypes[0];
-    if (!requestType) {
-      throw new DemoSeedError(
-        "The Procurement service desk has no request types. Add a request type in Jira, then load the demo data again.",
-      );
-    }
+  {
+    world,
+    desk,
+    versionId,
+    keyOf,
+  }: {
+    world: World;
+    desk: { id: string };
+    versionId: string;
+    keyOf: (ref: string) => string | undefined;
+  },
+): Promise<Step[]> {
+  const [planTypes, lineTypes, requestTypeId] = await Promise.all([
+    deps.issueTypes(PLAN_PROJECT_KEY),
+    deps.issueTypes(PROCUREMENT_KEY),
+    deps.plainRequestType(desk.id),
+  ]);
+  const taskType = need(
+    planTypes.find(({ name }) => name === "Task") ?? planTypes.find(isPlain),
+    `${PLAN_PROJECT_KEY} has no work type for build tasks.`,
+  );
+  const lineType = need(
+    lineTypes.find(({ subtask }) => subtask),
+    `${PROCUREMENT_KEY} has no sub-task work type, which purchase order lines need.`,
+  );
+  const requestType = need(
+    requestTypeId,
+    `${PROCUREMENT_KEY} has no request type that asks only for a summary and description.`,
+  );
+  const blocked = (refs: readonly string[]) =>
+    refs.map((ref) => need(keyOf(ref), `The demo plan item ${ref} is missing.`));
 
-    let project = await deps.findProject(PO_PROJECT_KEY);
-    if (!project) {
-      project = await deps.createProject({
-        key: PO_PROJECT_KEY,
-        name: "Kestrel Robotics K2",
-        description: "Kestrel Robotics K2 warehouse robot build plan (Lucius demo world).",
-      });
-    }
-    state = SeedState.parse({
-      complete: false,
-      seededOn,
-      projectKey: project.key,
-      projectId: project.id,
-      serviceDeskId: desk.id,
-      requestTypeId: requestType.id,
-      planKeys: {},
-      poKeys: {},
-      lineKeys: {},
-      versionId: null,
-      teams,
-    });
-    await deps.saveSeedState(state);
-  }
+  const items = world.plan.map((item): Step => ({
+    ref: item.ref,
+    projectKey: PLAN_PROJECT_KEY,
+    summary: item.summary,
+    create: () =>
+      deps.createIssue({
+        projectKey: PLAN_PROJECT_KEY,
+        typeId: taskType.id,
+        summary: item.summary,
+        dueDate: item.due,
+        labels: [planKindLabel(item.kind), teamLabel(item.team)],
+        versionId,
+        blocks: blocked(item.blocks),
+      }),
+  }));
 
-  const save = async (next: SeedState) => {
-    state = next;
-    await deps.saveSeedState(next);
-  };
-
-  let versionId = state.versionId;
-  if (!versionId) {
-    const version =
-      (await deps.findVersion(state.projectId, world.release.name)) ??
-      (await deps.createVersion({
-        projectId: state.projectId,
-        name: world.release.name,
-        releaseDate: world.release.releaseDate,
-      }));
-    versionId = version.id;
-    await save({ ...state, versionId });
-  }
-
-  const planType = planIssueType(await deps.issueTypes(state.projectKey));
-  if (!planType) {
-    throw new DemoSeedError(
-      `The ${state.projectKey} project has no issue types to create build plan items with.`,
-    );
-  }
-
-  for (const item of world.plan) {
-    if (state.planKeys[item.ref]) continue;
-    const found = reconcile ? await deps.findIssue(state.projectKey, item.summary) : null;
-    const key =
-      found ??
-      (
-        await deps.createIssue({
-          projectKey: state.projectKey,
-          issueTypeId: planType.id,
-          summary: item.summary,
-          description: `Kestrel Robotics demo ${item.kind} for the ${item.team} team.`,
-          dueDate: item.due,
-          labels: [PLAN_LABEL, planKindLabel(item.kind), teamLabel(item.team)],
-          fixVersions: [{ id: versionId }],
-        })
-      ).key;
-    await save({
-      ...state,
-      planKeys: { ...state.planKeys, [item.ref]: IssueKey.parse(key) },
-    });
-  }
-  for (const item of world.plan) await linkPlan(deps, state.planKeys, item);
-
-  const procLineType = lineIssueType(await deps.issueTypes(PROCUREMENT_SERVICE_DESK_KEY));
-  if (!procLineType) {
-    throw new DemoSeedError(
-      `The ${PROCUREMENT_SERVICE_DESK_KEY} project has no issue types to create PO lines with.`,
-    );
-  }
-
-  // Plan keys are final by now; the snapshot keeps them readable through later saves.
-  const planKeys = state.planKeys;
-  for (const po of world.pos) {
-    let poKey = state.poKeys[po.ref];
-    if (!poKey) {
-      const summary = `${po.property.poNumber} — ${po.summary}`;
-      const found = reconcile ? await deps.findIssue(PROCUREMENT_SERVICE_DESK_KEY, summary) : null;
-      const key =
-        found ??
-        (
-          await deps.createRequest({
-            serviceDeskId: state.serviceDeskId,
-            requestTypeId: state.requestTypeId,
-            summary,
-            description: `Demo purchase order ${po.property.poNumber} for ${po.summary}. Kestrel Robotics is a fictional company.`,
-          })
-        ).issueKey;
-      poKey = IssueKey.parse(key);
-      await save({ ...state, poKeys: { ...state.poKeys, [po.ref]: poKey } });
-    }
-    // Repeatable: repairs the property after a partial run or a manual edit.
-    await deps.setProperty(poKey, PROPERTY.po, po.property);
-
-    for (const line of po.lines) {
-      let lineKey = state.lineKeys[line.ref];
-      if (!lineKey) {
-        const { ref: _, promised, blocks: __, ...rest } = line;
-        const property = LineProperty.parse({ ...rest, poKey });
-        const summary = `${po.property.poNumber} line ${line.lineNo}: ${line.partNumber} — ${line.description}`;
-        const found = reconcile
-          ? await deps.findIssue(PROCUREMENT_SERVICE_DESK_KEY, summary)
-          : null;
-        const key =
-          found ??
-          (
-            await deps.createIssue({
-              projectKey: PROCUREMENT_SERVICE_DESK_KEY,
-              issueTypeId: procLineType.id,
-              parentKey: poKey,
+  const orders = world.pos.flatMap((po): Step[] => {
+    const { poNumber } = po.property;
+    const request = `${poNumber}: ${po.summary}`;
+    return [
+      {
+        ref: po.ref,
+        projectKey: PROCUREMENT_KEY,
+        summary: request,
+        create: () =>
+          deps.createRequest({
+            deskId: desk.id,
+            typeId: requestType,
+            summary: request,
+            description: `Purchase order ${poNumber}. Lucius demo data: Kestrel Robotics is fictional.`,
+          }),
+        complete: (key) => deps.savePo(key, po.property),
+      },
+      ...po.lines.map(({ ref, promised, blocks, ...line }): Step => {
+        const summary = `${poNumber} line ${line.lineNo}: ${line.partNumber}, ${line.description}`;
+        return {
+          ref,
+          projectKey: PROCUREMENT_KEY,
+          summary,
+          create: () => {
+            const poKey = IssueKey.parse(keyOf(po.ref));
+            return deps.createIssue({
+              projectKey: PROCUREMENT_KEY,
+              typeId: lineType.id,
               summary,
-              description: `${line.description} (${line.partNumber}), ${line.qtyOrdered} ${line.uom}. Promised ${promised ?? "not set"}.`,
-              ...(promised ? { dueDate: promised } : {}),
-              labels: ["lucius-line"],
-              properties: [{ key: PROPERTY.line, value: property }],
-            })
-          ).key;
-        lineKey = IssueKey.parse(key);
-        await save({
-          ...state,
-          lineKeys: { ...state.lineKeys, [line.ref]: lineKey },
-        });
-      }
-      await linkMissing(
-        deps,
-        lineKey,
-        line.blocks.flatMap((ref) => planKeys[ref] ?? []),
-      );
-    }
-  }
+              parentKey: poKey,
+              dueDate: promised,
+              line: LineProperty.parse({ ...line, poKey }),
+              blocks: blocked(blocks),
+            });
+          },
+        };
+      }),
+    ];
+  });
+  return [...items, ...orders];
+}
 
-  await deps.saveReplies(repliesFor(world, state.poKeys));
-  await save({ ...state, complete: true });
-  return {
-    suppliers: world.suppliers.length,
-    pos: world.pos.length,
-    lines: lineCount,
-    seededOn: state.seededOn,
-  };
+const isPlain = ({ subtask, name }: IssueType) => !subtask && name !== "Epic";
+
+function need<T>(value: T | null | undefined, problem: string): T {
+  if (value === null || value === undefined) throw new Error(problem);
+  return value;
+}
+
+/** Whether a load has run to the end on this site. */
+export function demoLoaded(state: SeedState | undefined): boolean {
+  if (!state) return false;
+  const { plan: items, pos } = kestrelWorld(state.seededOn);
+  const refs = [...items, ...pos, ...pos.flatMap(({ lines }) => lines)].map(({ ref }) => ref);
+  return refs.every((ref) => state.keys[ref]);
+}
+
+/** The reply library for the supplier simulator, pointing at the seeded requests when there are any. */
+export function simulatorReplies(
+  state: SeedState | undefined,
+  today: IsoDate,
+): SimulatorReplyView[] {
+  const world = kestrelWorld(state?.seededOn ?? today);
+  const numbers = new Map(world.pos.map(({ ref, property }) => [ref, property.poNumber]));
+  return world.replies.map(({ beat, poRef, from, text }) => ({
+    beat,
+    poNumber: numbers.get(poRef) ?? poRef,
+    poKey: state?.keys[poRef] ?? null,
+    from,
+    text,
+  }));
 }

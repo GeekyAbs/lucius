@@ -43,7 +43,6 @@ export type { Drift, OrderLine } from "./model/predict.ts";
 export {
   AffectedItem,
   HistoryEvent,
-  PLAN_LABEL,
   PlanKind,
   ReviewCard,
   SlipResult,
@@ -61,41 +60,31 @@ export {
   withinOrder,
 } from "./model/po.ts";
 export { Autonomy, Contact, Playbook, Supplier, autonomyFor } from "./model/supplier.ts";
+export { GraphSpace, TeamName, WorkTeam, teamFromLabels, teamLabel } from "./model/team.ts";
 export {
-  DEMO_TEAMS,
-  DemoTeam,
-  GraphSpace,
-  TeamName,
-  WorkTeam,
-  teamFromLabels,
-  teamLabel,
-} from "./model/team.ts";
-export {
-  Scorecard,
-  ScorecardResult,
-  SupplierScore,
+  ScorecardPage,
   buildScorecard,
   renderScorecardHtml,
   scorecardPageTitle,
   weekOf,
 } from "./model/scorecard.ts";
-export type { ScorecardInput, ScorecardLine } from "./model/scorecard.ts";
-export { SetupCheck, SetupCheckId, SetupChecklist, buildSetupChecklist } from "./model/setup.ts";
-export type { SetupCheckInput } from "./model/setup.ts";
+export type { Scorecard, ScorecardLine, SupplierScore } from "./model/scorecard.ts";
+export { SetupCheck, setupChecks } from "./model/setup.ts";
 export {
-  PO_PROJECT_KEY,
-  PROCUREMENT_SERVICE_DESK_KEY,
+  PLAN_PROJECT_KEY,
+  PROCUREMENT_KEY,
+  SeedProgress,
   SeedState,
   SimulatorReplyView,
 } from "./model/demo.ts";
+export { graphDocuments } from "./graph/documents.ts";
+export type { GraphPo } from "./graph/documents.ts";
 export {
-  GraphTeam,
   SPACES_BY_TEAM_QUERY,
   TEAMS_BY_SPACE_QUERY,
-  connectionPageInfo,
   jiraSpaceAri,
-  jiraWorkItemAri,
   parseSpacesByTeam,
   parseTeamsBySpace,
-  workTeams,
+  teamsBehind,
 } from "./graph/teams.ts";
+export type { GraphTeam } from "./graph/teams.ts";

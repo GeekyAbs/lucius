@@ -12,18 +12,11 @@ import {
 export const PlanKind = z.enum(["task", "test", "milestone"]);
 export type PlanKind = z.infer<typeof PlanKind>;
 
-/** Label on every demo build-plan item the loader creates. */
-export const PLAN_LABEL = "lucius-plan";
-
 /** Build-plan items carry their kind as a label: project issue types differ across sites. */
-export function planKindLabel(kind: PlanKind): string {
-  return `lucius-kind-${kind}`;
-}
+export const planKindLabel = (kind: PlanKind) => `lucius-kind-${kind}`;
 
-export function planKindFromLabels(labels: readonly string[] | undefined): PlanKind | undefined {
-  if (!labels) return undefined;
-  return PlanKind.options.find((kind) => labels.includes(planKindLabel(kind)));
-}
+export const planKindFromLabels = (labels: readonly string[] = []): PlanKind | undefined =>
+  PlanKind.options.find((kind) => labels.includes(planKindLabel(kind)));
 
 export const AffectedItem = z.object({
   /** Issue key, or the version id for a release. */

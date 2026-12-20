@@ -8,7 +8,6 @@ import {
   addDays,
   buildScorecard,
   renderScorecardHtml,
-  scorecardPageTitle,
   weekOf,
 } from "../../src/index.ts";
 
@@ -122,10 +121,8 @@ test("scorecard counts open lines, late lines, on-time deliveries and reply medi
   });
 
   const html = renderScorecardHtml(scorecard);
-  expect(html).toContain(scorecardPageTitle(IsoDate.parse("2026-12-14")));
   expect(html).toContain("<td>Slow Co</td>");
   expect(html).toContain("<td>0% (0/2)</td>");
-  expect(html).toContain("fictional demo company");
 });
 
 test("a supplier with no deliveries has no rate yet", () => {
@@ -137,5 +134,29 @@ test("a supplier with no deliveries has no rate yet", () => {
     generatedAt: IsoDateTime.parse("2026-12-18T10:00:00Z"),
   });
   expect(scorecard.suppliers[0]).toMatchObject({ onTimeRate: null, medianReplyHours: null });
-  expect(renderScorecardHtml(scorecard)).toContain("—");
+  expect(renderScorecardHtml(scorecard)).toContain("<td>n/a</td>");
+});
+
+test("re-promising a late part does not make it on time", () => {
+  const event = (kind: "promise" | "actual", date: string) =>
+    HistoryEvent.parse({
+      supplierId: "sup_late",
+      poNumber: "PO-1",
+      lineNo: 1,
+      at: "2026-10-01T00:00:00Z",
+      kind,
+      [kind === "promise" ? "promised" : "received"]: date,
+    });
+  const scorecard = buildScorecard({
+    suppliers: [supplier("sup_late", "Late Co")],
+    history: [
+      event("promise", "2026-11-01"),
+      event("promise", "2026-11-20"),
+      event("actual", "2026-11-19"),
+    ],
+    lines: [],
+    weekOf: IsoDate.parse("2026-12-14"),
+    generatedAt: IsoDateTime.parse("2026-12-18T10:00:00Z"),
+  });
+  expect(scorecard.suppliers[0]).toMatchObject({ onTimeDeliveries: 0, lateDeliveries: 1 });
 });

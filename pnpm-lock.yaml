@@ -201,14 +201,20 @@ catalogs:
     '@forge/resolver':
       specifier: ^2.0.2
       version: 2.0.2
+    '@forge/teamwork-graph':
+      specifier: ^5.5.0
+      version: 5.5.0
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
+    '@types/react':
+      specifier: ^18.3.33
+      version: 18.3.33
     knip:
       specifier: ^6.56.2
       version: 6.56.2
     react:
-      specifier: ^18.3.0
+      specifier: ^18.3.1
       version: 18.3.1
     typescript:
       specifier: ^7.0.2
@@ -275,12 +281,18 @@ importers:
       '@forge/resolver':
         specifier: 'catalog:'
         version: 2.0.2(typescript@7.0.2)
+      '@forge/teamwork-graph':
+        specifier: 'catalog:'
+        version: 5.5.0(typescript@7.0.2)
       '@lucius/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.33
       react:
         specifier: 'catalog:'
         version: 18.3.1
@@ -542,8 +554,8 @@ packages:
     peerDependencies:
       react: ^18.2.0 || ^19.0.0
 
-  '@atlaskit/navigation-system@12.3.2':
-    resolution: {integrity: sha512-+wGpSUTGcnhg/sogBOVOXY2vABIJfnZDBRxGDikQZSXuExvNabovW3Maje6lAez+TgRRjjiPHRtmGCZHpOQxTQ==}
+  '@atlaskit/navigation-system@12.3.3':
+    resolution: {integrity: sha512-TkMaXW5LRgczCr3X4uYDntc2IyE53evXKBur7VBS9qU9L5lL0WBZUz/VmzdtiIfElEGRzRv5lVM1P71XzI274w==}
     peerDependencies:
       react: ^18.2.0
       react-dom: ^18.2.0
@@ -662,8 +674,8 @@ packages:
       react: ^18.2.0 || ^19.0.0
       react-dom: ^18.2.0 || ^19.0.0
 
-  '@atlaskit/side-nav-items@2.9.0':
-    resolution: {integrity: sha512-o2JEm9Y8qOzreQltNFvjbywoqUkeMD/bAag6w4CVDfaSuC2jKwKVf9Wq/Q2uI+HjktJPc5OhyKPKUDx/0TI7SA==}
+  '@atlaskit/side-nav-items@2.9.1':
+    resolution: {integrity: sha512-kXr5AKhvGcAKHZAXbgVzGYZvQWRRWZWUtQNpnnB19WE289afQDqn4dWmXakjebSa452vOJxGv6sLw9lNdeQxew==}
     peerDependencies:
       react: ^18.2.0
       react-dom: ^18.2.0
@@ -764,8 +776,8 @@ packages:
     resolution: {integrity: sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/generator@7.29.20':
-    resolution: {integrity: sha512-CP+d9PAZ0DAhU0XitSac0Nv8867k1NdTyR1z/YLha+kKLpW+E7NPciCK4nvV7H7rebRxpiWPoawM6FFT/61Buw==}
+  '@babel/generator@7.29.21':
+    resolution: {integrity: sha512-XTvECOgxeSxxAn7QIbxC9yVz/FfQ1V3OTu/KXvPMT3oueG3BOHToGVlvRRt2FYV+dXiecxQ5Cc+MbcbQ8QKaBw==}
     engines: {node: '>=6.9.0'}
 
   '@babel/helper-globals@7.29.17':
@@ -784,8 +796,8 @@ packages:
     resolution: {integrity: sha512-k1kpe/n+l8pQW3pgxjRZQbnesfk1DSQpVV7pQ98VEe0EtK4LD79cFg576z6epzA/5WsKv5Gm866TD2tkH2+kvA==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/parser@7.29.20':
-    resolution: {integrity: sha512-hp/uLQa2Si2A8J2gOh0q6rWHuJq3krhqPS9NiTUKj4VNZrnvNd+Dicy+Ot0uJTVKc63XLZnny0Rg9KdUZLvHKQ==}
+  '@babel/parser@7.29.21':
+    resolution: {integrity: sha512-PBD4t1z/yythmTKxpfqMBzoILri96GfWiGk/oB9N6D9dRdX+8MRgv7SWuS2JKGMgqzPv8OmCRjQndxa0y9km7Q==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -951,6 +963,14 @@ packages:
 
   '@forge/resolver@2.0.2':
     resolution: {integrity: sha512-LIAW/lS/1prKWhO3KPj9uaOSIvXL8Sv0vFHuW6yEHKRcAVF8vt7qDDVmkQwAsnx74QtRywDzN7UZuzeNKqhq0g==}
+    peerDependencies:
+      typescript: '>=5.0.0'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@forge/teamwork-graph@5.5.0':
+    resolution: {integrity: sha512-hAMS/PQ8cyvcmxzX+vyzKNlx6+ba2xkKbkjOkgMFgjlrBwPnmBCGMvgjIsopMOjF792PgTx39GxX6dJn3rSazQ==}
     peerDependencies:
       typescript: '>=5.0.0'
     peerDependenciesMeta:
@@ -3247,7 +3267,7 @@ snapshots:
       '@atlaskit/form': 18.3.9(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/inline-edit': 16.7.4(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/modal-dialog': 17.5.2(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      '@atlaskit/navigation-system': 12.3.2(@types/react@18.3.33)(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@atlaskit/navigation-system': 12.3.3(@types/react@18.3.33)(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/object': 2.3.6(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/pagination': 17.3.6(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/popup': 11.1.5(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -3514,7 +3534,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@atlaskit/navigation-system@12.3.2(@types/react@18.3.33)(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@atlaskit/navigation-system@12.3.3(@types/react@18.3.33)(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@atlaskit/analytics-next': 12.6.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/avatar': 31.0.9(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -3530,7 +3550,7 @@ snapshots:
       '@atlaskit/pragmatic-drag-and-drop': 4.0.1
       '@atlaskit/primitives': 23.2.0(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/react-compiler-gating': 0.2.7(react@18.3.1)
-      '@atlaskit/side-nav-items': 2.9.0(@types/react@18.3.33)(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@atlaskit/side-nav-items': 2.9.1(@types/react@18.3.33)(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/tokens': 20.17.0(react@18.3.1)
       '@atlaskit/tooltip': 24.4.11(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/top-layer': 9.1.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -3890,7 +3910,7 @@ snapshots:
       - '@types/react'
       - supports-color
 
-  '@atlaskit/side-nav-items@2.9.0(@types/react@18.3.33)(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@atlaskit/side-nav-items@2.9.1(@types/react@18.3.33)(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@atlaskit/analytics-next': 12.6.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@atlaskit/avatar': 31.0.9(@types/react@18.3.33)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -4179,9 +4199,9 @@ snapshots:
       js-tokens: 4.0.0
       picocolors: 1.1.1
 
-  '@babel/generator@7.29.20':
+  '@babel/generator@7.29.21':
     dependencies:
-      '@babel/parser': 7.29.20
+      '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/trace-mapping': 0.3.31
@@ -4200,7 +4220,7 @@ snapshots:
 
   '@babel/helper-validator-identifier@7.29.20': {}
 
-  '@babel/parser@7.29.20':
+  '@babel/parser@7.29.21':
     dependencies:
       '@babel/types': 7.29.20
 
@@ -4209,15 +4229,15 @@ snapshots:
   '@babel/template@7.29.17':
     dependencies:
       '@babel/code-frame': 7.29.20
-      '@babel/parser': 7.29.20
+      '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
 
   '@babel/traverse@7.29.20':
     dependencies:
       '@babel/code-frame': 7.29.20
-      '@babel/generator': 7.29.20
+      '@babel/generator': 7.29.21
       '@babel/helper-globals': 7.29.17
-      '@babel/parser': 7.29.20
+      '@babel/parser': 7.29.21
       '@babel/template': 7.29.17
       '@babel/types': 7.29.20
       debug: 4.4.3
@@ -4428,6 +4448,12 @@ snapshots:
       - supports-color
 
   '@forge/resolver@2.0.2(typescript@7.0.2)':
+    optionalDependencies:
+      typescript: 7.0.2
+
+  '@forge/teamwork-graph@5.5.0(typescript@7.0.2)':
+    dependencies:
+      '@forge/api': 8.6.1(typescript@7.0.2)
     optionalDependencies:
       typescript: 7.0.2
 

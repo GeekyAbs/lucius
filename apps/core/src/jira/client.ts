@@ -24,7 +24,7 @@ interface JiraIssueFields {
   duedate?: string | null;
   status?: { name?: string; statusCategory?: { key?: string } };
   issuetype?: { name?: string; subtask?: boolean };
-  project?: { key?: string; name?: string };
+  project?: { id?: string; key?: string; name?: string };
   reporter?: { accountId?: string; displayName?: string; accountType?: string };
   assignee?: { accountId?: string; displayName?: string } | null;
   issuelinks?: JiraIssueLink[];

@@ -1,123 +1,99 @@
 import api from "@forge/api";
-import { makeResolver } from "@forge/resolver";
-import { kvs } from "@forge/kvs";
+import { makeResolver, type Request } from "@forge/resolver";
 import {
-  IssueKey,
-  SimulatorReplyView,
-  buildSetupChecklist,
-  storageKey,
-  type ScorecardResult,
-  type SetupChecklist,
-  type SimulatorReplyView as ReplyView,
-  type WorkTeam,
+  IsoDate,
+  PROCUREMENT_KEY,
+  resolvers,
+  setupChecks,
+  type ResolverInput,
+  type ResolverName,
+  type ResolverOutput,
 } from "@lucius/domain";
-import { forgeSeedDeps } from "../demo/deps.ts";
-import { seedDemoWorld } from "../demo/seed.ts";
-import { blockedBuildKeys, getIssue, request } from "../jira/client.ts";
+import { findServiceDesk, forgeSeedDeps, getSeedState } from "../demo/deps.ts";
+import { demoLoaded, seedWorld, simulatorReplies } from "../demo/seed.ts";
+import { forgeGraphDeps } from "../graph/deps.ts";
+import { syncGraph } from "../graph/sync.ts";
+import { teamsForPo } from "../graph/teams.ts";
+import { searchIssues } from "../jira/client.ts";
+import { issuesByKeysJql } from "../jira/links.ts";
 import { loadPo } from "../jira/po.ts";
-import { refreshScorecard as buildScorecard } from "./scorecard.ts";
-import { forgeScorecardDeps } from "./scorecard-deps.ts";
-import { teamsForPo } from "./teams.ts";
+import { forgeScorecardDeps, getScorecardPage, listSpaces } from "../scorecard/deps.ts";
+import { publishScorecard } from "../scorecard/publish.ts";
 
-/** Resolver context carries the site's cloud id, which Teamwork Graph ARIs need. */
-interface AdminContext {
-  cloudId?: string;
+interface Caller {
+  accountId: string;
+  cloudId: string;
 }
 
-/**
- * Resolvers behind the admin page (`src/admin/index.jsx`), exported as
- * `demoAdminResolver` from `src/index.ts`. Entries return the shapes declared in
- * `packages/domain/src/api/resolvers.ts` directly, except `loadDemoData`, which
- * reports its own failure so a retry message can reach the page.
- */
-export const demoAdminResolver = makeResolver({
-  loadDemoData: async () => {
-    try {
-      const result = await seedDemoWorld(forgeSeedDeps);
-      return {
-        success: true,
-        seededOn: result.seededOn,
-        suppliers: result.suppliers,
-        pos: result.pos,
-        lines: result.lines,
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to seed demo world";
-      console.error(JSON.stringify({ event: "demo-admin.seed-error", message }));
-      return { success: false, error: message };
-    }
-  },
+/** A resolver that checks its payload against the contract in `@lucius/domain` before it runs. */
+const handle =
+  <N extends ResolverName>(
+    name: N,
+    run: (
+      input: ReturnType<(typeof resolvers)[N]["input"]["parse"]>,
+      caller: Caller,
+    ) => Promise<ResolverOutput<N>>,
+  ) =>
+  ({ payload, context }: Request<ResolverInput<N>>): Promise<ResolverOutput<N>> =>
+    run(
+      resolvers[name].input.parse(payload ?? {}) as ReturnType<
+        (typeof resolvers)[N]["input"]["parse"]
+      >,
+      context as unknown as Caller,
+    );
 
-  getSetupChecklist: async (): Promise<SetupChecklist> => {
-    const state = await forgeSeedDeps.getSeedState();
-    const [graphConnection, scorecardPage] = await Promise.all([
-      kvs.get(storageKey.graphConnection()),
-      kvs.get(storageKey.scorecardPage()),
+/** Behind the admin page, `src/frontend/index.tsx`. Only Jira admins can open it. */
+export const adminResolver = makeResolver({
+  seedWorld: handle("seedWorld", (_, { accountId }) => seedWorld(forgeSeedDeps(accountId))),
+
+  getSetupChecks: handle("getSetupChecks", async () => {
+    const [desk, state, connectionId, page] = await Promise.all([
+      findServiceDesk(PROCUREMENT_KEY),
+      getSeedState(),
+      forgeGraphDeps.connectionId(),
+      getScorecardPage(),
     ]);
-    return buildSetupChecklist({
-      seededOn: state?.seededOn ?? null,
-      // A SeedState only exists after the loader found the Procurement desk.
-      procurementDesk: state !== undefined,
-      graphConnection: graphConnection !== undefined,
-      scorecardPage: scorecardPage !== undefined,
+    return setupChecks({
+      procurement: desk !== null,
+      demoData: demoLoaded(state),
+      graph: connectionId !== null,
+      scorecard: page !== undefined,
     });
-  },
+  }),
 
-  listSimulatorReplies: async (): Promise<ReplyView[]> => {
-    const raw = await kvs.get(storageKey.simulatorReplies());
-    if (raw === undefined) return [];
-    const replies = SimulatorReplyView.array().safeParse(raw);
-    if (!replies.success) {
-      console.error(JSON.stringify({ event: "demo-admin.replies.invalid" }));
-      return [];
-    }
-    return replies.data;
-  },
+  listSimulatorReplies: handle("listSimulatorReplies", async () =>
+    simulatorReplies(await getSeedState(), IsoDate.parse(new Date().toISOString().slice(0, 10))),
+  ),
 
-  refreshScorecard: async ({
-    payload,
-  }: {
-    payload: { spaceKey: string };
-  }): Promise<ScorecardResult> => buildScorecard(forgeScorecardDeps, payload.spaceKey),
+  getScorecard: handle("getScorecard", async () => {
+    const [spaces, page = null] = await Promise.all([listSpaces(), getScorecardPage()]);
+    return { spaces, page };
+  }),
 
-  getTeamsForPo: async ({
-    payload,
-    context,
-  }: {
-    payload: { poKey: string };
-    context: AdminContext;
-  }): Promise<WorkTeam[]> => {
-    const poKey = IssueKey.safeParse(payload.poKey);
-    if (!poKey.success) throw new Error(`${payload.poKey} is not a Jira issue key.`);
-    const cloudId = context.cloudId;
-    if (!cloudId) throw new Error("No cloud id in this request.");
+  publishScorecard: handle("publishScorecard", ({ spaceKey }) =>
+    publishScorecard(forgeScorecardDeps, spaceKey),
+  ),
 
-    return teamsForPo(
+  syncGraph: handle("syncGraph", async () => ({ pushed: await syncGraph(forgeGraphDeps) })),
+
+  getTeamsForPo: handle("getTeamsForPo", ({ poKey }, { cloudId }) =>
+    teamsForPo(
       {
         cloudId,
-        loadPo,
-        blockedBuildKeys,
-        getIssue,
-        findProject: async (key) => {
-          try {
-            const project = await request<{ id: string | number; key: string }>(
-              `/rest/api/3/project/${encodeURIComponent(key)}`,
-            );
-            return { id: String(project.id), key: project.key };
-          } catch (error) {
-            if ((error as { status?: number }).status === 404) return null;
-            throw error;
-          }
+        async lineKeys(key) {
+          const loaded = await loadPo(key);
+          if (!loaded) throw new Error(`${key} is not a Lucius purchase order.`);
+          return loaded.lines.map((line) => line.key);
         },
-        requestTeamworkGraph: async (query, variables) => {
+        fetchIssues: async (keys) =>
+          keys.length > 0 ? (await searchIssues(issuesByKeysJql(keys), keys.length)).issues : [],
+        async query(query, variables) {
           const response = await api.asUser().requestTeamworkGraph(query, variables);
-          if (!response.ok) {
-            throw new Error(`Teamwork Graph: ${response.status} ${await response.text()}`);
-          }
+          if (!response.ok) throw new Error(`Teamwork Graph answered ${response.status}.`);
           return response.json();
         },
       },
-      poKey.data,
-    );
-  },
+      poKey,
+    ),
+  ),
 });

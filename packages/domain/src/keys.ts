@@ -6,6 +6,8 @@ export const PROPERTY = {
   line: "lucius.line",
   request: "lucius.request",
   connect: "lucius.connect",
+  /** Supplier directory core mirrors for Connect (radar needs locations). */
+  suppliers: "lucius.suppliers",
 } as const;
 
 /** Forge storage keys. */
@@ -34,14 +36,10 @@ export const storageKey = {
   confirm: (token: string) => `confirm:${token}`,
   confirmUsed: (token: string) => `confirm-used:${token}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
-  demoTeams: () => "demo:teams",
   seedState: () => "seed:state",
-  /** Claimed with a short expiry while a demo load runs, so two clicks cannot seed twice. */
   seedLock: () => "seed:lock",
-  /** The demo world's simulator replies, with each reply's PO key once seeded. */
-  simulatorReplies: () => "simulator:replies",
-  scorecard: () => "scorecard:latest",
   scorecardPage: () => "scorecard:page",
+  /** The Teamwork Graph connection an admin made, which every push has to name. */
   graphConnection: () => "graph:connection",
 } as const;
 

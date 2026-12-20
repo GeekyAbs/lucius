@@ -1,22 +1,20 @@
 import { z } from "zod";
 import { Change, ReaderResult } from "../reader/change.ts";
 import { ConnectRequest } from "../connect/protocol.ts";
-import { IsoDate, IssueKey } from "../primitives/ids.ts";
+import { IssueKey } from "../primitives/ids.ts";
 import { ReviewCard, SlipResult } from "../model/plan.ts";
 import { LineSnapshot, PoProperty } from "../model/po.ts";
 import { Supplier } from "../model/supplier.ts";
 import { WorkTeam } from "../model/team.ts";
-import { SetupChecklist } from "../model/setup.ts";
-import { ScorecardResult } from "../model/scorecard.ts";
-import { SimulatorReplyView } from "../model/demo.ts";
+import { SetupCheck } from "../model/setup.ts";
+import { ScorecardPage } from "../model/scorecard.ts";
+import { SeedProgress, SimulatorReplyView } from "../model/demo.ts";
 
 export const PoView = z.object({
   key: IssueKey,
   po: PoProperty,
   supplier: Supplier,
   lines: z.array(LineSnapshot),
-  /** Teams behind the work these PO lines block, as Teamwork Graph knows them. */
-  teams: z.array(WorkTeam).default([]),
 });
 export type PoView = z.infer<typeof PoView>;
 
@@ -50,25 +48,22 @@ export const resolvers = {
     input: z.object({ poKey: IssueKey, text: z.string().min(1) }),
     output: ReaderResult,
   },
-  seedWorld: {
+  /** Loads the demo world a slice at a time; call again until `done`. */
+  seedWorld: { input: z.object({}), output: SeedProgress },
+  getSetupChecks: { input: z.object({}), output: z.array(SetupCheck) },
+  listSimulatorReplies: { input: z.object({}), output: z.array(SimulatorReplyView) },
+  /** Confluence spaces the scorecard can go into, and the page published last. */
+  getScorecard: {
     input: z.object({}),
     output: z.object({
-      suppliers: z.int(),
-      pos: z.int(),
-      lines: z.int(),
-      seededOn: IsoDate,
+      spaces: z.array(z.object({ key: z.string(), name: z.string() })),
+      page: ScorecardPage.nullable(),
     }),
   },
-  /** Admin checklist: setup steps on this site and whether each is done. */
-  getSetupChecklist: { input: z.object({}), output: SetupChecklist },
-  /** Simulator reply library, with the request key of each reply's PO when the demo is seeded. */
-  listSimulatorReplies: { input: z.object({}), output: z.array(SimulatorReplyView) },
-  /** Builds the weekly scorecard and creates or updates its Confluence page in `spaceKey`. */
-  refreshScorecard: {
-    input: z.object({ spaceKey: z.string().min(1) }),
-    output: ScorecardResult,
-  },
-  /** Teams behind the build work blocked by one PO's lines, enriched with their Teamwork Graph spaces. */
+  publishScorecard: { input: z.object({ spaceKey: z.string().min(1) }), output: ScorecardPage },
+  /** Pushes POs and suppliers to Teamwork Graph now; null when no admin has connected it. */
+  syncGraph: { input: z.object({}), output: z.object({ pushed: z.int().nullable() }) },
+  /** Teams behind the build work one PO's lines block, with their Teamwork Graph spaces. */
   getTeamsForPo: { input: z.object({ poKey: IssueKey }), output: z.array(WorkTeam) },
 } as const;
 

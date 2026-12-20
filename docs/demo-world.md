@@ -1,13 +1,15 @@
-# Demo world (draft)
+# Demo world
 
-Everything here is fictional. The loader builds it on an empty site in one click; every area tests against it.
+Everything here is fictional. **Load demo data** on the Lucius admin page builds it; every area tests against it. The Procurement space has to exist first (`dev-setup.md`).
+
+Loading takes about a minute. It works in slices that each fit a Forge resolver's 25 seconds, and remembers what it made, so clicking again after a failure carries on. Delete the K2 space to start over with fresh dates; the old POs stay until you delete them too.
 
 ## Company and plan
 
 **Kestrel Robotics** builds the **K2** warehouse robot.
 
 - Jira project **K2** (software): milestones EVT (9 days from seed time), DVT, PVT; release **1.0**; build tasks (motor bring-up, chassis assembly, sensor calibration), test slots (thermal chamber, drop test).
-- JSM project **Procurement**: one request per PO, one child work item per line; lines "block" the build tasks that need them.
+- JSM project **Procurement** (key `PRC`): one request per PO, one child work item per line; lines "block" the build tasks that need them.
 - Dates are relative to the moment of seeding, so the demo is always live.
 
 ## Suppliers (6, varied on purpose)
@@ -26,5 +28,5 @@ Names, contacts and emails are made up and use reserved domains (`example.com`) 
 ## Data
 
 - ~14 POs, ~30 lines, with history of past POs per supplier (promised vs actual) so predicted dates have numbers behind them.
-- 3 Atlassian teams: Mechanical, Electrical, Supply.
+- 3 teams: Mechanical, Electrical, Supply, as labels on the build work. To see them through Teamwork Graph, create Atlassian teams with these names and link them to the K2 space.
 - Simulator reply library: one reply per demo beat (customs partial, vague "next week", German confirmation, substitution, tracking number, "check back Thursday", injection attempt).

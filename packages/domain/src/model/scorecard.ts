@@ -1,35 +1,31 @@
 import { z } from "zod";
 import { IsoDate, IsoDateTime, SupplierId, addDays, daysBetween } from "../primitives/ids.ts";
 import type { HistoryEvent } from "./plan.ts";
-import type { LineStatus } from "./po.ts";
+import type { LineSnapshot } from "./po.ts";
+import { median } from "./predict.ts";
 import type { Supplier } from "./supplier.ts";
 
-export const SupplierScore = z.object({
-  supplierId: SupplierId,
-  supplierName: z.string().min(1),
-  openPos: z.int().nonnegative(),
-  openLines: z.int().nonnegative(),
-  lateLines: z.int().nonnegative(),
-  onTimeDeliveries: z.int().nonnegative(),
-  lateDeliveries: z.int().nonnegative(),
-  onTimeRate: z.number().min(0).max(1).nullable(),
-  medianReplyHours: z.number().nonnegative().nullable(),
-});
-export type SupplierScore = z.infer<typeof SupplierScore>;
+export interface SupplierScore {
+  supplierId: SupplierId;
+  supplierName: string;
+  openPos: number;
+  openLines: number;
+  lateLines: number;
+  onTimeDeliveries: number;
+  lateDeliveries: number;
+  onTimeRate: number | null;
+  medianReplyHours: number | null;
+}
 
-export const Scorecard = z.object({
-  weekOf: IsoDate,
-  generatedAt: IsoDateTime,
-  suppliers: z.array(SupplierScore),
-});
-export type Scorecard = z.infer<typeof Scorecard>;
+export interface Scorecard {
+  weekOf: IsoDate;
+  generatedAt: IsoDateTime;
+  suppliers: SupplierScore[];
+}
 
-export interface ScorecardLine {
+export interface ScorecardLine extends Pick<LineSnapshot, "status" | "promised" | "predicted"> {
   poKey: string;
-  supplierId: Supplier["id"];
-  status: LineStatus;
-  promised: IsoDate | null;
-  predicted: IsoDate | null;
+  supplierId: SupplierId;
 }
 
 export interface ScorecardInput {
@@ -47,16 +43,7 @@ export function weekOf(today: IsoDate): IsoDate {
 }
 
 export function scorecardPageTitle(week: IsoDate): string {
-  return `Supplier scorecard — week of ${week}`;
-}
-
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? (sorted[mid] as number)
-    : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+  return `Supplier scorecard, week of ${week}`;
 }
 
 /** Builds the weekly scorecard from supplier history and the currently open lines. */
@@ -74,11 +61,12 @@ export function buildScorecard(input: ScorecardInput): Scorecard {
     );
 
     const events = input.history.filter((event) => event.supplierId === supplier.id);
+    // Held to the first promise: re-promising a late part does not make it on time.
     const promises = new Map<string, IsoDate>();
     for (const event of events) {
-      if (event.kind === "promise") {
-        promises.set(`${event.poNumber}:${event.lineNo}`, event.promised);
-      }
+      if (event.kind !== "promise") continue;
+      const line = `${event.poNumber}:${event.lineNo}`;
+      if (!promises.has(line)) promises.set(line, event.promised);
     }
     let onTime = 0;
     let lateDeliveries = 0;
@@ -101,7 +89,7 @@ export function buildScorecard(input: ScorecardInput): Scorecard {
       onTimeDeliveries: onTime,
       lateDeliveries,
       onTimeRate: deliveries > 0 ? onTime / deliveries : null,
-      medianReplyHours: median(replies),
+      medianReplyHours: replies.length > 0 ? median(replies) : null,
     };
   });
 
@@ -122,7 +110,7 @@ const escapeHtml = (text: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-const percent = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
+const percent = (rate: number | null) => (rate === null ? "n/a" : `${Math.round(rate * 100)}%`);
 
 /** Confluence storage-format body for the weekly supplier scorecard page. */
 export function renderScorecardHtml(scorecard: Scorecard): string {
@@ -134,13 +122,12 @@ export function renderScorecardHtml(scorecard: Scorecard): string {
 <td>${supplier.openLines}</td>
 <td>${supplier.lateLines}</td>
 <td>${percent(supplier.onTimeRate)} (${supplier.onTimeDeliveries}/${supplier.onTimeDeliveries + supplier.lateDeliveries})</td>
-<td>${supplier.medianReplyHours === null ? "—" : `${Math.round(supplier.medianReplyHours)} h`}</td>
+<td>${supplier.medianReplyHours === null ? "n/a" : `${Math.round(supplier.medianReplyHours)} h`}</td>
 </tr>`,
     )
     .join("\n");
 
-  return `<h1>${escapeHtml(scorecardPageTitle(scorecard.weekOf))}</h1>
-<p>Generated ${escapeHtml(scorecard.generatedAt.slice(0, 10))} from Lucius supplier history and open PO lines. Kestrel Robotics is a fictional demo company.</p>
+  return `<p>Published by Lucius on ${scorecard.generatedAt.slice(0, 10)} from supplier history and open purchase order lines. A late line is predicted to ship after its promised date; on time means by the first promised date.</p>
 <table>
 <thead>
 <tr><th>Supplier</th><th>Open POs</th><th>Open lines</th><th>Late lines</th><th>On-time deliveries</th><th>Median reply</th></tr>
@@ -151,8 +138,10 @@ ${rows}
 </table>`;
 }
 
-export const ScorecardResult = Scorecard.extend({
-  pageId: z.string().min(1).nullable(),
-  pageUrl: z.string().min(1).nullable(),
+/** The published page. */
+export const ScorecardPage = z.object({
+  weekOf: IsoDate,
+  spaceKey: z.string().min(1),
+  url: z.url(),
 });
-export type ScorecardResult = z.infer<typeof ScorecardResult>;
+export type ScorecardPage = z.infer<typeof ScorecardPage>;

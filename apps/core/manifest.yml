@@ -85,8 +85,10 @@ modules:
       handler: index.decideBuildAsk
     - key: set-chase-autonomy-fn
       handler: index.setChaseAutonomy
-    - key: admin-resolver-fn
-      handler: index.demoAdminResolver
+    - key: admin-resolver
+      handler: index.adminResolver
+    - key: on-graph-connection
+      handler: index.onGraphConnection
   action:
     - key: list-at-risk-builds
       name: List at-risk builds
@@ -255,12 +257,27 @@ modules:
           type: string
           searchAlias: luciusLineStatus
   jira:adminPage:
-    - key: demo-admin
+    - key: lucius-admin
       resource: admin-page
-      title: Lucius demo
       render: native
+      title: Lucius
       resolver:
-        function: admin-resolver-fn
+        function: admin-resolver
+  graph:connector:
+    - key: lucius-supply
+      name: Lucius supply
+      icons:
+        light: resource:icons;lucius.svg
+        dark: resource:icons;lucius.svg
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: false
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: on-graph-connection
   rovo:skill:
     - key: chase-and-confirm
       source:
@@ -322,7 +339,10 @@ modules:
         - set-chase-autonomy
 resources:
   - key: admin-page
-    path: src/admin/index.jsx
+    bundler: manual@2026
+    path: .admin
+  - key: icons
+    path: icons
 app:
   id: ari:cloud:ecosystem::app/6243375d-5b24-439a-9f8d-943dd6b9adee
   rovo:
@@ -344,18 +364,19 @@ permissions:
     - read:jira-work
     - write:jira-work
     - storage:app
-    # Demo loader: create the K2 project and read/write the Procurement requests.
+    # Demo loader: creates the K2 space, its release and the purchase order requests.
     - manage:jira-configuration
+    - manage:jira-project
     - read:servicedesk-request
     - write:servicedesk-request
-    - read:requesttype:jira-service-management
-    # Supplier scorecard page.
+    # Supplier scorecard.
     - read:space:confluence
     - read:page:confluence
     - write:page:confluence
-    # Teamwork Graph curated queries.
-    - read:graph:issue:jira
-    - read:graph:project:jira
+    # Teamwork Graph: connector, then the types the curated queries touch.
+    - read:object:jira
+    - write:object:jira
+    - delete:object:jira
     - read:graph:team:atlassian
-    - read:graph:user:atlassian
-    - read:graph:page:confluence
+    - read:graph:project:jira
+    - read:graph:space:confluence

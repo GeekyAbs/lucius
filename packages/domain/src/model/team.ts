@@ -3,46 +3,23 @@ import { z } from "zod";
 export const TeamName = z.enum(["Mechanical", "Electrical", "Supply"]);
 export type TeamName = z.infer<typeof TeamName>;
 
-export const DemoTeam = z.object({
-  name: TeamName,
-  description: z.string().min(1),
-});
-export type DemoTeam = z.infer<typeof DemoTeam>;
-
-/** The three Kestrel build teams the demo world talks about. */
-export const DEMO_TEAMS: readonly DemoTeam[] = [
-  {
-    name: "Mechanical",
-    description: "Chassis, harness routing and drop tests",
-  },
-  {
-    name: "Electrical",
-    description: "Motor bring-up, sensor calibration and thermal tests",
-  },
-  {
-    name: "Supply",
-    description: "Supplier chasing, purchase orders and part availability",
-  },
-];
-
-/** Build work carries its team as a label so the PO panel can explain who is blocked. */
+/** Demo build work names its team in a label, because Forge apps cannot create Atlassian teams. */
 export const teamLabel = (name: TeamName) => `lucius-team-${name.toLowerCase()}`;
 
-export function teamFromLabels(labels: readonly string[] | undefined): TeamName | undefined {
-  if (!labels) return undefined;
-  return TeamName.options.find((name) => labels.includes(teamLabel(name)));
-}
+export const teamFromLabels = (labels: readonly string[] = []): TeamName | undefined =>
+  TeamName.options.find((name) => labels.includes(teamLabel(name)));
 
 export const GraphSpace = z.object({
   ari: z.string().min(1),
-  name: z.string().min(1).nullable(),
-  kind: z.enum(["jira", "confluence", "unknown"]),
+  name: z.string(),
+  kind: z.enum(["jira", "confluence"]),
 });
 export type GraphSpace = z.infer<typeof GraphSpace>;
 
-/** A team behind affected build work, enriched with the spaces it is linked to in Teamwork Graph. */
+/** A team behind blocked build work, with the spaces Teamwork Graph links it to. */
 export const WorkTeam = z.object({
   name: z.string().min(1),
+  /** Null when no Atlassian team with this name is linked to the build's space. */
   ari: z.string().min(1).nullable(),
   spaces: z.array(GraphSpace),
 });

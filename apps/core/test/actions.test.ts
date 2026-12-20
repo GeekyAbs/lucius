@@ -174,6 +174,7 @@ function makeWorld(options: WorldOptions = {}) {
     canAddComments: async () => options.canAdd ?? true,
     canEditIssue: async () => options.canEdit ?? true,
     store: {
+      listSuppliers: async () => [],
       updateHistory: async () => {},
       saveSupplier: async (entry) => void suppliers.set(entry.id, entry),
       getSupplier: async (id) => suppliers.get(id),

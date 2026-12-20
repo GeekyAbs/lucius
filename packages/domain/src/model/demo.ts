@@ -1,30 +1,34 @@
 import { z } from "zod";
 import { IsoDate, IssueKey } from "../primitives/ids.ts";
-import { DemoTeam } from "./team.ts";
 
-/** What the one-click demo loader remembers so a retry can finish without duplicating issues. */
+/** Jira space the demo build plan goes into; the loader creates it. */
+export const PLAN_PROJECT_KEY = "K2";
+/** Service space the demo purchase orders go into. An admin creates it: Jira's API cannot. */
+export const PROCUREMENT_KEY = "PRC";
+
+/** What the demo loader has created so far, so the next call carries on from there. */
 export const SeedState = z.object({
-  complete: z.boolean(),
   seededOn: IsoDate,
-  projectKey: z.string().min(1),
   projectId: z.string().min(1),
-  serviceDeskId: z.string().min(1),
-  requestTypeId: z.string().min(1),
-  planKeys: z.record(z.string(), IssueKey),
-  poKeys: z.record(z.string(), IssueKey),
-  lineKeys: z.record(z.string(), IssueKey),
-  versionId: z.string().nullable(),
-  teams: z.array(DemoTeam),
+  versionId: z.string().min(1),
+  /** Issue keys by the fixture's `ref`: plan items, POs and lines. */
+  keys: z.record(z.string(), IssueKey),
 });
 export type SeedState = z.infer<typeof SeedState>;
 
-export const PO_PROJECT_KEY = "K2";
-export const PROCUREMENT_SERVICE_DESK_KEY = "PRC";
+/** Where a load stands. Call again until `done`: one call stays inside a resolver's time limit. */
+export const SeedProgress = z.object({
+  done: z.boolean(),
+  created: z.int(),
+  total: z.int(),
+  seededOn: IsoDate,
+});
+export type SeedProgress = z.infer<typeof SeedProgress>;
 
-/** One simulator reply as the admin page offers it, with the PO it belongs to if the demo world is loaded. */
+/** A reply the supplier simulator can send, with its PO's key once the demo world is loaded. */
 export const SimulatorReplyView = z.object({
   beat: z.string().min(1),
-  poRef: z.string().min(1),
+  poNumber: z.string().min(1),
   poKey: IssueKey.nullable(),
   from: z.email(),
   text: z.string().min(1),

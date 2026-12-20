@@ -23,6 +23,9 @@ export function openLinesJql(projectKey?: string): string {
 /** Every PO line still to arrive, dated or not. */
 export const unreceivedLinesJql = () => 'luciusLineStatus != "received" ORDER BY duedate ASC';
 
+/** Every PO line, received or not. */
+export const allLinesJql = () => "luciusLineStatus is not EMPTY ORDER BY key ASC";
+
 export function issuesByKeysJql(keys: readonly string[]): string {
   return `key in (${keys.join(", ")})`;
 }
