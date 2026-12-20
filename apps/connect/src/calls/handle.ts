@@ -10,6 +10,7 @@ import {
 import { addComment, loadPo, textAdf, webTriggerUrl } from "../jira.ts";
 import { createPhoneCall } from "../providers/retell.ts";
 import { trackShipment } from "../providers/tracking.ts";
+import { normalizeTracking } from "../tracking/normalize.ts";
 import { claimRequest, releaseRequest, reserveContactCall } from "../requests.ts";
 import { getSettings } from "../settings.ts";
 
@@ -74,16 +75,13 @@ async function readTracking(request: ConnectRequest): Promise<TrackingInfo> {
       continue;
     }
     try {
-      const result = await trackShipment(carrier, ref.number);
+      const tracking = normalizeTracking(await trackShipment(carrier, ref.number));
       numbers.push(ref.number);
-      statuses.push(result.status ?? "unknown");
-      const latest = result.events.at(-1);
-      if (latest) {
-        events.push(latest.description);
-        if (latest.location) locations.push(latest.location);
-        updated.push(latest.timestamp);
-      }
-      if (result.status !== "delivered") allDelivered = false;
+      statuses.push(tracking.status);
+      if (tracking.lastEvent) events.push(tracking.lastEvent);
+      if (tracking.location) locations.push(tracking.location);
+      if (tracking.updatedAt) updated.push(tracking.updatedAt);
+      if (!tracking.delivered) allDelivered = false;
     } catch (err) {
       // Tracking is context, not a gate: a provider failure must not block the call.
       allDelivered = false;

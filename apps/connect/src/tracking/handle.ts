@@ -7,6 +7,7 @@ import {
 } from "@lucius/domain";
 import { addComment, textAdf } from "../jira.ts";
 import { trackShipment, errorText, type TrackResult } from "../providers/tracking.ts";
+import { normalizeTracking } from "./normalize.ts";
 import { claimRequest, markRequestDone } from "../requests.ts";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -24,19 +25,18 @@ const STATUS_WORDS: Record<TrackingStatus, string> = {
 };
 
 function describe(number: string, result: TrackResult): string {
-  if (result.error !== undefined) {
-    return `Tracking ${number}: the carrier could not find it (${errorText(result.error)}).`;
+  const tracking = normalizeTracking(result);
+  if (tracking.error !== null) {
+    return `Tracking ${number}: the carrier could not find it (${errorText(tracking.error)}).`;
   }
-  const status = result.status ?? "unknown";
-  const latest = result.events.at(-1);
-  const scan = latest
-    ? ` Latest scan: ${latest.description}${latest.location ? ` at ${latest.location}` : ""}.`
+  const scan = tracking.lastEvent
+    ? ` Latest scan: ${tracking.lastEvent}${tracking.location ? ` at ${tracking.location}` : ""}.`
     : "";
   const warning =
-    status === "pending"
+    tracking.status === "pending"
       ? " The supplier gave a tracking number, but the carrier does not have the package yet."
       : "";
-  return `Tracking ${number}: ${STATUS_WORDS[status]}.${scan}${warning}`;
+  return `Tracking ${number}: ${STATUS_WORDS[tracking.status]}.${scan}${warning}`;
 }
 
 /** Checks every tracking number on the request and answers once on the PO. */
