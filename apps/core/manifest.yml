@@ -85,6 +85,8 @@ modules:
       handler: index.decideBuildAsk
     - key: set-chase-autonomy-fn
       handler: index.setChaseAutonomy
+    - key: panel-resolver
+      handler: index.panelResolver
     - key: admin-resolver
       handler: index.adminResolver
     - key: on-graph-connection
@@ -256,6 +258,46 @@ modules:
         - path: status
           type: string
           searchAlias: luciusLineStatus
+  jira:issuePanel:
+    - key: po-panel
+      resource: panels
+      resolver:
+        function: panel-resolver
+      title: Purchase order
+      icon: resource:panels;icon.svg
+      displayConditions:
+        entityPropertyExists:
+          entity: issue
+          propertyKey: lucius.po
+    - key: build-panel
+      resource: panels
+      resolver:
+        function: panel-resolver
+      title: Parts this waits on
+      icon: resource:panels;icon.svg
+      displayConditions:
+        not:
+          or:
+            - entityPropertyExists:
+                entity: issue
+                propertyKey: lucius.po
+            - entityPropertyExists:
+                entity: issue
+                propertyKey: lucius.line
+  jira:projectPage:
+    - key: supply-board
+      resource: panels
+      resolver:
+        function: panel-resolver
+      title: Supply board
+      icon: resource:panels;icon.svg
+  jira:globalPage:
+    - key: supply-board-site
+      resource: panels
+      resolver:
+        function: panel-resolver
+      title: Lucius supply board
+      icon: resource:panels;icon.svg
   jira:adminPage:
     - key: lucius-admin
       resource: admin-page
@@ -339,6 +381,8 @@ modules:
         - decide-build-ask
         - set-chase-autonomy
 resources:
+  - key: panels
+    path: .ui
   - key: admin-page
     bundler: manual@2026
     path: .admin

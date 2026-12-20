@@ -133,26 +133,36 @@ export async function getBoard(
   deps: PanelDeps,
   { projectKey }: ResolverInput<"getBoard">,
 ): Promise<ResolverOutput<"getBoard">> {
-  const { parts, pos, suppliers, truncated } = await loadParts(deps, openPartsJql(projectKey));
+  const found = await loadParts(deps, openPartsJql(null));
+  const { pos, suppliers, truncated } = found;
+  // In a build space, the parts its work waits on; in the procurement space, its own lines.
+  const mine = (key: string) => !projectKey || key.startsWith(`${projectKey}-`);
+  const parts = found.parts.filter(
+    ({ line, risk, chain }) =>
+      mine(line.key) || chain.some(({ key }) => mine(key)) || (risk.need && mine(risk.need.key)),
+  );
+  const orders = [...new Set(parts.map(({ poKey }) => poKey))];
   const [cards, asks, rows] = await Promise.all([
-    Promise.all([...pos.keys()].map((key) => deps.openCards(key))),
-    Promise.all([...pos.keys()].map((key) => openAsks(deps, key, parts))),
+    Promise.all(orders.map((key) => deps.openCards(key))),
+    Promise.all(orders.map((key) => openAsks(deps, key, parts))),
     Promise.all(
-      [...suppliers.values()].map(async (supplier) => {
-        const { id, name, country, autonomy, typicalReplyHours } = supplier;
-        const mine = parts.filter(({ poKey }) => pos.get(poKey)?.supplierId === id);
-        const drift = supplierDrift(await deps.getHistory(id));
-        return {
-          id,
-          name,
-          country,
-          autonomy,
-          typicalReplyHours,
-          openLines: mine.length,
-          lateLines: mine.filter(({ risk }) => risk.level === "late").length,
-          drift: drift && { days: drift.days, samples: drift.samples },
-        };
-      }),
+      [...suppliers.values()]
+        .filter(({ id }) => parts.some(({ poKey }) => pos.get(poKey)?.supplierId === id))
+        .map(async (supplier) => {
+          const { id, name, country, autonomy, typicalReplyHours } = supplier;
+          const mine = parts.filter(({ poKey }) => pos.get(poKey)?.supplierId === id);
+          const drift = supplierDrift(await deps.getHistory(id));
+          return {
+            id,
+            name,
+            country,
+            autonomy,
+            typicalReplyHours,
+            openLines: mine.length,
+            lateLines: mine.filter(({ risk }) => risk.level === "late").length,
+            drift: drift && { days: drift.days, samples: drift.samples },
+          };
+        }),
     ),
   ]);
   return {
