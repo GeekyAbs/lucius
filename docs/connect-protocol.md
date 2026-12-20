@@ -38,11 +38,11 @@ Evidence quotes the transcript or source exactly, as with email replies. Radar a
 
 Beyond the common fields, each kind carries what Connect cannot read from Jira (Forge storage is per app):
 
-- **call**: `supplier: { name, timezone, contactName, phone }`.
+- **call**: `supplier: { name, timezone, contactName, phone }`, optionally `buyer: { name }` so the assistant can say who it calls for.
 - **track**: `tracking: [{ lineKey, carrier, number }]` (`carrier` may be null; Connect guesses from the number).
 - **quote**: `alternates: [{ name, timezone, contactName, phone }]`; Connect calls the first one.
 
-Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing, with two stated fallbacks: a call with no supplier phone uses the admin page's test phone, and a call whose supplier time zone is missing or invalid is skipped rather than dialled at an assumed hour. A quote calls the first alternate that has a usable phone number, not strictly the first entry.
+Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing: a call with no supplier phone is reported on the PO (the admin page's test phone is only for its test button), and a call whose supplier time zone is missing or invalid is skipped rather than dialled at an assumed hour. A quote calls the first alternate that has a usable phone number, not strictly the first entry.
 
 The request property is not signed: Connect trusts Jira's permission boundary. Anyone who can edit a PO in the Procurement project can write it, so keep Edit issues on that project limited to people who should be able to direct a call.
 
@@ -62,4 +62,4 @@ Egress is allowlisted in `apps/connect/manifest.yml` to those three hosts.
 
 ## Installed marker
 
-On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: its own `accountId`, `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Writing a project property needs the `write:jira-work` scope and Administer projects on Procurement, so Connect writes it from its admin page as the admin (`asUser()`). Core trusts a ` ```lucius ` block only when the comment author is that `accountId`; anyone else's block is ignored. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".
+On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: its own `accountId`, `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Writing a project property needs the `manage:jira-project` scope and Administer projects on Procurement, so Connect writes it from its admin page as the admin (`asUser()`). Core trusts a ` ```lucius ` block only when the comment author is that `accountId`; anyone else's block is ignored. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".

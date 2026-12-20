@@ -1,3 +1,4 @@
+import { kvs } from "@forge/kvs";
 import {
   ConnectRequest,
   ConnectResult,
@@ -55,6 +56,11 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
   }
   if (!(await claimRequest(request.id))) return;
 
+  // A carrier outage must not retry forever: each poll can spend the monthly quota.
+  const attemptsKey = `track-attempts:${request.id}`;
+  const attempts = Number((await kvs.get(attemptsKey)) ?? 0) + 1;
+  await kvs.set(attemptsKey, attempts, { ttl: { unit: "DAYS", value: 2 } });
+
   const lines: string[] = [];
   let failures = 0;
   for (const ref of refs) {
@@ -80,8 +86,8 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
       lines.push(`${ref.lineKey}: tracking ${ref.number} failed: ${message(err)}`);
     }
   }
-  if (failures === refs.length) {
-    // Nothing could be read at all: leave the request for a later poll instead of consuming it.
+  if (failures > 0 && attempts < 3) {
+    // Leave the request for a later poll, but only a few times.
     await releaseRequest(request.id);
     return;
   }
@@ -94,6 +100,7 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
     });
     await addComment(poKey, connectComment(lines.join(" "), result));
     await markRequestDone(request.id);
+    await kvs.delete(attemptsKey);
   } catch (err) {
     console.error(JSON.stringify({ po: poKey, request: request.id, error: message(err) }));
     await addComment(

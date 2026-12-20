@@ -6,6 +6,7 @@ import { getSettings } from "../settings.ts";
 
 const DONE_TTL = { ttl: { unit: "DAYS", value: 2 } } as const;
 const LOCK_TTL = { ttl: { unit: "HOURS", value: 1 } } as const;
+const SENT_TTL = { ttl: { unit: "DAYS", value: 30 } } as const;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -63,10 +64,16 @@ export async function runRadar(): Promise<void> {
     try {
       const query = `news this week: port congestion, customs delays, strikes or factory shutdowns affecting suppliers in ${supplier.country}`;
       const results = await searchExa(query, supplier.country, since);
-      const texts = results.flatMap((r) => [r.title ?? "", ...(r.highlights ?? []), r.text ?? ""]);
 
-      if (results.length > 0 && looksRisky(texts)) {
-        const summary = `Risk radar near ${supplier.name} (${supplier.country}): ${results
+      // The search covers a week but the marker is per day: do not alert the same
+      // article every day.
+      const sentKey = `radar-sent:${supplier.id}`;
+      const sent = new Set(((await kvs.get(sentKey)) as string[] | undefined) ?? []);
+      const fresh = results.filter((r) => !sent.has(r.url));
+      const texts = fresh.flatMap((r) => [r.title ?? "", ...(r.highlights ?? []), r.text ?? ""]);
+
+      if (fresh.length > 0 && looksRisky(texts)) {
+        const summary = `Risk radar near ${supplier.name} (${supplier.country}): ${fresh
           .slice(0, 3)
           .map((r) => (r.title ? `${r.title} (${r.url})` : r.url))
           .join("; ")}`;
@@ -77,8 +84,13 @@ export async function runRadar(): Promise<void> {
           transcriptUrl: null,
         });
         for (const poKey of poKeys) {
+          // A retry after a failed comment must not comment on the earlier POs again.
+          const commented = `radar-commented:${supplier.id}:${today}:${poKey}`;
+          if ((await kvs.get(commented)) !== undefined) continue;
           await addComment(poKey, connectComment(summary, result));
+          await kvs.set(commented, true, DONE_TTL);
         }
+        await kvs.set(sentKey, [...sent, ...fresh.map((r) => r.url)], SENT_TTL);
       }
       await kvs.set(
         seenKey,

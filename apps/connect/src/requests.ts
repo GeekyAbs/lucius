@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { kvs } from "@forge/kvs";
-import { capAllows, recentCalls, storageKey } from "@lucius/domain";
+import { storageKey } from "@lucius/domain";
 
 type Claim = { state?: string; at?: string; token?: string };
 
-const LOCK_TTL = { ttl: { unit: "SECONDS", value: 90 } } as const;
 /** A poll is capped at 60s, so a claim older than this belongs to a run that died. */
 const CLAIM_STALE_MS = 10 * 60 * 1000;
 
@@ -21,8 +20,9 @@ export async function claimRequest(id: string): Promise<boolean> {
     // The write may have committed even though the call errored: then it is ours.
     if (seen?.token === token) return true;
     if (seen === undefined) throw err;
-    // A run killed mid-request would otherwise claim it forever.
-    if (Date.now() - Date.parse(seen.at ?? "") > CLAIM_STALE_MS) {
+    // A run killed mid-request would otherwise claim it forever. A done or dialled
+    // request is never taken over: nothing clears the request, so it would repeat.
+    if (seen.state === "claimed" && Date.now() - Date.parse(seen.at ?? "") > CLAIM_STALE_MS) {
       await kvs.set(key, marker);
       // Last writer wins, so only the writer whose token survived may proceed.
       const confirmed = (await kvs.get(key)) as Claim | undefined;
@@ -48,38 +48,11 @@ export async function markRequestDone(
   });
 }
 
-/**
- * Reserves one slot in the contact's 24h cap before dialling. The short lock makes
- * check-and-record atomic enough that two requests for one number cannot both pass.
- * `busy` means another invocation holds the contact; retry on the next poll.
- */
-export async function reserveContactCall(
-  phone: string,
-  now: Date,
-  cap: number,
-): Promise<"ok" | "capped" | "busy"> {
-  const key = storageKey.contactCalls(phone);
-  const lock = `${key}:lock`;
-  try {
-    await kvs.set(lock, now.toISOString(), { keyPolicy: "FAIL_IF_EXISTS", ...LOCK_TTL });
-  } catch {
-    return "busy";
-  }
-
-  try {
-    const stored = await kvs.get(key);
-    const recent = Array.isArray(stored)
-      ? stored.filter((at): at is string => typeof at === "string")
-      : [];
-    if (!capAllows(recent, now, cap)) return "capped";
-    await kvs.set(key, [...recentCalls(recent, now), now.toISOString()]);
-    return "ok";
-  } catch (err) {
-    // A storage error must not leave the already-claimed request stuck: the caller
-    // releases on anything but "ok", and the next poll retries.
-    console.error(JSON.stringify({ contact: "redacted", reserve: String(err) }));
-    return "busy";
-  } finally {
-    await kvs.delete(lock).catch(() => undefined);
-  }
+/** The call is out: keep the claim, but never take it over or repeat it. */
+export async function markDialled(id: string, callId: string): Promise<void> {
+  await kvs.set(storageKey.connectHandled(id), {
+    state: "dialled",
+    at: new Date().toISOString(),
+    callId,
+  });
 }

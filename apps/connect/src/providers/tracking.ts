@@ -2,7 +2,8 @@ import { z } from "zod";
 import { TrackingCarrier, TrackingStatus } from "@lucius/domain";
 
 const API = "https://api.shipmenttrackingapi.com";
-const TIMEOUT_MS = 15_000;
+// USPS can take 24-28s, and the provider asks for 60s.
+const TIMEOUT_MS = 60_000;
 
 /** The provider returns either a string or `{ code, message }` per number. */
 const TrackError = z.union([

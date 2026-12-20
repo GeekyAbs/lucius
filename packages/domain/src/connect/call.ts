@@ -8,15 +8,17 @@ export function normalizePhone(raw: string): string | null {
   return E164.test(digits) ? digits : null;
 }
 
-/** Is `at` inside the call window, read in the supplier's time zone? Start inclusive, end exclusive. */
+/** Is `at` inside the call window, on a weekday, read in the supplier's time zone? Start inclusive, end exclusive. */
 export function withinCallWindow(at: Date, timeZone: string, window: CallWindow): boolean {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      hour: "numeric",
-      hourCycle: "h23",
-      timeZone,
-    }).format(at),
-  );
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    hour: "numeric",
+    hourCycle: "h23",
+    weekday: "short",
+    timeZone,
+  }).formatToParts(at);
+  const hour = Number(parts.find((part) => part.type === "hour")?.value);
+  const weekday = parts.find((part) => part.type === "weekday")?.value;
+  if (weekday === "Sat" || weekday === "Sun") return false;
   return hour >= window.startHour && hour < window.endHour;
 }
 

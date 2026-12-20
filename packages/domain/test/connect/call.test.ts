@@ -28,6 +28,12 @@ describe("withinCallWindow", () => {
     expect(withinCallWindow(new Date("2026-12-18T15:59:00Z"), "Europe/Berlin", window)).toBe(true); // 16:59
     expect(withinCallWindow(new Date("2026-12-18T16:00:00Z"), "Europe/Berlin", window)).toBe(false); // 17:00
   });
+
+  test("never on a weekend in the supplier's zone", () => {
+    expect(withinCallWindow(new Date("2026-12-19T12:00:00Z"), "UTC", window)).toBe(false); // Saturday
+    expect(withinCallWindow(new Date("2026-12-20T12:00:00Z"), "UTC", window)).toBe(false); // Sunday
+    expect(withinCallWindow(new Date("2026-12-21T12:00:00Z"), "UTC", window)).toBe(true); // Monday
+  });
 });
 
 describe("capAllows", () => {

@@ -21,10 +21,7 @@ vi.mock("@forge/kvs", () => ({
   },
 }));
 
-import { claimRequest, reserveContactCall } from "../src/requests.ts";
-
-const PHONE = "+13125550142";
-const NOW = new Date("2026-12-18T12:00:00Z");
+import { claimRequest } from "../src/requests.ts";
 
 beforeEach(() => {
   state.store.clear();
@@ -51,21 +48,21 @@ describe("claimRequest", () => {
     expect(await claimRequest("req_03")).toBe(true);
     expect(await claimRequest("req_03")).toBe(false);
   });
-});
 
-describe("reserveContactCall", () => {
-  test("reserves until the cap is reached", async () => {
-    expect(await reserveContactCall(PHONE, NOW, 1)).toBe("ok");
-    expect(await reserveContactCall(PHONE, NOW, 1)).toBe("capped");
+  test("never claims a finished request again", async () => {
+    state.store.set("connect-handled:req_04", {
+      state: "done",
+      at: new Date(Date.now() - 11 * 60 * 1000).toISOString(),
+    });
+    expect(await claimRequest("req_04")).toBe(false);
   });
 
-  test("forgets calls older than a day", async () => {
-    state.store.set(`contact-calls:${PHONE}`, ["2026-12-17T10:00:00Z"]);
-    expect(await reserveContactCall(PHONE, NOW, 1)).toBe("ok");
-  });
-
-  test("is busy while another invocation holds the contact", async () => {
-    state.store.set(`contact-calls:${PHONE}:lock`, NOW.toISOString());
-    expect(await reserveContactCall(PHONE, NOW, 1)).toBe("busy");
+  test("never claims a request whose call is already out", async () => {
+    state.store.set("connect-handled:req_05", {
+      state: "dialled",
+      at: new Date(Date.now() - 11 * 60 * 1000).toISOString(),
+      callId: "call_1",
+    });
+    expect(await claimRequest("req_05")).toBe(false);
   });
 });

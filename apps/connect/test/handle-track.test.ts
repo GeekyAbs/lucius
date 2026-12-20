@@ -53,6 +53,7 @@ beforeEach(() => {
 describe("handleTrack", () => {
   test("one failing number does not throw away the other", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    state.store.set("track-attempts:req_track", 2);
     tracking.trackShipment
       .mockRejectedValueOnce(new Error("carrier is down"))
       .mockResolvedValueOnce({
@@ -88,5 +89,17 @@ describe("handleTrack", () => {
 
     expect(jira.addComment).not.toHaveBeenCalled();
     expect(state.store.get("connect-handled:req_track")).toBeUndefined();
+  });
+
+  test("after three attempts it explains and stops", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    state.store.set("track-attempts:req_track", 2);
+    tracking.trackShipment.mockRejectedValue(new Error("carrier is down"));
+
+    await handleTrack("PRC-1", request);
+
+    expect(jira.addComment).toHaveBeenCalledTimes(1);
+    expect(adfToText(jira.addComment.mock.calls[0]?.[1])).toContain("carrier is down");
+    expect(state.store.get("connect-handled:req_track")).toMatchObject({ state: "done" });
   });
 });

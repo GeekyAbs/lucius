@@ -37,7 +37,9 @@ export const storageKey = {
   confirmUsed: (token: string) => `confirm-used:${token}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
   call: (callId: string) => `call:${callId}`,
-  contactCalls: (phone: string) => `contact-calls:${phone}`,
+  contactCalls: (phone: string) =>
+    // Forge storage keys allow no "+", so keep the E.164 digits only.
+    `contact-calls:${phone.replace(/\D/g, "")}`,
   webhook: (event: string, callId: string) => `webhook:${event}:${callId}`,
   radar: (supplierId: SupplierId, day: string) => `radar:${supplierId}:${day}`,
 } as const;

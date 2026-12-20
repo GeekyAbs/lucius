@@ -77,4 +77,44 @@ describe("readCall", () => {
 
     await expect(readCall(TRANSCRIPT, LINES, TODAY, ask)).rejects.toThrow("model exploded");
   });
+
+  test("a quote from our own agent is not evidence", async () => {
+    const ask = vi.fn().mockResolvedValue({
+      choices: [
+        {
+          message: {
+            tool_calls: [
+              {
+                function: {
+                  arguments: JSON.stringify({
+                    changes: [
+                      {
+                        kind: "ship_date",
+                        lineRef: null,
+                        value: "2027-01-05",
+                        evidence: "so that's 40 units on Dec 30",
+                        confidence: 0.95,
+                      },
+                    ],
+                    unclear: [],
+                  }),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const result = await readCall(
+      TRANSCRIPT,
+      LINES,
+      TODAY,
+      ask as never,
+      "Supplier: we can ship on the fifth",
+    );
+
+    expect(result?.result.changes).toHaveLength(0);
+    expect(result?.dropped[0]?.reason).toBe("evidence_not_in_source");
+  });
 });

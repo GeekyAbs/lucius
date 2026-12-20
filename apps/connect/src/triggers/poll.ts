@@ -15,7 +15,16 @@ export async function pollRequests(): Promise<void> {
   const project = settings.procurementProjectKey;
   if (!project) return;
 
-  const MAX_PAGES = 10; // keep a poll inside its 60s budget on a large project
+  const handlers: Record<
+    string,
+    ((poKey: string, request: ConnectRequest) => Promise<void>) | undefined
+  > = {
+    call: settings.features.call ? handleCall : undefined,
+    track: settings.features.track ? handleTrack : undefined,
+    quote: settings.features.quote ? handleQuote : undefined,
+  };
+
+  const MAX_PAGES = 10; // keep a poll inside its budget on a large project
   let pages = 0;
   let nextPageToken: string | undefined;
   do {
@@ -23,7 +32,8 @@ export async function pollRequests(): Promise<void> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        jql: `project = "${project}" AND statusCategory != Done`,
+        // parent is EMPTY drops the PO's line items, which carry no request.
+        jql: `project = "${project}" AND statusCategory != Done AND parent is EMPTY ORDER BY created ASC`,
         fields: [],
         properties: [PROPERTY.request],
         maxResults: 50,
@@ -38,40 +48,21 @@ export async function pollRequests(): Promise<void> {
       if (!parsed.success) continue;
       const request = parsed.data;
 
-      if (request.kind === "call" && settings.features.call) {
-        await handleCall(issue.key, request).catch((err: unknown) =>
-          console.error(
-            JSON.stringify({
-              po: issue.key,
-              request: request.id,
-              error: err instanceof Error ? err.message : String(err),
-            }),
-          ),
-        );
-      } else if (request.kind === "track" && settings.features.track) {
-        await handleTrack(issue.key, request).catch((err: unknown) =>
-          console.error(
-            JSON.stringify({
-              po: issue.key,
-              request: request.id,
-              error: err instanceof Error ? err.message : String(err),
-            }),
-          ),
-        );
-      } else if (request.kind === "quote" && settings.features.quote) {
-        await handleQuote(issue.key, request).catch((err: unknown) =>
-          console.error(
-            JSON.stringify({
-              po: issue.key,
-              request: request.id,
-              error: err instanceof Error ? err.message : String(err),
-            }),
-          ),
-        );
-      } else {
+      const handler = handlers[request.kind];
+      if (!handler) {
         // Never log the supplier contact or phone: this runs every five minutes.
         console.log(JSON.stringify({ po: issue.key, request: request.id, kind: request.kind }));
+        continue;
       }
+      await handler(issue.key, request).catch((err: unknown) =>
+        console.error(
+          JSON.stringify({
+            po: issue.key,
+            request: request.id,
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        ),
+      );
     }
     nextPageToken = page.nextPageToken;
     pages += 1;

@@ -3,7 +3,7 @@ import { createPhoneCall } from "../src/providers/retell.ts";
 
 const saved = { ...process.env };
 const input = {
-  toNumber: "+12137774445",
+  toNumber: "+12135550100",
   webhookUrl: "https://example.com/hook",
   requestId: "req_01",
   metadata: { poKey: "PRC-1" },
@@ -13,7 +13,7 @@ const input = {
 beforeEach(() => {
   process.env.RETELL_API_KEY = "key";
   process.env.RETELL_AGENT_ID = "agent_1";
-  process.env.RETELL_FROM_NUMBER = "+14157774444";
+  process.env.RETELL_FROM_NUMBER = "+14155550100";
 });
 
 afterEach(() => {
@@ -35,8 +35,8 @@ describe("createPhoneCall", () => {
     expect(url).toBe("https://api.retellai.com/v2/create-phone-call");
     expect(init?.headers).toMatchObject({ Authorization: "Bearer key" });
     expect(JSON.parse(typeof init?.body === "string" ? init.body : "{}")).toMatchObject({
-      from_number: "+14157774444",
-      to_number: "+12137774445",
+      from_number: "+14155550100",
+      to_number: "+12135550100",
       override_agent_id: "agent_1",
       idempotency_key: "req_01",
       metadata: { poKey: "PRC-1" },

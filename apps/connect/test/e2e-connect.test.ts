@@ -231,6 +231,9 @@ const analyzed = (callId: string) =>
   });
 
 beforeEach(() => {
+  // A Monday, so the weekend rule does not block the call under test.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-21T12:00:00Z"));
   world.store.clear();
   world.requests = [];
   world.lines = [];
@@ -293,6 +296,7 @@ beforeEach(() => {
 });
 
 afterAll(() => {
+  vi.useRealTimers();
   // The run itself is the proof: print what happened instead of writing outside the repo.
   console.log(JSON.stringify(proof, null, 2));
 });

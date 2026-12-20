@@ -20,6 +20,8 @@ const scriptsInBody = {
 export default defineConfig({
   root: resolve(import.meta.dirname, "src/frontend"),
   base: "./",
+  // Forge's CJS interop: without this React reconciles the whole module and the page is blank.
+  legacy: { inconsistentCjsInterop: true },
   plugins: [scriptsInBody],
   build: {
     outDir: resolve(import.meta.dirname, ".admin"),

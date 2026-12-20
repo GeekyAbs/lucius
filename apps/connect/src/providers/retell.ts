@@ -41,7 +41,17 @@ export async function createPhoneCall(input: CallInput): Promise<{ callId: strin
     idempotency_key: input.requestId,
     metadata: input.metadata,
     retell_llm_dynamic_variables: input.variables,
-    agent_override: { agent: { webhook_url: input.webhookUrl } },
+    agent_override: {
+      agent: {
+        webhook_url: input.webhookUrl,
+        // Only call_analyzed is handled; the other events just cost invocations.
+        webhook_events: ["call_analyzed"],
+      },
+      retell_llm: {
+        // The opening line comes from code, not from whoever edited the dashboard.
+        begin_message: `Hi, this is Lucius, an AI assistant calling for {{buyer_name}} about purchase order {{po_number}}.`,
+      },
+    },
     honor_internal_dnc: true,
   });
   const send = () =>

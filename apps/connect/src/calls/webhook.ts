@@ -14,6 +14,9 @@ const Payload = z.object({
     .object({
       call_id: z.string().min(1),
       transcript: z.string().nullish(),
+      transcript_object: z
+        .array(z.object({ role: z.string(), content: z.string() }).passthrough())
+        .nullish(),
       public_log_url: z.string().nullish(),
       disconnection_reason: z.string().nullish(),
       call_analysis: z.object({ call_summary: z.string().nullish() }).passthrough().nullish(),
@@ -102,6 +105,11 @@ async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
   const lines = loaded.lines.filter((line) => context.lineKeys.includes(line.key));
 
   const transcript = call.transcript ?? "";
+  // Evidence must quote the supplier, not our own agent's questions.
+  const supplierOnly = call.transcript_object
+    ?.filter((turn) => turn.role === "user")
+    .map((turn) => `User: ${turn.content}`)
+    .join("\n");
   const transcriptUrl =
     call.public_log_url?.startsWith("https://") === true ? call.public_log_url : null;
   const summary = call.call_analysis?.call_summary?.trim() || "The supplier call finished.";
@@ -111,9 +119,12 @@ async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
   if (transcript) {
     const today = IsoDate.parse(new Date().toISOString().slice(0, 10));
     try {
-      const checked = await readCall(transcript, lines, today);
+      const checked = await readCall(transcript, lines, today, undefined, supplierOnly);
       if (checked) {
         changes = checked.result.changes;
+        // A vague answer ("maybe next week") is a question for the buyer, not silence.
+        const unclear = checked.result.unclear.map((entry) => entry.question);
+        if (unclear.length > 0) comment += ` Open questions: ${unclear.join("; ")}.`;
       } else {
         comment += " I could not read the transcript, so no changes are listed.";
       }

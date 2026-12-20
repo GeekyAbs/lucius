@@ -104,9 +104,11 @@ export async function readCall(
   lines: LineSnapshot[],
   today: IsoDate,
   ask: Ask = chat,
+  /** Text evidence may quote from. Defaults to the whole transcript. */
+  evidenceSource: string = transcript,
 ): Promise<CheckedReply | null> {
   const check = (output: ReaderOutput | null) =>
-    output && checkReaderOutput({ output, source: transcript, lines, today });
+    output && checkReaderOutput({ output, source: evidenceSource, lines, today });
 
   const first = check(await extract(ask, FIRST_MODEL, transcript, lines, today));
   if (!shaky(first)) return first;
