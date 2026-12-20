@@ -1,0 +1,12 @@
+{
+  "success": true,
+  "data": {
+    "carrier": "ups",
+    "results": [
+      {
+        "trackingNumber": "1Z999AA10123456784",
+        "error": { "code": "not_found", "message": "Tracking number not found" }
+      }
+    ]
+  }
+}

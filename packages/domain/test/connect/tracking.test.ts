@@ -9,8 +9,9 @@ describe("guessCarrier", () => {
     expect(guessCarrier("1234567890")).toBe("dhl");
   });
 
-  test("tolerates spaces and lower case", () => {
+  test("tolerates spaces, dashes and lower case", () => {
     expect(guessCarrier(" 1z999aa10123456784 ")).toBe("ups");
+    expect(guessCarrier("1Z-999-AA1-0123-4567-84")).toBe("ups");
   });
 
   test("returns null when it cannot tell", () => {

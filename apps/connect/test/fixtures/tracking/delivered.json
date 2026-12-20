@@ -1,0 +1,33 @@
+{
+  "success": true,
+  "data": {
+    "carrier": "ups",
+    "results": [
+      {
+        "trackingNumber": "1Z999AA10123456784",
+        "status": "delivered",
+        "estimatedDelivery": "2023-01-14T00:00:00Z",
+        "events": [
+          {
+            "timestamp": "2023-01-12T09:00:00Z",
+            "status": "pending",
+            "description": "Shipper created a label, UPS has not received the package yet.",
+            "location": "Louisville, KY, US"
+          },
+          {
+            "timestamp": "2023-01-13T07:41:00Z",
+            "status": "in_transit",
+            "description": "Departed from Facility",
+            "location": "Louisville, KY, US"
+          },
+          {
+            "timestamp": "2023-01-14T03:00:00Z",
+            "status": "delivered",
+            "description": "DELIVERED",
+            "location": "Chicago, IL, US"
+          }
+        ]
+      }
+    ]
+  }
+}
