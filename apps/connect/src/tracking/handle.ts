@@ -8,7 +8,7 @@ import {
 import { addComment, textAdf } from "../jira.ts";
 import { trackShipment, errorText, type TrackResult } from "../providers/tracking.ts";
 import { normalizeTracking } from "./normalize.ts";
-import { claimRequest, markRequestDone } from "../requests.ts";
+import { claimRequest, markRequestDone, releaseRequest } from "../requests.ts";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -27,7 +27,7 @@ const STATUS_WORDS: Record<TrackingStatus, string> = {
 function describe(number: string, result: TrackResult): string {
   const tracking = normalizeTracking(result);
   if (tracking.error !== null) {
-    return `Tracking ${number}: the carrier could not find it (${errorText(tracking.error)}).`;
+    return `Tracking ${number}: no status from the carrier (${errorText(tracking.error)}).`;
   }
   const scan = tracking.lastEvent
     ? ` Latest scan: ${tracking.lastEvent}${tracking.location ? ` at ${tracking.location}` : ""}.`
@@ -56,6 +56,7 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
   if (!(await claimRequest(request.id))) return;
 
   const lines: string[] = [];
+  let failures = 0;
   for (const ref of refs) {
     try {
       const carrier = ref.carrier ?? guessCarrier(ref.number);
@@ -67,8 +68,22 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
       lines.push(`${ref.lineKey}: ${describe(ref.number, result)}`);
     } catch (err) {
       // One bad number must not throw away the others.
+      failures += 1;
+      console.error(
+        JSON.stringify({
+          po: poKey,
+          request: request.id,
+          tracking: ref.number,
+          error: message(err),
+        }),
+      );
       lines.push(`${ref.lineKey}: tracking ${ref.number} failed: ${message(err)}`);
     }
+  }
+  if (failures === refs.length) {
+    // Nothing could be read at all: leave the request for a later poll instead of consuming it.
+    await releaseRequest(request.id);
+    return;
   }
   try {
     const result = ConnectResult.parse({

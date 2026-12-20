@@ -116,6 +116,9 @@ export async function readCall(
   } catch (err) {
     // A quota error on the retry must not throw away the read we already have.
     if (!isQuotaError(err)) throw err;
+    console.warn(
+      JSON.stringify({ model: SECOND_MODEL, error: "llm quota exceeded; kept the first read" }),
+    );
     return first;
   }
 }

@@ -22,12 +22,16 @@ export function withinCallWindow(at: Date, timeZone: string, window: CallWindow)
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** True when fewer than `cap` calls to this contact happened in the last 24 hours. */
-export function capAllows(recent: string[], now: Date, cap: number): boolean {
+/** The call timestamps still inside the 24-hour cap window. */
+export function recentCalls(recent: string[], now: Date): string[] {
   const cutoff = now.getTime() - DAY_MS;
-  const count = recent.filter((iso) => {
+  return recent.filter((iso) => {
     const at = Date.parse(iso);
     return Number.isFinite(at) && at > cutoff;
-  }).length;
-  return count < cap;
+  });
+}
+
+/** True when fewer than `cap` calls to this contact happened in the last 24 hours. */
+export function capAllows(recent: string[], now: Date, cap: number): boolean {
+  return recentCalls(recent, now).length < cap;
 }

@@ -70,7 +70,7 @@ export const adminResolver = makeResolver({
     return { settings, marker };
   },
   testCall: async ({ payload }: Request<{ phone: unknown }>) => {
-    const phone = normalizePhone(String(payload?.phone ?? ""));
+    const phone = normalizePhone(typeof payload?.phone === "string" ? payload.phone : "");
     if (!phone) throw new Error("Enter a valid phone number in E.164, for example +13125550142");
     return createPhoneCall({
       toNumber: phone,

@@ -44,6 +44,8 @@ Beyond the common fields, each kind carries what Connect cannot read from Jira (
 
 Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing, with two stated fallbacks: a call with no supplier phone uses the admin page's test phone, and a call whose supplier time zone is missing or invalid is skipped rather than dialled at an assumed hour. A quote calls the first alternate that has a usable phone number, not strictly the first entry.
 
+The request property is not signed: Connect trusts Jira's permission boundary. Anyone who can edit a PO in the Procurement project can write it, so keep Edit issues on that project limited to people who should be able to direct a call.
+
 ## Supplier directory
 
 Supplier records live in core's app storage, which Connect cannot read. Core mirrors them to the Procurement project property `lucius.suppliers` (an array of `Supplier`) so the scheduled risk radar knows each supplier's country. No directory, no radar alerts.

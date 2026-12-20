@@ -80,7 +80,10 @@ export async function listProjects(): Promise<{ key: string; name: string }[]> {
 /** Whether the acting admin can see this project at all. Used before writing the marker. */
 export async function projectExists(projectKey: string): Promise<boolean> {
   const res = await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}`);
-  return res.ok;
+  // 404 is a missing project; Jira also answers 403 when the admin cannot see it.
+  if (res.status === 404 || res.status === 403) return false;
+  if (!res.ok) throw new Error(`project exists: ${res.status} ${await res.text()}`);
+  return true;
 }
 
 /** The PO behind an issue, or null when it is not a Lucius PO. Same shape core loads. */
@@ -165,9 +168,20 @@ export async function readSupplierDirectory(projectKey: string): Promise<Supplie
   const { value } = (await json(res, "supplier directory")) as { value: unknown };
   // One malformed supplier must not blind the radar for all the others.
   if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
+  return value.flatMap((entry, index) => {
     const supplier = Supplier.safeParse(entry);
-    return supplier.success ? [supplier.data] : [];
+    if (!supplier.success) {
+      // Never log the record itself: it carries supplier contact details.
+      console.warn(
+        JSON.stringify({
+          supplier: index,
+          skipped: "does not match the supplier schema",
+          fields: supplier.error.issues.map((issue) => issue.path.join(".")).slice(0, 5),
+        }),
+      );
+      return [];
+    }
+    return [supplier.data];
   });
 }
 

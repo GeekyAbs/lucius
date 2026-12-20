@@ -52,7 +52,11 @@ export async function runRadar(): Promise<void> {
           ...LOCK_TTL,
         },
       );
-    } catch {
+    } catch (err) {
+      // A claim conflict is expected; a real storage error is not, and must be visible.
+      if ((await kvs.get(seenKey)) === undefined) {
+        console.error(JSON.stringify({ radar: supplier.id, claim: String(err) }));
+      }
       continue;
     }
 

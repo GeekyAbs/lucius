@@ -28,30 +28,45 @@ export function retellConfig(): { apiKey: boolean; agentId: boolean; fromNumber:
   };
 }
 
+function isTimeout(err: unknown): boolean {
+  return err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+}
+
 /** Places one outbound call and returns its id. */
 export async function createPhoneCall(input: CallInput): Promise<{ callId: string }> {
-  const res = await fetch(`${API}/v2/create-phone-call`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${required("RETELL_API_KEY")}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from_number: required("RETELL_FROM_NUMBER"),
-      to_number: input.toNumber,
-      override_agent_id: required("RETELL_AGENT_ID"),
-      idempotency_key: input.requestId,
-      metadata: input.metadata,
-      retell_llm_dynamic_variables: input.variables,
-      agent_override: { agent: { webhook_url: input.webhookUrl } },
-      honor_internal_dnc: true,
-    }),
-    signal: AbortSignal.timeout(15_000),
+  const body = JSON.stringify({
+    from_number: required("RETELL_FROM_NUMBER"),
+    to_number: input.toNumber,
+    override_agent_id: required("RETELL_AGENT_ID"),
+    idempotency_key: input.requestId,
+    metadata: input.metadata,
+    retell_llm_dynamic_variables: input.variables,
+    agent_override: { agent: { webhook_url: input.webhookUrl } },
+    honor_internal_dnc: true,
   });
+  const send = () =>
+    fetch(`${API}/v2/create-phone-call`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${required("RETELL_API_KEY")}`,
+        "Content-Type": "application/json",
+      },
+      body,
+      signal: AbortSignal.timeout(15_000),
+    });
+
+  let res: Response;
+  try {
+    res = await send();
+  } catch (err) {
+    // The call may exist even though we aborted; the idempotency key makes one retry safe.
+    if (!isTimeout(err)) throw err;
+    res = await send();
+  }
   if (!res.ok) throw new Error(`retell create call: ${res.status} ${await res.text()}`);
-  const body = (await res.json()) as { call_id?: string };
-  if (!body.call_id) throw new Error("retell create call: no call_id");
-  return { callId: body.call_id };
+  const created = (await res.json()) as { call_id?: string };
+  if (!created.call_id) throw new Error("retell create call: no call_id");
+  return { callId: created.call_id };
 }
 
 /**

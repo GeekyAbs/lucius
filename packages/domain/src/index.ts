@@ -19,7 +19,7 @@ export {
   ProjectKey,
   capabilitiesFor,
 } from "./connect/settings.ts";
-export { capAllows, normalizePhone, withinCallWindow } from "./connect/call.ts";
+export { capAllows, normalizePhone, recentCalls, withinCallWindow } from "./connect/call.ts";
 export { connectComment } from "./connect/comment.ts";
 export { TrackingCarrier, TrackingStatus, guessCarrier } from "./connect/tracking.ts";
 export { looksRisky } from "./connect/radar.ts";

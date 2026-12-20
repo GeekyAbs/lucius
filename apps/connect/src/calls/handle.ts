@@ -1,7 +1,9 @@
 import { kvs } from "@forge/kvs";
 import {
   ConnectRequest,
+  ConnectResult,
   type LineSnapshot,
+  connectComment,
   guessCarrier,
   normalizePhone,
   storageKey,
@@ -11,7 +13,7 @@ import { addComment, loadPo, textAdf, webTriggerUrl } from "../jira.ts";
 import { createPhoneCall } from "../providers/retell.ts";
 import { trackShipment } from "../providers/tracking.ts";
 import { normalizeTracking } from "../tracking/normalize.ts";
-import { claimRequest, releaseRequest, reserveContactCall } from "../requests.ts";
+import { claimRequest, markRequestDone, releaseRequest, reserveContactCall } from "../requests.ts";
 import { getSettings } from "../settings.ts";
 
 const CALL_TTL = { ttl: { unit: "DAYS", value: 14 } } as const;
@@ -60,7 +62,8 @@ interface TrackingInfo {
 
 /** Reads the request's tracking numbers so the agent can quote them, and knows when not to call at all. */
 async function readTracking(request: ConnectRequest): Promise<TrackingInfo> {
-  const refs = request.tracking ?? [];
+  // Only the lines this request is about: another line's delivery must not suppress this call.
+  const refs = (request.tracking ?? []).filter((ref) => request.lineKeys.includes(ref.lineKey));
   const numbers: string[] = [];
   const statuses: string[] = [];
   const events: string[] = [];
@@ -94,7 +97,7 @@ async function readTracking(request: ConnectRequest): Promise<TrackingInfo> {
   if (numbers.length === 0) return { delivered: false, summary: null, variables: {} };
   return {
     delivered: allDelivered,
-    summary: `Delivered (${locations.at(-1) ?? "carrier says delivered"}, ${updated.at(-1) ?? "today"}). No call needed.`,
+    summary: `Delivered (${locations.at(-1) ?? "location not reported"}, ${updated.at(-1) ?? "time not reported"}). No call needed.`,
     variables: {
       tracking_number: numbers.join(", "),
       tracking_status: statuses.join(", "),
@@ -130,9 +133,14 @@ export async function handleCall(
   // Never silently assume UTC: that could dial the supplier in the middle of their night.
   const timezone = ianaZone(request.supplier?.timezone);
   if (!timezone) {
-    console.log(
-      JSON.stringify({ po: poKey, request: request.id, skipped: "no supplier time zone" }),
-    );
+    if (await claimRequest(request.id)) {
+      await addComment(
+        poKey,
+        textAdf(
+          `I could not place the call for ${request.id}: the supplier time zone is missing or invalid, so I cannot tell whether it is a safe hour to call.`,
+        ),
+      );
+    }
     return;
   }
   if (!withinCallWindow(now, timezone, settings.callWindow)) {
@@ -171,7 +179,23 @@ export async function handleCall(
 
   const tracking = await readTracking(request);
   if (tracking.delivered) {
-    await addComment(poKey, textAdf(tracking.summary ?? "Delivered. No call needed."));
+    // A terminal answer for core as well as the buyer, so the request is not retried.
+    const result = ConnectResult.parse({
+      requestId: request.id,
+      source: "call",
+      changes: [],
+      transcriptUrl: null,
+    });
+    try {
+      await addComment(
+        poKey,
+        connectComment(tracking.summary ?? "Delivered. No call needed.", result),
+      );
+      await markRequestDone(request.id);
+    } catch (err) {
+      await releaseRequest(request.id);
+      throw err;
+    }
     return;
   }
 
@@ -211,6 +235,8 @@ export async function handleCall(
     console.log(JSON.stringify({ po: poKey, request: request.id, callId }));
   } catch (err) {
     console.error(JSON.stringify({ po: poKey, request: request.id, error: message(err) }));
+    // The idempotency key makes a retry safe even if Retell created the call before the error.
+    await releaseRequest(request.id);
     await addComment(
       poKey,
       textAdf(`I could not place the call for ${request.id}: ${message(err)}`),

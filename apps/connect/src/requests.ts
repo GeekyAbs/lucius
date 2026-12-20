@@ -1,29 +1,34 @@
 import { randomUUID } from "node:crypto";
 import { kvs } from "@forge/kvs";
-import { capAllows, storageKey } from "@lucius/domain";
+import { capAllows, recentCalls, storageKey } from "@lucius/domain";
 
 type Claim = { state?: string; at?: string; token?: string };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const LOCK_TTL = { ttl: { unit: "SECONDS", value: 90 } } as const;
+/** A poll is capped at 60s, so a claim older than this belongs to a run that died. */
+const CLAIM_STALE_MS = 10 * 60 * 1000;
 
 /** One winner per request id, even when two poll invocations overlap. */
 export async function claimRequest(id: string): Promise<boolean> {
   const key = storageKey.connectHandled(id);
   const token = randomUUID();
+  const marker = { state: "claimed", at: new Date().toISOString(), token };
   try {
-    await kvs.set(
-      key,
-      { state: "claimed", at: new Date().toISOString(), token },
-      { keyPolicy: "FAIL_IF_EXISTS" },
-    );
+    await kvs.set(key, marker, { keyPolicy: "FAIL_IF_EXISTS" });
     return true;
   } catch (err) {
     const seen = (await kvs.get(key)) as Claim | undefined;
     // The write may have committed even though the call errored: then it is ours.
     if (seen?.token === token) return true;
-    if (seen !== undefined) return false;
-    throw err;
+    if (seen === undefined) throw err;
+    // A run killed mid-request would otherwise claim it forever.
+    if (Date.now() - Date.parse(seen.at ?? "") > CLAIM_STALE_MS) {
+      await kvs.set(key, marker);
+      // Last writer wins, so only the writer whose token survived may proceed.
+      const confirmed = (await kvs.get(key)) as Claim | undefined;
+      return confirmed?.token === token;
+    }
+    return false;
   }
 }
 
@@ -67,10 +72,13 @@ export async function reserveContactCall(
       ? stored.filter((at): at is string => typeof at === "string")
       : [];
     if (!capAllows(recent, now, cap)) return "capped";
-    const cutoff = now.getTime() - DAY_MS;
-    const kept = recent.filter((iso) => Date.parse(iso) > cutoff);
-    await kvs.set(key, [...kept, now.toISOString()]);
+    await kvs.set(key, [...recentCalls(recent, now), now.toISOString()]);
     return "ok";
+  } catch (err) {
+    // A storage error must not leave the already-claimed request stuck: the caller
+    // releases on anything but "ok", and the next poll retries.
+    console.error(JSON.stringify({ contact: "redacted", reserve: String(err) }));
+    return "busy";
   } finally {
     await kvs.delete(lock).catch(() => undefined);
   }

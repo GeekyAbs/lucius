@@ -23,4 +23,5 @@ overrides:
   vite@*: "catalog:"
 
 allowBuilds:
+  # Transitive via @forge/bridge → @forge/react; its postinstall copies browser assets.
   iframe-resizer: true

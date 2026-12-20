@@ -35,6 +35,9 @@ interface Seen {
   lease?: string;
 }
 
+/** Set once the JSM comment is posted, so a retry after a later failure does not duplicate it. */
+const commentedKey = (callId: string) => `${storageKey.webhook("call_analyzed", callId)}:commented`;
+
 /** Processes one verified Retell webhook. Safe to call twice for the same event. */
 export async function handleRetellEvent(rawBody: string): Promise<void> {
   const { event, call } = Payload.parse(JSON.parse(rawBody));
@@ -68,9 +71,13 @@ async function claimEvent(dedupe: string): Promise<boolean> {
     return true;
   } catch {
     const seen = (await kvs.get(dedupe)) as Seen | undefined;
+    // The write may have committed even though the call errored: then it is ours.
+    if (seen?.lease === lease) return true;
     if (seen?.state === "done") return false;
     if (seen?.state === "processing" && now - Date.parse(seen.at ?? "") < PROCESSING_MS) {
-      return false;
+      // Another invocation holds it. Ask Retell to redeliver rather than drop the event:
+      // if that run crashed, this retry is the only thing that will pick it up later.
+      throw new Error("event is already being processed; retry later");
     }
     await kvs.set(dedupe, marker, TTL);
     // Last writer wins, so only the writer whose lease survived may proceed.
@@ -125,6 +132,10 @@ async function analyze(call: z.infer<typeof Payload>["call"]): Promise<void> {
     changes,
     transcriptUrl,
   });
-  await addComment(context.poKey, connectComment(comment, result));
+  const posted = commentedKey(call.call_id);
+  if ((await kvs.get(posted)) === undefined) {
+    await addComment(context.poKey, connectComment(comment, result));
+    await kvs.set(posted, { at: new Date().toISOString() }, TTL);
+  }
   await markRequestDone(context.requestId, { callId: call.call_id });
 }
