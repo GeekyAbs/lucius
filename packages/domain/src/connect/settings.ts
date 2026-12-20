@@ -25,7 +25,7 @@ export const ConnectSettings = z.object({
   }),
   callWindow: CallWindow,
   perContactDailyCap: z.int().positive(),
-  /** Used as the fallback number when a request names none. */
+  /** Only for the admin page's test call; never stands in for a supplier. */
   testPhone: z.string().nullable().default(null),
 });
 export type ConnectSettings = z.infer<typeof ConnectSettings>;

@@ -5,7 +5,7 @@ import { searchExa } from "../../src/providers/exa.ts";
 import { createPhoneCall } from "../../src/providers/retell.ts";
 import { trackShipment } from "../../src/providers/tracking.ts";
 
-// Opt in with CONNECT_LIVE=1 after filling .env.local. Never in CI: these spend money.
+// Opt in with CONNECT_LIVE=1 after filling .env. Never in CI: these spend money.
 const describeLive = process.env.CONNECT_LIVE === "1" ? describe : describe.skip;
 
 describeLive("live providers", () => {
@@ -13,7 +13,7 @@ describeLive("live providers", () => {
     const results = await searchExa("port congestion China electronics suppliers");
     expect(results.length).toBeGreaterThan(0);
     expect(results[0]?.url).toMatch(/^https?:\/\//);
-  });
+  }, 30_000);
 
   test.skipIf(!process.env.SHIPMENT_TRACKING_API_KEY)(
     "shipment tracking answers",
@@ -34,7 +34,7 @@ describeLive("live providers", () => {
         expect(String(err)).not.toMatch(/\b401\b|\b403\b/);
       }
     },
-    25_000,
+    70_000,
   );
 
   // The Retell agent's prompt should use {{call_purpose}} so the call is short and says hi.

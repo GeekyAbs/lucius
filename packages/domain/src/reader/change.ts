@@ -53,15 +53,18 @@ const unsupportedByClaude = ["minimum", "maximum", "minLength", "maxLength", "pa
 
 // FIXME(zod-llm-target): drop the override if z.toJSONSchema gains a Claude/strict structured-output target.
 /** Claude structured outputs take `anyOf` but not `oneOf` or numeric and length bounds; Zod still checks them on parse. */
-export const readerJsonSchema = z.toJSONSchema(ReaderOutput, {
-  override: ({ jsonSchema }) => {
-    if (jsonSchema.oneOf) {
-      jsonSchema.anyOf = jsonSchema.oneOf;
-      delete jsonSchema.oneOf;
-    }
-    for (const key of unsupportedByClaude) delete jsonSchema[key];
-  },
-});
+export const toolSchema = (schema: z.ZodType) =>
+  z.toJSONSchema(schema, {
+    override: ({ jsonSchema }) => {
+      if (jsonSchema.oneOf) {
+        jsonSchema.anyOf = jsonSchema.oneOf;
+        delete jsonSchema.oneOf;
+      }
+      for (const key of unsupportedByClaude) delete jsonSchema[key];
+    },
+  });
+
+export const readerJsonSchema = toolSchema(ReaderOutput);
 
 /** A reply after code has mapped lines and dropped changes whose evidence does not hold. */
 export const ReaderResult = z.object({

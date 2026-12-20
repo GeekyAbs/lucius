@@ -36,12 +36,16 @@ export const storageKey = {
   confirm: (token: string) => `confirm:${token}`,
   confirmUsed: (token: string) => `confirm-used:${token}`,
   connectHandled: (requestId: string) => `connect-handled:${requestId}`,
-  call: (callId: string) => `call:${callId}`,
   contactCalls: (phone: string) =>
     // Forge storage keys allow no "+", so keep the E.164 digits only.
     `contact-calls:${phone.replace(/\D/g, "")}`,
-  webhook: (event: string, callId: string) => `webhook:${event}:${callId}`,
+  /** How often a tracking request has been tried, so an outage cannot eat the monthly quota. */
+  trackAttempts: (requestId: string) => `track-attempts:${requestId}`,
   radar: (supplierId: SupplierId, day: string) => `radar:${supplierId}:${day}`,
+  /** Article urls the radar has already read for this supplier. */
+  radarRead: (supplierId: SupplierId) => `radar-read:${supplierId}`,
+  radarCommented: (supplierId: SupplierId, day: string, poKey: string) =>
+    `radar-commented:${supplierId}:${day}:${poKey}`,
   seedState: () => "seed:state",
   seedLock: () => "seed:lock",
   scorecardPage: () => "scorecard:page",

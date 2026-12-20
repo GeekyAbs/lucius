@@ -1,21 +1,44 @@
 import { describe, expect, test } from "vite-plus/test";
-import { looksRisky } from "../../src/index.ts";
+import { checkRadar } from "../../src/index.ts";
 
-describe("looksRisky", () => {
-  test("flags supply-chain trouble", () => {
-    expect(looksRisky(["Port workers strike halts shipments"])).toBe(true);
-    expect(looksRisky(["Severe port congestion in Shenzhen"])).toBe(true);
-    expect(looksRisky(["Factory shutdown after typhoon"])).toBe(true);
-    expect(looksRisky(["New customs rules delay electronics"])).toBe(true);
+const articles = [
+  {
+    url: "https://news.example/port",
+    text: "Dockers at Yantian walked out on Monday.\nShips wait.",
+  },
+  { url: "https://news.example/film", text: "Star Wars film tops box office." },
+];
+const alert = {
+  article: 1,
+  event: "port strike",
+  place: "Yantian",
+  quote: "Dockers at Yantian walked out on Monday.",
+};
+
+describe("checkRadar", () => {
+  test("keeps an alert that quotes its article, with the article's url", () => {
+    expect(checkRadar({ alerts: [alert] }, articles)).toEqual([
+      {
+        event: "port strike",
+        place: "Yantian",
+        quote: alert.quote,
+        url: "https://news.example/port",
+      },
+    ]);
   });
 
-  test("ignores ordinary news", () => {
-    expect(looksRisky(["Company announces a new product line"])).toBe(false);
-    expect(looksRisky(["Quarterly earnings beat expectations"])).toBe(false);
+  test("drops a made-up quote, a quote from another article and an article that does not exist", () => {
+    const alerts = [
+      { ...alert, quote: "All ports in China are closed." },
+      { ...alert, article: 2 },
+      { ...alert, article: 0 },
+      { ...alert, article: 9 },
+    ];
+    expect(checkRadar({ alerts }, articles)).toEqual([]);
   });
 
-  test("matches whole words, not fragments", () => {
-    expect(looksRisky(["New warehouse software for award-winning teams"])).toBe(false);
-    expect(looksRisky(["Upgraded firewall and forward logistics"])).toBe(false);
+  test("one alert per article", () => {
+    const again = { ...alert, event: "delays", quote: "Ships wait." };
+    expect(checkRadar({ alerts: [alert, again] }, articles)).toHaveLength(1);
   });
 });
