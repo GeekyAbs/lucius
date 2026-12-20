@@ -60,10 +60,13 @@ function callVariables(
   };
 }
 
+/** Timeout, rate limit, and the two-minute hold Retell puts on a new number. */
+const RETRYABLE = [408, 409, 429];
+
 /** A provider answer that a retry cannot fix. */
 function permanent(err: unknown): boolean {
   const status = Number(/retell create call: (\d{3})/.exec(message(err))?.[1]);
-  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+  return status >= 400 && status < 500 && !RETRYABLE.includes(status);
 }
 
 /** Places the call for one request, or explains on the PO why it did not. */

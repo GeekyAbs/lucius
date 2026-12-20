@@ -3,6 +3,7 @@ import ForgeReconciler, {
   Box,
   Button,
   Heading,
+  Inline,
   Label,
   SectionMessage,
   Select,
@@ -148,7 +149,7 @@ const AdminPage = () => {
       <Stack space="space.100">
         <Heading as="h2">Features</Heading>
         {FEATURES.map(({ key, label }) => (
-          <Box key={key}>
+          <Inline key={key} space="space.100" alignBlock="center">
             <Toggle
               id={`feature-${key}`}
               isChecked={settings.features[key]}
@@ -159,7 +160,7 @@ const AdminPage = () => {
               }
             />
             <Label labelFor={`feature-${key}`}>{label}</Label>
-          </Box>
+          </Inline>
         ))}
       </Stack>
 

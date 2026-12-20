@@ -213,11 +213,12 @@ describe("handleCall with tracking", () => {
 });
 
 describe("handleCall failures", () => {
-  test("gives the contact slot back when the dial fails", async () => {
-    retell.createPhoneCall.mockRejectedValueOnce(new Error("retell create call: 500 boom"));
+  test.each([500, 429, 409])("a %i from Retell is tried again later", async (status) => {
+    retell.createPhoneCall.mockRejectedValueOnce(new Error(`retell create call: ${status} wait`));
 
     await handleCall("PRC-1", request());
 
+    expect(jira.addComment).not.toHaveBeenCalled();
     expect(store.get("contact-calls:13125550142")).toEqual([]);
     expect(store.get("connect-handled:req_01")).toBeUndefined();
   });

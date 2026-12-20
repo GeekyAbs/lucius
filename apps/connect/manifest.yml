@@ -64,6 +64,6 @@ permissions:
   external:
     fetch:
       backend:
-        - "https://api.retellai.com"
-        - "https://api.shipmenttrackingapi.com"
-        - "https://api.exa.ai"
+        - address: https://api.retellai.com
+        - address: https://api.shipmenttrackingapi.com
+        - address: https://api.exa.ai

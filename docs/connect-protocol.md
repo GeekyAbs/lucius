@@ -54,7 +54,7 @@ Supplier records live in core's app storage, which Connect cannot read. Core mir
 
 ## Connect providers
 
-Set with `forge variables set --encrypt NAME value`:
+Set with `forge variables set --encrypt NAME`, which asks for the value:
 
 - `RETELL_API_KEY`, `RETELL_AGENT_ID`, `RETELL_FROM_NUMBER` for supplier calls.
 - `SHIPMENT_TRACKING_API_KEY` for tracking checks (shipmenttrackingapi.com).
