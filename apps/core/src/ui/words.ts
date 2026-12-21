@@ -34,7 +34,7 @@ export const STATUS: Record<LineStatus, string> = {
   confirmed: "Confirmed",
   partial: "Partly confirmed",
   delayed: "Delayed",
-  disputed: "Disputed",
+  disputed: "Wrong or short",
   received: "Arrived",
 };
 

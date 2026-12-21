@@ -32,6 +32,14 @@ export const Said = z.object({
 });
 export type Said = z.infer<typeof Said>;
 
+/** Parts that came wrong, broken or short, as the buyer reported it. Kept after the rest is promised. */
+export const Dispute = z.object({
+  usable: z.int().nonnegative(),
+  problem: z.string().min(1).max(200),
+  on: IsoDate,
+});
+export type Dispute = z.infer<typeof Dispute>;
+
 const lineShape = {
   poKey: IssueKey,
   lineNo: z.int().positive(),
@@ -44,6 +52,7 @@ const lineShape = {
   predicted: IsoDate.nullable(),
   status: LineStatus,
   said: Said.nullable().default(null),
+  dispute: Dispute.nullable().default(null),
 };
 
 export const withinOrder = (line: { qtyOrdered: number; qtyConfirmed: number | null }) =>

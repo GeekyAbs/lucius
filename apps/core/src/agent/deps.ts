@@ -11,6 +11,8 @@ import {
   type SearchResult,
 } from "../jira/client.ts";
 import { forgeChaseDeps, type ChaseDeps } from "../chase/deps.ts";
+import type { SurveyDeps } from "../chase/survey.ts";
+import { surveyDeps } from "../triggers/schedule.ts";
 import type { AdfDoc } from "../jira/comment.ts";
 import type { PlanDeps } from "../plan/apply.ts";
 import { forgePlanDeps } from "../plan/deps.ts";
@@ -31,6 +33,8 @@ export interface ExpediterDeps {
   canAddComments(issueId: string): Promise<boolean>;
   canEditIssue(issueId: string): Promise<boolean>;
   store: ExpediterStore;
+  /** Which orders are open and whose they are, read as the app. */
+  survey: Pick<SurveyDeps, "openPoKeys" | "owners">;
   /** Applies a confirmed card as the app, after the user's edit permission is checked. */
   plan: PlanDeps;
   chase: ChaseDeps;
@@ -57,6 +61,7 @@ export const forgeDeps: ExpediterDeps = {
   canAddComments,
   canEditIssue,
   store: expediterStore,
+  survey: surveyDeps,
   plan: forgePlanDeps,
   chase: forgeChaseDeps,
   now: () => new Date(),

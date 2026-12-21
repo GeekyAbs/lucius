@@ -52,8 +52,24 @@ export const panelResolver = makeResolver({
   decideAsk: handle("decideAsk", async (input, { accountId }) =>
     unwrap(await actions.decideBuildAsk({ ...input, confirmDecision: true }, by(accountId))),
   ),
-  chaseSupplier: handle("chaseSupplier", async (input, { accountId }) =>
-    unwrap(await actions.chasePo({ ...input, confirmPublicComment: true }, by(accountId))),
+  chaseSupplier: handle("chaseSupplier", async ({ request, ...input }, { accountId }) =>
+    unwrap(
+      await actions.chasePo(
+        {
+          ...input,
+          confirmPublicComment: true,
+          ...(request && {
+            request: request.kind,
+            ...("askFor" in request && { askFor: request.askFor }),
+            ...("qty" in request && { quantity: request.qty }),
+          }),
+        },
+        by(accountId),
+      ),
+    ),
+  ),
+  reportDelivery: handle("reportDelivery", async (input, { accountId }) =>
+    unwrap(await actions.reportDelivery({ ...input, confirmPublicComment: true }, by(accountId))),
   ),
   requestConnect: handle("requestConnect", (input) =>
     requestFromBuyer(

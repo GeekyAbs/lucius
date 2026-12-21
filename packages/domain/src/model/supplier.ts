@@ -37,7 +37,14 @@ export const Autonomy = z.enum(["lead", "assist", "off"]);
 export type Autonomy = z.infer<typeof Autonomy>;
 
 /** What a chase is for. A supplier can give each its own autonomy. */
-export const Playbook = z.enum(["confirm", "check_date", "late", "expedite", "push_out"]);
+export const Playbook = z.enum([
+  "confirm",
+  "check_date",
+  "late",
+  "expedite",
+  "push_out",
+  "resolve",
+]);
 export type Playbook = z.infer<typeof Playbook>;
 
 export const Supplier = z.object({

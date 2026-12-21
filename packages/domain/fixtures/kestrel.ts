@@ -76,7 +76,7 @@ const suppliers: z.input<typeof Supplier>[] = [
     toneNotes: "Brief and polite. Answers faster when the PO number is in the subject.",
     autonomy: "lead",
     alternates: ["sup_quillbridge"],
-    planOn: "predicted",
+    planOn: "promised",
     typicalReplyHours: 20,
   },
   {
@@ -115,7 +115,7 @@ const suppliers: z.input<typeof Supplier>[] = [
     ],
     toneNotes: "Friendly. Often asks to check back before giving a date.",
     autonomy: "assist",
-    planOn: "predicted",
+    planOn: "promised",
     typicalReplyHours: 52,
   },
   {
@@ -134,7 +134,7 @@ const suppliers: z.input<typeof Supplier>[] = [
     ],
     toneNotes: "Small shop, busy on the floor. A phone call gets an answer when email does not.",
     autonomy: "assist",
-    planOn: "predicted",
+    planOn: "promised",
     typicalReplyHours: 70,
   },
   {

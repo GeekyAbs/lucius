@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import { BuildAsk, ChaseState, IsoDate, ReviewCard } from "@lucius/domain";
 import { kestrelWorld } from "@lucius/domain/fixtures";
-import { digest, type DigestDeps, type Email } from "../src/chase/digest.ts";
+import { digest, whatNeedsMe, type DigestDeps, type Email } from "../src/chase/digest.ts";
 import { fakeSurvey, line } from "./fake-watch.ts";
 
 const card = ReviewCard.parse({
@@ -195,5 +195,24 @@ describe("digest", () => {
     await digest(deps);
     expect(sent).toHaveLength(1);
     log.mockRestore();
+  });
+});
+
+describe("whatNeedsMe", () => {
+  test("gives one buyer the same sections as the email, for their own orders", async () => {
+    const { deps, sent } = setup(
+      { "PRC-1": [line("PRC-1", "PRC-91")], "PRC-3": [line("PRC-3", "PRC-93")] },
+      { cards: [card], owners: { "PRC-3": "other" } },
+    );
+    const { orders, sections } = await whatNeedsMe(deps, "buyer");
+    expect(orders).toBe(1);
+    expect(sections.map(({ title }) => title)).toContain("Review cards waiting for you");
+    expect(JSON.stringify(sections)).not.toContain("PRC-3");
+    expect(sent).toEqual([]);
+  });
+
+  test("a buyer with no orders gets no sections", async () => {
+    const { deps } = setup({ "PRC-1": [line("PRC-1", "PRC-91")] });
+    expect(await whatNeedsMe(deps, "nobody")).toEqual({ orders: 0, sections: [] });
   });
 });

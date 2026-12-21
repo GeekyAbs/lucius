@@ -1,4 +1,5 @@
 import { storageKey, tooSoon, type DueLine, type BuildAsk } from "@lucius/domain";
+import { inBatches } from "../batch.ts";
 import { logFailure } from "../log.ts";
 import { verb } from "../plan/notes.ts";
 import { surveyPo, type SurveyDeps, type SurveyedPo } from "./survey.ts";
@@ -18,6 +19,7 @@ const REASON: Record<DueLine["reason"], string> = {
   unconfirmed: "not confirmed",
   check_back: "asked us to check back",
   due_soon: "due soon",
+  disputed: "came wrong or short",
 };
 
 const dueText = ({ line, reason }: DueLine) =>
@@ -30,14 +32,19 @@ const escapeHtml = (text: string) =>
 /** A PO with the requests its buyer still has to send or dismiss. */
 type DigestPo = SurveyedPo & { asks: BuildAsk[] };
 
-async function openAsks(deps: DigestDeps, { poKey, lines }: SurveyedPo): Promise<BuildAsk[]> {
+async function openAsks(deps: SurveyDeps, { poKey, lines }: SurveyedPo): Promise<BuildAsk[]> {
   const arrived = new Set(lines.flatMap(({ key, status }) => (status === "received" ? [key] : [])));
   const asks = await deps.chase.getAsks(poKey);
   return asks.filter(({ status, lineKey }) => status === "open" && !arrived.has(lineKey));
 }
 
-/** One buyer's day across their POs, or null when there is nothing to say. */
-function compose(pos: readonly DigestPo[], now: Date): Email | null {
+export interface DigestSection {
+  title: string;
+  rows: string[];
+}
+
+/** One buyer's day across their POs, without the empty sections. */
+function digestSections(pos: readonly DigestPo[], now: Date): DigestSection[] {
   const name = ({ poKey, po, supplier }: DigestPo) =>
     `${poKey} (${[po.poNumber, supplier?.name].filter(Boolean).join(", ")})`;
   const sections: [string, string[]][] = [
@@ -83,15 +90,34 @@ function compose(pos: readonly DigestPo[], now: Date): Email | null {
         ),
     ],
   ];
-  const filled = sections.filter(([, rows]) => rows.length > 0);
+  return sections.flatMap(([title, rows]) => (rows.length > 0 ? [{ title, rows }] : []));
+}
+
+/** What waits for one buyer right now, as the daily email would say it. Changes nothing. */
+export async function whatNeedsMe(
+  deps: SurveyDeps,
+  accountId: string,
+): Promise<{ orders: number; sections: DigestSection[] }> {
+  const open = await deps.openPoKeys();
+  const owners = await deps.owners(open);
+  const mine = open.filter((key) => owners.get(key)?.accountId === accountId);
+  const found = await inBatches(mine, async (poKey) => {
+    const po = await surveyPo(deps, poKey);
+    return po ? [{ ...po, asks: await openAsks(deps, po) }] : [];
+  });
+  return { orders: mine.length, sections: digestSections(found.flat(), deps.chase.now()) };
+}
+
+function compose(pos: readonly DigestPo[], now: Date): Email | null {
+  const filled = digestSections(pos, now);
   if (filled.length === 0) return null;
   return {
     subject: `Lucius: suppliers on ${now.toISOString().slice(0, 10)}`,
     text: filled
-      .map(([title, rows]) => [title, ...rows.map((row) => `- ${row}`)].join("\n"))
+      .map(({ title, rows }) => [title, ...rows.map((row) => `- ${row}`)].join("\n"))
       .join("\n\n"),
     html: filled
-      .map(([title, rows]) => {
+      .map(({ title, rows }) => {
         const items = rows.map((row) => `<li>${escapeHtml(row)}</li>`).join("");
         return `<h3>${title}</h3><ul>${items}</ul>`;
       })

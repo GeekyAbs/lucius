@@ -7,9 +7,10 @@ import {
   type IssueKey,
   type LineSnapshot,
   type PoProperty,
+  type SupplierRequest,
 } from "@lucius/domain";
 import type { ChaseDeps } from "./deps.ts";
-import { chaseText, type BuildRequest } from "./text.ts";
+import { chaseText } from "./text.ts";
 
 const LINK_DAYS = 14;
 const DAY_MS = 86_400_000;
@@ -29,7 +30,7 @@ export async function sendChase(
     po: PoProperty;
     lines: readonly LineSnapshot[];
     reason?: string;
-    request?: BuildRequest;
+    request?: SupplierRequest;
   },
 ): Promise<{ commentId: string }> {
   const { poKey, po, reason, request } = chase;
@@ -50,8 +51,9 @@ export async function sendChase(
     const lines = await Promise.all(
       chase.lines.map(async (line) => {
         const token = deps.newToken();
-        // A request names two dates, so "that date holds" would be ambiguous: its page asks for one.
-        const promised = request ? null : line.promised;
+        // A request names two dates, and a disputed line needs a new one, so "that date holds" would
+        // say nothing: their page asks for a date.
+        const promised = request || line.status === "disputed" ? null : line.promised;
         const link = { poKey, lineKey: line.key, promised, expiresAt };
         await deps.saveLink(token, link, LINK_DAYS);
         return { line, url: `${url}?t=${token}` };

@@ -24,6 +24,7 @@ import {
   type ReleaseMove,
   type ReviewCard,
   type SlipResult,
+  type Supplier,
   type SupplierId,
 } from "@lucius/domain";
 import type { AdfDoc } from "../jira/comment.ts";
@@ -53,7 +54,7 @@ export interface PlanDeps {
     supplierId: SupplierId,
     change: (latest: readonly HistoryEvent[]) => readonly HistoryEvent[],
   ): Promise<void>;
-  supplierName(po: PoProperty): Promise<string>;
+  getSupplier(supplierId: SupplierId): Promise<Supplier | undefined>;
   now(): Date;
 }
 
@@ -89,6 +90,12 @@ export async function applyToLines(
     return [];
   });
   const drift = supplierDrift(history);
+  const supplier = await deps.getSupplier(po.supplierId).catch((error: unknown) => {
+    logFailure("plan.supplier_unread", po.supplierId, error);
+    return undefined;
+  });
+  /** Days the plan adds to a promise, for a supplier it is set to trust only past their promise. */
+  const usualDelay = supplier?.planOn === "predicted" ? Math.max(0, drift?.days ?? 0) : 0;
   // Read before the first write, so a failed read moves nothing.
   const redated = lines.filter(({ key }) =>
     changes.some((c) => c.lineKey === key && c.kind === "ship_date"),
@@ -123,12 +130,14 @@ export async function applyToLines(
       if (graph.truncated) cut.push(line.key);
       releasesOf = graph.releases;
       const from = addDays(next.promised, -slipDays);
+      // From the first promise to the likely arrival, so the usual delay counts once however often they slip.
+      const planned = addDays(next.promised, usualDelay);
       const moves = lineSlip({ key: line.key, from, to: next.promised, blocks }, graph.items);
       // The work moves by the days past the room; people read the date the supplier had promised.
       slip = moves && { ...moves, from: line.promised ?? from };
       for (const { key, oldDue } of slip?.affected ?? []) {
         const seen = await deps.getDelay(key);
-        delays.set(key, delayItem(seen, oldDue, { key: line.key, from, to: next.promised }));
+        delays.set(key, delayItem(seen, oldDue, { key: line.key, from, to: planned }));
       }
       // Another late part may already have moved an item this far; then there is nothing to tell.
       if (slip) {
@@ -168,7 +177,8 @@ export async function applyToLines(
       poNumber: po.poNumber,
       lineNo: line.lineNo,
       partNumber: line.partNumber,
-      supplier: await deps.supplierName(po),
+      supplier: supplier?.name ?? po.supplierId,
+      usualDelay,
       quote,
       channel,
     };

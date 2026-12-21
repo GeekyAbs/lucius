@@ -5,6 +5,7 @@
  * comments themselves, so nothing here needs a machine-readable block.
  */
 
+import type { Dispute } from "@lucius/domain";
 import { adf, type AdfDoc, type Inline } from "../jira/comment.ts";
 
 /** Free text for prose: one line, no backticks, so it cannot open a fence. */
@@ -55,6 +56,27 @@ export const askComment = (input: {
       `Request for ${input.lineKeys.join(", ")} ${input.status}`,
       ...by(input.actor),
       ` at ${input.decidedAt}.`,
+    ],
+  ]);
+
+/** The internal note that records who reported a wrong or short delivery. */
+export const deliveryComment = (input: {
+  line: string;
+  dispute: Dispute;
+  ordered: number;
+  emailed: boolean;
+  actor?: string;
+}): AdfDoc =>
+  adf([
+    [
+      `${input.line}: ${input.dispute.usable} of ${input.ordered} arrived usable, reported`,
+      ...by(input.actor),
+      `. Problem: ${oneLine(input.dispute.problem)}.`,
+    ],
+    [
+      input.emailed
+        ? "The supplier was asked when the rest ships."
+        : "The supplier has not been asked yet. That happens once this order may be emailed again.",
     ],
   ]);
 
