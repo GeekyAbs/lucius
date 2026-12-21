@@ -1,11 +1,10 @@
 import { invoke as bridgeInvoke } from "@forge/bridge";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { failure } from "./words.ts";
 import type { ResolverInput, ResolverName, ResolverOutput } from "@lucius/domain";
 
 export const invoke = <N extends ResolverName>(name: N, input: ResolverInput<N>) =>
   bridgeInvoke(name, input) as Promise<ResolverOutput<N>>;
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Loads once, again on `reload`, and drops an answer to an older request. */
 export function useLoad<N extends ResolverName>(
@@ -22,7 +21,7 @@ export function useLoad<N extends ResolverName>(
     let current = true;
     invoke(name, JSON.parse(key) as ResolverInput<N>).then(
       (loaded) => current && (setData(loaded), setError(null)),
-      (caught: unknown) => current && setError(message(caught)),
+      (caught: unknown) => current && setError(failure(caught)),
     );
     return () => {
       current = false;
@@ -48,7 +47,7 @@ export function useAction(onDone: (text: string) => void) {
         setResult({ ok: true, text });
         onDone(text);
       } catch (caught) {
-        setResult({ ok: false, text: message(caught) });
+        setResult({ ok: false, text: failure(caught) });
       } finally {
         running.current = false;
         setBusy(null);

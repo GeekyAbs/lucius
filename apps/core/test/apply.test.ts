@@ -313,7 +313,7 @@ describe("two late parts for one task", () => {
     expect(writes.comments.filter(({ key }) => key === "K2-7")).toHaveLength(1);
     const note = writes.comments.filter(({ key }) => key === "PRC-1").at(-1);
     expect(adfText(note!.body)).toContain(
-      "PRC-3 is now delayed, 2026-12-22 to 2026-12-29, with no work left to move",
+      "PRC-3 is now delayed, 2026-12-22 to 2026-12-29, with no dated work left to move",
     );
   });
 
@@ -324,6 +324,17 @@ describe("two late parts for one task", () => {
     expect(writes.due.get("K2-7")).toBe("2027-01-15");
     const last = writes.comments.filter(({ key }) => key === "K2-7").at(-1);
     expect(adfText(last!.body)).toContain("from 2027-01-12 to 2027-01-15 (+3 days)");
+  });
+
+  test("a task whose record cannot be saved stays put and is reported", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { deps, writes } = world();
+    deps.saveDelay = async (key) => {
+      if (key === "K2-7") throw new Error("kvs is down");
+    };
+    const summary = await applyReply(deps, both, "1", reply([ships("PRC-2", "2026-12-29")]));
+    expect(writes.due.has("K2-7")).toBe(false);
+    expect(summary).toMatchObject({ moved: ["K2-20"], failed: ["K2-7"] });
   });
 
   test("a task somebody re-planned moves from their date", async () => {

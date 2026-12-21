@@ -15,6 +15,20 @@ export const BuildAsk = z.object({
 });
 export type BuildAsk = z.infer<typeof BuildAsk>;
 
+/**
+ * The other open requests one email settles along with `ask`: same order, same question, same
+ * date. An order gets one email a day, so sending them apart would hold the rest back.
+ */
+export const sentAlongWith = (ask: BuildAsk, asks: readonly BuildAsk[]): BuildAsk[] =>
+  asks.filter(
+    (other) =>
+      other.lineKey !== ask.lineKey &&
+      other.status === "open" &&
+      other.poKey === ask.poKey &&
+      other.playbook === ask.playbook &&
+      other.askFor === ask.askFor,
+  );
+
 /** When a part is needed: the first dated item it blocks. */
 export const earliestDue = (dues: readonly (IsoDate | null)[]): IsoDate | null =>
   dues

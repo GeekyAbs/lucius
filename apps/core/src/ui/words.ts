@@ -198,3 +198,10 @@ export function scaleFor(
   return { start, end, at, ticks: ticks.filter((_, i) => i % every === 0) };
 }
 export type Scale = ReturnType<typeof scaleFor>;
+
+/** What went wrong, without the words Forge puts in front of our own sentence. */
+export const failure = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)).replace(
+    /^There was an error invoking the function - /,
+    "",
+  );

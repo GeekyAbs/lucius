@@ -202,9 +202,10 @@ modules:
       function: decide-build-ask-fn
       actionVerb: TRIGGER
       description: |
-        Send or dismiss the request Lucius drafted when the build moved: ship a
-        line sooner, or take more time. Sending posts a PUBLIC comment the
-        supplier sees. Set confirmDecision only after the buyer decided.
+        Send or dismiss the request Lucius drafted when the build moved. Sending
+        posts a PUBLIC comment for every line on the order with the same playbook
+        and askFor date (alsoSent). Set confirmDecision only after the buyer
+        decided.
       inputs:
         lineKey:
           title: PO line key
@@ -346,7 +347,8 @@ modules:
         - confirm-review-card only for an explicit buyer decision on a card id they gave you:
           confirmed, corrected (with the right value) or dismissed.
         - decide-build-ask only for an explicit buyer decision to send or dismiss a request listed in
-          openAsks by explain-slip. Sending emails the supplier.
+          openAsks by explain-slip. Sending emails the supplier, and the same email covers the other lines
+          on that order with the same playbook and askFor: name them before sending.
         - set-chase-autonomy only when the user says who should chase a supplier; repeat the supplier and
           the setting back first, because "lead" lets Lucius email them without asking.
 

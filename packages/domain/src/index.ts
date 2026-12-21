@@ -37,7 +37,7 @@ export {
 } from "./primitives/ids.ts";
 export { PROPERTY, reviewCardId, storageKey } from "./keys.ts";
 export { ItemDelay, delayItem } from "./model/delay.ts";
-export { BuildAsk, buildAsk, earliestDue } from "./model/ask.ts";
+export { BuildAsk, buildAsk, earliestDue, sentAlongWith } from "./model/ask.ts";
 export {
   ChaseState,
   ConfirmLink,

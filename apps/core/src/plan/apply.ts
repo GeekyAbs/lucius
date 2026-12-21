@@ -162,12 +162,15 @@ export async function applyToLines(
       channel,
     };
     for (const item of slip.affected) {
+      const delay = delays.get(item.key);
+      delays.delete(item.key);
       try {
+        // Before the date: a moved item without a record would have its delay counted again.
+        if (delay) await deps.saveDelay(item.key, delay);
         await deps.setDue(item.key, item.newDue);
         moved.push(item.key);
       } catch (error) {
         failed.push(item.key);
-        delays.delete(item.key);
         logFailure("plan.redate_failed", item.key, error);
         continue;
       }
@@ -175,6 +178,7 @@ export async function applyToLines(
         logFailure("plan.note_failed", item.key, error);
       });
     }
+    // What is left did not move, but this line now holds it up too.
     for (const [key, delay] of delays) {
       await deps.saveDelay(key, delay).catch((error: unknown) => {
         logFailure("plan.delay_unsaved", key, error);

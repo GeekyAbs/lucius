@@ -3,6 +3,7 @@ import { IsoDate, LineSnapshot, type Part, type PartRisk } from "@lucius/domain"
 import {
   buildHeadline,
   chaseText,
+  failure,
   gap,
   knockOn,
   orderHeadline,
@@ -105,4 +106,12 @@ test("scaleFor keeps the axis labels to about six, so they never print over each
   expect(scale.ticks.length).toBeLessThanOrEqual(6);
   expect(scale.at(today)).toBeGreaterThan(0);
   expect(scale.at(far)).toBeLessThan(100);
+});
+
+test("a failed action shows our sentence, without Forge's prefix", () => {
+  const forge = new Error(
+    "There was an error invoking the function - PRC-17 was already chased in the last 24 hours.",
+  );
+  expect(failure(forge)).toBe("PRC-17 was already chased in the last 24 hours.");
+  expect(failure("offline")).toBe("offline");
 });

@@ -52,10 +52,18 @@ export async function sendAsk(
   deps: ChaseDeps,
   ask: BuildAsk,
   { po, line }: { po: PoProperty; line: LineSnapshot },
+  /** Requests for other lines that ask the same, see `sentAlongWith`. */
+  others: readonly { ask: BuildAsk; line: LineSnapshot }[] = [],
 ): Promise<{ commentId: string }> {
   const { poKey, playbook, askFor } = ask;
-  const sent = await sendChase(deps, { poKey, po, lines: [line], request: { playbook, askFor } });
-  await deps.saveAsk({ ...ask, status: "sent" });
+  const lines = [line, ...others.map((other) => other.line)];
+  const sent = await sendChase(deps, { poKey, po, lines, request: { playbook, askFor } });
+  // The email is out, so one failed save must neither stop the rest nor read as "not sent".
+  for (const each of [ask, ...others.map((other) => other.ask)]) {
+    await deps
+      .saveAsk({ ...each, status: "sent" })
+      .catch((error: unknown) => logFailure("reverse.ask_unsaved", each.lineKey, error));
+  }
   return sent;
 }
 
