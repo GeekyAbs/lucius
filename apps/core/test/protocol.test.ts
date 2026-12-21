@@ -48,7 +48,16 @@ describe("reviewComment", () => {
         decidedAt: "2026-12-18T10:00:00Z",
       }),
     ).toMatchObject({
-      content: [{ content: [{}, {}, { type: "mention", attrs: { id: "acc-1" } }, {}] }],
+      content: [
+        {
+          content: [
+            { text: "Review card card_1 confirmed" },
+            { text: " by " },
+            { type: "mention", attrs: { id: "acc-1" } },
+            { text: " at 2026-12-18T10:00:00Z." },
+          ],
+        },
+      ],
     });
   });
 

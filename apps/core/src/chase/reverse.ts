@@ -58,8 +58,11 @@ export async function sendAsk(
   const { poKey, playbook, askFor } = ask;
   const lines = [line, ...others.map((other) => other.line)];
   const sent = await sendChase(deps, { poKey, po, lines, request: { playbook, askFor } });
+  // The email is out, so one failed save must neither stop the rest nor read as "not sent".
   for (const each of [ask, ...others.map((other) => other.ask)]) {
-    await deps.saveAsk({ ...each, status: "sent" });
+    await deps
+      .saveAsk({ ...each, status: "sent" })
+      .catch((error: unknown) => logFailure("reverse.ask_unsaved", each.lineKey, error));
   }
   return sent;
 }

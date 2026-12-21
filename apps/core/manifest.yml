@@ -203,9 +203,9 @@ modules:
       actionVerb: TRIGGER
       description: |
         Send or dismiss the request Lucius drafted when the build moved. Sending
-        posts a PUBLIC comment the supplier sees, for every line on the order
-        with the same request (alsoSent). Set confirmDecision only after the
-        buyer decided.
+        posts a PUBLIC comment for every line on the order with the same playbook
+        and askFor date (alsoSent). Set confirmDecision only after the buyer
+        decided.
       inputs:
         lineKey:
           title: PO line key

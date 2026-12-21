@@ -461,13 +461,22 @@ async function decideBuildAsk(
   if (!ask) throw new ActionInputError(`No open request for ${lineKey}.`);
 
   const status = decision === "send" ? "sent" : "dismissed";
-  const others =
-    status === "sent"
-      ? sentAlongWith(ask, asks).flatMap((other) => {
-          const its = loaded.lines.find(({ key }) => key === other.lineKey);
-          return its && its.status !== "received" ? [{ ask: other, line: its }] : [];
-        })
+  const along = status === "sent" ? sentAlongWith(ask, asks) : [];
+  const alongKeys = along.map((other) => other.lineKey);
+  // loadPo lists lines as the app; only what this person can see goes into a public email.
+  const visible = new Set(
+    along.length > 0
+      ? (await deps.searchIssues(issuesByKeysJql(alongKeys), along.length)).issues.map(
+          ({ key }) => key,
+        )
+      : [],
+  );
+  const others = along.flatMap((other) => {
+    const its = loaded.lines.find(({ key }) => key === other.lineKey);
+    return its && its.status !== "received" && visible.has(its.key)
+      ? [{ ask: other, line: its }]
       : [];
+  });
   const alsoSent = others.map((other) => other.ask.lineKey);
   try {
     if (status === "sent") await sendAsk(deps.chase, ask, { po: loaded.po, line }, others);

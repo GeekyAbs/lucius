@@ -1034,6 +1034,41 @@ describe("decideBuildAsk", () => {
     ]);
   });
 
+  test("a line the buyer cannot see stays out of the email and the answer", async () => {
+    const lines = ["PRC-12", "PRC-13"].map((key, i) =>
+      line(key, { lineNo: i + 1, promised: "2026-12-24", predicted: null }),
+    );
+    // PRC-13 is on the order, but Jira does not show it to this person.
+    const { fake, actions } = world({ pos: { "PRC-1": { po, lines } } });
+    fake.chase.asks.set("PRC-13", BuildAsk.parse({ ...ask, lineKey: "PRC-13" }));
+
+    expect(await actions.decideBuildAsk(send)).toMatchObject({ ok: true, data: { alsoSent: [] } });
+    expect(fake.comments[0]?.body).not.toContain("Line 2:");
+    expect(fake.chase.asks.get("PRC-13")?.status).toBe("open");
+  });
+
+  test("a request that cannot be saved after the email does not undo the others", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const keys = ["PRC-12", "PRC-13"];
+    const { fake, actions } = world({
+      pos: {
+        "PRC-1": {
+          po,
+          lines: keys.map((key) => line(key, { promised: "2026-12-24", predicted: null })),
+        },
+      },
+      issues: [issue("PRC-1"), ...keys.map((key) => issue(key, { parent: { key: "PRC-1" } }))],
+    });
+    fake.chase.asks.set("PRC-13", BuildAsk.parse({ ...ask, lineKey: "PRC-13" }));
+    fake.deps.chase.saveAsk = async (entry) => {
+      if (entry.lineKey === "PRC-12") throw new Error("kvs is down");
+      fake.chase.asks.set(entry.lineKey, entry);
+    };
+
+    expect((await actions.decideBuildAsk(send)).ok).toBe(true);
+    expect(fake.chase.asks.get("PRC-13")?.status).toBe("sent");
+  });
+
   test("dismissing sends nothing", async () => {
     const { fake, actions } = world();
     await actions.decideBuildAsk({ ...send, decision: "dismiss" });

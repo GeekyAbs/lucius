@@ -179,7 +179,8 @@ function Ask({
       <p className="card-title">{askText(ask, supplier)}</p>
       <p className="subtle">
         The build moved, not the supplier: <IssueLink issueKey={ask.because.key} /> changed date.
-        {along.length > 0 && ` The email also asks for ${along.join(", ")}.`}
+        {along.length > 0 &&
+          ` One email covers ${along.join(", ")} too; dismissing leaves them open.`}
       </p>
       {canEdit && (
         <div className="actions">
