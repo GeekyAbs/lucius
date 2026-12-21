@@ -14,6 +14,7 @@ export function fakePlan(
   const writes = {
     lines: [] as LineSnapshot[],
     due: new Map<string, IsoDate>(),
+    releases: new Map<string, IsoDate>(),
     comments: [] as { key: string; body: AdfDoc; internal?: boolean }[],
     cards: [] as ReviewCard[],
     history: past,
@@ -29,6 +30,9 @@ export function fakePlan(
       if (!issue) throw new Error(`Jira 404 on ${key}`);
       byKey.set(key, { ...issue, fields: { ...issue.fields, duedate: due } });
       writes.due.set(key, due);
+    },
+    setReleaseDate: async (id, date) => {
+      writes.releases.set(id, date);
     },
     comment: async (key, body, internal) => {
       writes.comments.push({ key, body, ...(internal === undefined ? {} : { internal }) });

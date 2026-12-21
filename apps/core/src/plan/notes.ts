@@ -2,6 +2,7 @@ import {
   daysBetween,
   type AffectedItem,
   type Channel,
+  type ReleaseMove,
   type ReviewCard,
   type SlipResult,
 } from "@lucius/domain";
@@ -51,6 +52,7 @@ export interface ReplySummary {
   }[];
   /** Keys whose due date Lucius changed. */
   moved: string[];
+  releases: ReleaseMove[];
   /** Lines whose blocked chain was longer than Lucius walks; the rest needs a person. */
   cut: string[];
   cards: ReviewCard[];
@@ -73,6 +75,9 @@ export function poNote(summary: ReplySummary, channel: Channel = "reply"): AdfDo
       : "";
     const likely = predicted ? ` Going by past deliveries, more likely ${predicted}.` : "";
     rows.push([`${lineKey} is now ${status}${moved}.${likely}`]);
+  }
+  for (const { name, from, to } of summary.releases) {
+    rows.push([`Release ${name} moved from ${from} to ${to}.`]);
   }
   for (const card of summary.cards) {
     rows.push([

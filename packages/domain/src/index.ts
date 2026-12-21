@@ -63,6 +63,8 @@ export {
   planKindLabel,
 } from "./model/plan.ts";
 export type { BlockedItem } from "./model/plan.ts";
+export { releaseMoves } from "./model/release.ts";
+export type { Release, ReleaseMove } from "./model/release.ts";
 export { Part, PartRisk, WorkItem, byRisk, partRisk } from "./model/risk.ts";
 export {
   Channel,

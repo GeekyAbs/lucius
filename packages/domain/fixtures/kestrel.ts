@@ -219,11 +219,11 @@ export function kestrelWorld(today: IsoDate): World {
 
   const plan: z.input<typeof PlanItem>[] = [
     {
-      ref: "evt",
+      ref: "pvt",
       kind: "milestone",
-      summary: "EVT build",
-      team: "Electrical",
-      due: day(9),
+      summary: "PVT build",
+      team: "Mechanical",
+      due: day(62),
       blocks: [],
     },
     {
@@ -232,15 +232,15 @@ export function kestrelWorld(today: IsoDate): World {
       summary: "DVT build",
       team: "Electrical",
       due: day(35),
-      blocks: [],
+      blocks: ["pvt"],
     },
     {
-      ref: "pvt",
+      ref: "evt",
       kind: "milestone",
-      summary: "PVT build",
-      team: "Mechanical",
-      due: day(62),
-      blocks: [],
+      summary: "EVT build",
+      team: "Electrical",
+      due: day(9),
+      blocks: ["dvt"],
     },
     {
       ref: "motor-bringup",
@@ -568,7 +568,7 @@ export function kestrelWorld(today: IsoDate): World {
   return World.parse({
     seededOn: today,
     teams: Team.options,
-    release: { name: "1.0", releaseDate: day(80) },
+    release: { name: "1.0", releaseDate: day(64) },
     plan,
     suppliers,
     pos,

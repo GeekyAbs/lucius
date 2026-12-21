@@ -345,3 +345,75 @@ describe("two late parts for one task", () => {
     expect(writes.due.get("K2-7")).toBe("2027-02-04");
   });
 });
+
+describe("the release behind the work", () => {
+  const version = (over: Record<string, unknown> = {}) => ({
+    id: "10001",
+    name: "1.0",
+    releaseDate: "2027-01-14",
+    released: false,
+    ...over,
+  });
+  const withRelease = (over = {}) =>
+    jira.map((entry) =>
+      entry.key === "K2-20"
+        ? { ...entry, fields: { ...entry.fields, fixVersions: [version(over)] } }
+        : entry,
+    );
+  const slip = (date = "2026-12-29") => reply([change("ship_date", date, "later")]);
+
+  test("moves when the work lands after it, and the buyer reads both dates", async () => {
+    const { deps, writes } = fakePlan(withRelease());
+    await applyReply(deps, target, "1", slip());
+    expect(Object.fromEntries(writes.releases)).toEqual({ "10001": "2027-01-19" });
+    expect(adfText(writes.comments.at(-1)!.body)).toContain(
+      "Release 1.0 moved from 2027-01-14 to 2027-01-19.",
+    );
+  });
+
+  test("stays when the work still fits, or it is already out", async () => {
+    const already = [{ releaseDate: "2027-01-31" }, { released: true }, { archived: true }];
+    for (const over of already) {
+      const { deps, writes } = fakePlan(withRelease(over));
+      await applyReply(deps, target, "1", slip());
+      expect(writes.releases.size).toBe(0);
+    }
+  });
+
+  test("a second late line does not pull it back from where the first one put it", async () => {
+    const other = LineSnapshot.parse({ ...line, key: "PRC-3", lineNo: 2 });
+    const issues = [...withRelease(), issue("PRC-3", { issuelinks: blocks("K2-30") })];
+    issues.push(
+      issue("K2-30", { duedate: "2027-01-10", fixVersions: [version()] } as JiraIssue["fields"]),
+    );
+    const { deps, writes } = fakePlan(issues);
+    const second = Change.parse({ ...slip().result.changes[0]!, lineKey: "PRC-3" });
+    const both = reply([slip("2026-12-29").result.changes[0]!, second]);
+    await applyReply(deps, { ...target, lines: [line, other] }, "1", both);
+    expect(writes.releases.get("10001")).toBe("2027-01-19");
+  });
+
+  test("work Lucius could not re-date does not move the release", async () => {
+    const { deps, writes } = fakePlan(withRelease());
+    const { setDue } = deps;
+    deps.setDue = async (key, due) => {
+      if (key === "K2-20") throw new Error("Jira 403");
+      await setDue(key, due);
+    };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await applyReply(deps, target, "1", slip());
+    expect(writes.releases.size).toBe(0);
+    log.mockRestore();
+  });
+
+  test("a release Jira refuses to move is named for the buyer", async () => {
+    const { deps, writes } = fakePlan(withRelease());
+    deps.setReleaseDate = async () => {
+      throw new Error("Jira 403");
+    };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await applyReply(deps, target, "1", slip());
+    expect(adfText(writes.comments.at(-1)!.body)).toContain("Could not re-date: release 1.0.");
+    log.mockRestore();
+  });
+});

@@ -62,3 +62,18 @@ describe("kestrelWorld", () => {
     expect(problems).toEqual([]);
   });
 });
+
+test("one late EVT part reaches the release: the milestones follow each other", () => {
+  const blocks = new Map(world.plan.map((item) => [item.ref, item.blocks]));
+  expect(["evt", "dvt", "pvt"].map((ref) => blocks.get(ref))).toEqual([["dvt"], ["pvt"], []]);
+  const pvt = world.plan.find(({ ref }) => ref === "pvt")!;
+  expect(daysBetween(pvt.due, world.release.releaseDate)).toBe(2);
+});
+
+test("a plan item comes after everything it blocks, so its links can be made with it", () => {
+  const seen = new Set<string>();
+  for (const { ref, blocks } of world.plan) {
+    expect(blocks.filter((target) => !seen.has(target))).toEqual([]);
+    seen.add(ref);
+  }
+});
