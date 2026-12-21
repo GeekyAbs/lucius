@@ -10,8 +10,44 @@ const BUYER_ONLY: Partial<Record<Change["kind"], string>> = {
   substitution: "substitutions need a buyer",
 };
 
+/**
+ * Part of a line ships later: one question per line, about the last date. Only a person knows
+ * whether the build can start without the rest.
+ */
+function restShipsLater(applied: readonly Change[], lines: readonly LineSnapshot[]) {
+  const last = new Map<string, { change: Change; qty: number; until: IsoDate }>();
+  for (const change of applied) {
+    if (change.kind !== "backorder" || !change.value.until) continue;
+    const { qty, until } = change.value;
+    if (qty === 0) continue;
+    const promised = lines.find(({ key }) => key === change.lineKey)?.promised;
+    if (promised && daysBetween(promised, until) <= 0) continue;
+    const seen = last.get(change.lineKey);
+    if (!seen || daysBetween(seen.until, until) > 0) {
+      last.set(change.lineKey, { change, qty, until });
+    }
+  }
+  return [...last.values()]
+    .filter(
+      ({ change, until }) =>
+        !applied.some(
+          (other) =>
+            other.kind === "ship_date" &&
+            other.lineKey === change.lineKey &&
+            daysBetween(until, other.value) >= 0,
+        ),
+    )
+    .map(({ change, qty, until }) => ({
+      change: { ...change, kind: "ship_date" as const, value: until },
+      reasons: [`the last ${qty} ship on ${until}; accept if the build has to wait for them`],
+    }));
+}
+
 /** The code's call on a checked reply: what applies on its own, what waits for a buyer. */
-export function decide(changes: readonly Change[]): {
+export function decide(
+  changes: readonly Change[],
+  lines: readonly LineSnapshot[] = [],
+): {
   apply: Change[];
   review: { change: Change; reasons: string[] }[];
 } {
@@ -27,7 +63,7 @@ export function decide(changes: readonly Change[]): {
     if (reasons.length > 0) review.push({ change, reasons });
     else apply.push(change);
   }
-  return { apply, review };
+  return { apply, review: [...review, ...restShipsLater(apply, lines)] };
 }
 
 /**
