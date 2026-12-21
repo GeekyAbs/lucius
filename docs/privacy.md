@@ -16,7 +16,7 @@ If an admin connects Teamwork Graph, everyone on the site can search for orders 
 
 ## What suppliers receive
 
-Jira Service Management sends Lucius’s emails to the people on an order. They contain the order number, part numbers, quantities and dates. Most also have a link for each line to confirm or change its date, and anyone who has a link can answer for that line.
+Jira Service Management sends Lucius’s emails to the people on an order. They contain the order number, part numbers, quantities and dates. Most also have a link for each line, to confirm its date or give a new one. Anyone who has a link can answer for that line.
 
 ## What we can see
 

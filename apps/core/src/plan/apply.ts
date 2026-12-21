@@ -114,7 +114,11 @@ export async function applyToLines(
     const quote = channel === "link" ? null : (told?.evidence ?? null);
     const next = {
       ...changed,
-      predicted: predictDate(changed.promised, drift, today),
+      // Without the history, an unchanged date keeps the prediction it had.
+      predicted:
+        drift || changed.promised !== line.promised
+          ? predictDate(changed.promised, drift, today)
+          : line.predicted,
       said: { quote, channel, on: saidOn ?? today },
     };
     // Read the whole chain before writing anything, so a failed read moves nothing.

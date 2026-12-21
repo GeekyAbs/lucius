@@ -74,7 +74,7 @@ function Correction({
 /** Lucius does not write to the supplier when a buyer accepts, so say so where they wait for a yes. */
 function accepted(kind: ReviewCard["change"]["kind"]) {
   if (kind === "price" || kind === "substitution") {
-    return "Accepted, and the line is updated. The supplier has not been told: reply on this order.";
+    return "Accepted. The supplier has not been told: reply on this order.";
   }
   if (kind === "unit" || kind === "payment_terms") return "Accepted. The line stays as it is.";
   return "Accepted and applied.";
