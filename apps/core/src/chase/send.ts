@@ -58,7 +58,7 @@ export async function sendChase(
       }),
     );
     const contactName = supplier?.contacts[0]?.name;
-    const body = chaseText({
+    const english = chaseText({
       po,
       lines,
       today: IsoDate.parse(now.toISOString().slice(0, 10)),
@@ -66,6 +66,8 @@ export async function sendChase(
       ...(reason ? { reason } : {}),
       ...(request ? { request } : {}),
     });
+
+    const body = supplier ? await deps.reword(english, supplier) : english;
 
     // Counted before it is posted: a crash in between costs a day, not a second email.
     const keys = lines.map(({ line }) => line.key);

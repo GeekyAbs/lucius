@@ -42,6 +42,7 @@ export function fakeChase(
     getSupplier: async () => options.supplier,
     openCards: async () => options.cards ?? [],
     confirmUrl: async () => "https://confirm.example.com/public/x",
+    reword: async (body) => body,
     newToken: () => `token${(tokens += 1)}`,
     comment: async (key, body, isPublic) => {
       if (world.commentError) throw world.commentError;

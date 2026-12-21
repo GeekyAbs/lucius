@@ -22,6 +22,7 @@ import {
   saveLink,
   saveState,
 } from "./store.ts";
+import { reword } from "./wording.ts";
 
 /** Everything a chase touches, so tests run on an in-memory one. */
 export interface ChaseDeps {
@@ -36,6 +37,8 @@ export interface ChaseDeps {
   release(key: string): Promise<void>;
   getSupplier(id: SupplierId): Promise<Supplier | undefined>;
   openCards(poKey: string): Promise<ReviewCard[]>;
+  /** The email in the supplier's language and tone. Never fails: the original is the fallback. */
+  reword(body: AdfDoc, supplier: Supplier): Promise<AdfDoc>;
   confirmUrl(): Promise<string>;
   newToken(): string;
   comment(key: string, body: AdfDoc, isPublic: boolean): Promise<CommentResult>;
@@ -54,6 +57,7 @@ export const forgeChaseDeps: ChaseDeps = {
   release,
   getSupplier: (id) => expediterStore.getSupplier(id),
   openCards: (poKey) => expediterStore.openCards(poKey),
+  reword: (body, supplier) => reword(body, supplier),
   confirmUrl: () => webTrigger.getUrl("supplier-confirm"),
   newToken: () => randomBytes(32).toString("hex"),
   comment: addComment,
