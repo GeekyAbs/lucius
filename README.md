@@ -24,7 +24,7 @@ Buyers work from a panel on the order, a supply board and a daily digest. They c
 
 ## Why the model can’t break your plan
 
-The AI model only reads. These checks sit between its answer and your Jira data:
+The model that reads supplier replies can’t act on them. These checks sit between its answer and your Jira data:
 
 - **Code decides**: dates, slips and limits are tested TypeScript, not model output
 - **No quote, no change**: Lucius drops a change if its quote isn’t word for word in the email

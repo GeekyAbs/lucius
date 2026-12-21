@@ -4,13 +4,13 @@ Hardware teams plan prototype builds (engineering, design and production validat
 
 ## The supplier reply that everything serves
 
-For example, a supplier replies: _“Apologies, the motor controllers are held at customs, earliest ship is Friday the 30th, and we can only send 40 of the 60 this week.”_ Within seconds the PO line reads “40/60, ship 30 Jan” with that sentence beside it, two build tasks turn red, the EVT milestone slides four days on the timeline, and the build lead gets one comment naming the part, the supplier and the new date.
+For example, a supplier replies: _“Apologies, the motor controllers are held at customs, earliest ship is Friday the 29th, and we can only send 40 of the 60 this week.”_ Within seconds the PO line reads “40/60, ship 29 Jan” with that sentence beside it, two build tasks turn red, the EVT milestone slides four days on the timeline, and the build lead gets one comment naming the part, the supplier and the new date.
 
 Judges install the app themselves, so this has to work on a fresh site from real data paths, not a scripted demo.
 
 ## How a purchase order moves through Lucius
 
-Lucius repeats these seven steps for every order:
+An order that runs late can go through all seven steps:
 
 1. **Watch**: a schedule finds PO lines that are past due, unconfirmed, quiet longer than the supplier’s usual reply time, or due for a promised follow-up.
 2. **Chase**: a public comment on the PO request; JSM emails it to the supplier (a customer on the request), with one-click confirm buttons. Escalates by playbook, up to a phone call through Connect.
@@ -22,7 +22,7 @@ Lucius repeats these seven steps for every order:
 
 ## Features
 
-These features are built and work on a fresh site:
+These features work after the steps in `setup.md`. The scorecard, Rovo, Teamwork Graph and Connect each need the extra app or connection described there:
 
 - Playbooks as chase task types (confirm PO, check date holds, find late shipment, expedite, push out, resolve a wrong or short delivery), each with autonomy: agent leads, agent assists, off. Approval rules and a per-contact cap.
 - “Check back Thursday” becomes a scheduled follow-up on Thursday.

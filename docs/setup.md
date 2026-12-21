@@ -22,10 +22,10 @@ Lucius works on its own. Lucius Connect is an optional add-on that reaches outsi
 
 Lucius keeps purchase orders (POs) in a JSM space, which you create by hand because an app can’t:
 
-1. In Jira, select **Create space > Service management > General service management > Company-managed**.
-2. Give it any name and the key `PRC`.
-3. Open **Jira settings > Apps > Lucius**.
-4. Click **Load demo data**. The first time, Jira asks you to allow access: allow it, then click again.
+1. In Jira, select **Create space > Service management > General service management**, then **Use template**.
+2. Give it any name and the key `PRC`. If Jira asks for a type, choose **Company-managed**.
+3. Open **Jira settings > Marketplace apps > Lucius**.
+4. Click **Load demo data**. If Jira asks you to allow access, allow it and click again.
 
 In about a minute you have Kestrel Robotics, a fictional company nine days from its first robot build. It has a `K2` build space, 14 purchase orders from six suppliers and their delivery history, all dated from today.
 
@@ -60,7 +60,7 @@ Under **Supplier scorecard** on the Lucius page, pick a Confluence space and cli
 
 ## Turn on Lucius Connect
 
-Open **Jira settings > Apps > Lucius Connect**, choose the `PRC` project, switch on the features you want and click **Save settings**. Phone calls need a phone number. The shared app has none, so its page says calls aren’t set up.
+Open **Jira settings > Marketplace apps > Lucius Connect**, choose the `PRC` project, switch on the features you want and click **Save settings**. Phone calls need a phone number. The shared app has none, so its page says calls aren’t set up.
 
 ## Show orders in Search and Rovo
 

@@ -4,7 +4,7 @@ In this tour you play both sides: the supplier who slips and the buyer who has t
 
 ## Send a supplier’s bad news
 
-1. Open **Jira settings > Apps > Lucius** and find **Supplier replies to try**.
+1. Open **Jira settings > Marketplace apps > Lucius** and find **Supplier replies to try**.
 2. Next to “customs partial”, click **Send as supplier**.
 3. When the page shows what Lucius read, open the order KR-PO-2041 in your `PRC` space.
 
