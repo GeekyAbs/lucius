@@ -1142,6 +1142,8 @@ describe("asking the supplier to change the order", () => {
     const fake = world();
     expect((await send(fake, { request: "lead_time" })).ok).toBe(true);
     expect(fake.comments[0]!.body).toContain("current lead time");
+    expect(fake.comments[0]!.body).toContain("Reply to this email with the answer.");
+    expect(fake.comments[0]!.body).not.toMatch(/Confirm or change|Give a ship date/);
     expect(fake.chase.links.size).toBe(0);
   });
 
