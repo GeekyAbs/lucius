@@ -15,7 +15,7 @@ The call goes through the same checks as an email reply, and they shape the prom
 
 | Variable                                                                            | Meaning                                                                          |
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `call_kind`                                                                         | `late order`, `quote`, or `test` from the admin page.                            |
+| `call_kind`                                                                         | `late order` or `quote`, or `test` from the admin page's test button.            |
 | `supplier_name`, `contact_name`                                                     | Who is being called.                                                             |
 | `buyer_name`                                                                        | Who the assistant is calling for.                                                |
 | `line_details`                                                                      | Part, description and quantity; for a late order also line and promised date.    |

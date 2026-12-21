@@ -67,18 +67,26 @@ async function startCall(): Promise<Response> {
   });
 }
 
+const PORT = 5179;
+const ORIGIN = `http://localhost:${PORT}`;
+
 // The API key stays in this process; the page only gets the token for one call.
 export default defineConfig({
   root: import.meta.dirname,
-  server: { host: "localhost", port: 5179, strictPort: true },
+  server: { host: "localhost", port: PORT, strictPort: true },
   plugins: [
     {
       name: "start-call",
       configureServer(server) {
         server.middlewares.use("/start-call", (req, res) => {
           if (req.method !== "POST") return void res.writeHead(405).end();
+          // Another site open in the same browser must not start calls on our key.
+          if (req.headers.origin !== ORIGIN) return void res.writeHead(403).end();
           startCall()
-            .then(async (call) => res.writeHead(call.status).end(await call.text()))
+            .then(async (call) => {
+              const body = await call.text();
+              res.writeHead(call.status).end(body);
+            })
             .catch((err: unknown) => res.writeHead(500).end(String(err)));
         });
       },

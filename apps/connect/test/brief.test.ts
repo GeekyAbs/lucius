@@ -43,7 +43,7 @@ describe("callBrief", () => {
     expect(variables.line_details).toContain("promised 2026-12-19");
   });
 
-  test("the agent counts days in the supplier's time zone", () => {
+  test("passes the supplier's time zone to the agent", () => {
     expect(callBrief(request, "KR-PO-2046", lines, {}, "call").variables.system_timezone).toBe(
       "America/Chicago",
     );
