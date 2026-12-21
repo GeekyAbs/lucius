@@ -3,6 +3,7 @@ import {
   daysBetween,
   applyChanges,
   decide,
+  delayItem,
   predictDate,
   recordPromise,
   supplierDrift,
@@ -15,6 +16,7 @@ import {
   type CheckedReply,
   type HistoryEvent,
   type IssueKey,
+  type ItemDelay,
   type LineSnapshot,
   type PoProperty,
   type ReviewCard,
@@ -36,6 +38,9 @@ export interface PlanDeps {
   setDue(key: string, due: IsoDate): Promise<void>;
   /** `internal` set means a JSM request, where visibility is explicit; unset for plain issues. */
   comment(key: string, body: AdfDoc, internal?: boolean): Promise<void>;
+  /** What earlier late parts did to a build item. */
+  getDelay(key: string): Promise<ItemDelay | null>;
+  saveDelay(key: string, delay: ItemDelay): Promise<void>;
   saveCard(card: ReviewCard): Promise<void>;
   /** How late a line may ship since the build moved out, and whether we told the supplier. */
   pushOut(poKey: IssueKey, lineKey: IssueKey): Promise<{ until: IsoDate; offered: boolean } | null>;
@@ -100,6 +105,7 @@ export async function applyToLines(
     };
     // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;
+    const delays = new Map<string, ItemDelay>();
     if (slipDays > 0 && next.promised) {
       const [issue] = await deps.fetchIssues([line.key]);
       const blocks = issue ? blockedIssueKeys(issue) : [];
@@ -109,6 +115,18 @@ export async function applyToLines(
       const moves = lineSlip({ key: line.key, from, to: next.promised, blocks }, graph.items);
       // The work moves by the days past the room; people read the date the supplier had promised.
       slip = moves && { ...moves, from: line.promised ?? from };
+      for (const { key, oldDue } of slip?.affected ?? []) {
+        const seen = await deps.getDelay(key);
+        delays.set(key, delayItem(seen, oldDue, { key: line.key, from, to: next.promised }));
+      }
+      // Another late part may already have moved an item this far; then there is nothing to tell.
+      if (slip) {
+        const affected = slip.affected.map((item) => ({
+          ...item,
+          newDue: delays.get(item.key)?.due ?? item.newDue,
+        }));
+        slip = { ...slip, affected: affected.filter((item) => item.newDue !== item.oldDue) };
+      }
     }
 
     await deps.saveLine(next);
@@ -149,11 +167,17 @@ export async function applyToLines(
         moved.push(item.key);
       } catch (error) {
         failed.push(item.key);
+        delays.delete(item.key);
         logFailure("plan.redate_failed", item.key, error);
         continue;
       }
       await deps.comment(item.key, ownerNote(item, slip, cause)).catch((error: unknown) => {
         logFailure("plan.note_failed", item.key, error);
+      });
+    }
+    for (const [key, delay] of delays) {
+      await deps.saveDelay(key, delay).catch((error: unknown) => {
+        logFailure("plan.delay_unsaved", key, error);
       });
     }
   }

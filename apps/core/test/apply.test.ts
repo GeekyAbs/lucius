@@ -285,3 +285,52 @@ describe("a push-out we offered", () => {
     expect(adfText(note.body)).toContain("now ships 2026-12-31, not 2026-12-22");
   });
 });
+
+describe("two late parts for one task", () => {
+  const second = LineSnapshot.parse({ ...line, key: "PRC-3", lineNo: 2, partNumber: "MC-210" });
+  const both = { ...target, lines: [line, second] };
+  const world = () =>
+    fakePlan([...jira, issue("PRC-3", { issuelinks: blocks("K2-7") })], "2026-12-19T10:00:00.000Z");
+  const ships = (lineKey: string, value: string) =>
+    Change.parse({
+      lineKey,
+      kind: "ship_date",
+      value,
+      evidence: "everything ships late",
+      confidence: 0.9,
+    });
+
+  test("the same delay moves it once, not twice", async () => {
+    const { deps, writes } = world();
+    await applyReply(
+      deps,
+      both,
+      "1",
+      reply([ships("PRC-2", "2026-12-29"), ships("PRC-3", "2026-12-29")]),
+    );
+    expect(writes.due.get("K2-7")).toBe("2027-01-12");
+    expect(writes.due.get("K2-20")).toBe("2027-01-19");
+    expect(writes.comments.filter(({ key }) => key === "K2-7")).toHaveLength(1);
+    const note = writes.comments.filter(({ key }) => key === "PRC-1").at(-1);
+    expect(adfText(note!.body)).toContain(
+      "PRC-3 is now delayed, 2026-12-22 to 2026-12-29, with no work left to move",
+    );
+  });
+
+  test("a longer delay told later only adds the difference", async () => {
+    const { deps, writes } = world();
+    await applyReply(deps, both, "1", reply([ships("PRC-2", "2026-12-29")]));
+    await applyReply(deps, both, "2", reply([ships("PRC-3", "2027-01-01")]));
+    expect(writes.due.get("K2-7")).toBe("2027-01-15");
+    const last = writes.comments.filter(({ key }) => key === "K2-7").at(-1);
+    expect(adfText(last!.body)).toContain("from 2027-01-12 to 2027-01-15 (+3 days)");
+  });
+
+  test("a task somebody re-planned moves from their date", async () => {
+    const { deps, writes } = world();
+    await applyReply(deps, both, "1", reply([ships("PRC-2", "2026-12-29")]));
+    await deps.setDue("K2-7", IsoDate.parse("2027-02-01"));
+    await applyReply(deps, both, "2", reply([ships("PRC-3", "2026-12-25")]));
+    expect(writes.due.get("K2-7")).toBe("2027-02-04");
+  });
+});

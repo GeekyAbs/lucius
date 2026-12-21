@@ -30,6 +30,8 @@ export const storageKey = {
   /** `BuildAsk` for one line; a newer move of the build replaces it. */
   ask: (poKey: string, lineKey: string) => `ask:${poKey}:${lineKey}`,
   asksOf: (poKey: string) => `ask:${poKey}:`,
+  /** `ItemDelay` of one build item. */
+  itemDelay: (key: string) => `item-delay:${key}`,
   /** Claimed per Jira changelog entry, so a repeated event asks once. */
   planChange: (changelogId: string) => `plan-change:${changelogId}`,
   /** The line behind a confirm link. */

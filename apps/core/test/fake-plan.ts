@@ -1,4 +1,4 @@
-import type { HistoryEvent, IsoDate, LineSnapshot, ReviewCard } from "@lucius/domain";
+import type { HistoryEvent, IsoDate, ItemDelay, LineSnapshot, ReviewCard } from "@lucius/domain";
 import type { JiraIssue } from "../src/jira/client.ts";
 import type { AdfDoc } from "../src/jira/comment.ts";
 import type { PlanDeps } from "../src/plan/apply.ts";
@@ -10,6 +10,7 @@ export function fakePlan(
   past: readonly HistoryEvent[] = [],
 ) {
   const byKey = new Map(issues.map((issue) => [issue.key, issue]));
+  const delays = new Map<string, ItemDelay>();
   const writes = {
     lines: [] as LineSnapshot[],
     due: new Map<string, IsoDate>(),
@@ -24,7 +25,9 @@ export function fakePlan(
       writes.lines.push(line);
     },
     setDue: async (key, due) => {
-      if (!byKey.has(key)) throw new Error(`Jira 404 on ${key}`);
+      const issue = byKey.get(key);
+      if (!issue) throw new Error(`Jira 404 on ${key}`);
+      byKey.set(key, { ...issue, fields: { ...issue.fields, duedate: due } });
       writes.due.set(key, due);
     },
     comment: async (key, body, internal) => {
@@ -32,6 +35,10 @@ export function fakePlan(
     },
     saveCard: async (card) => {
       writes.cards.push(card);
+    },
+    getDelay: async (key) => delays.get(key) ?? null,
+    saveDelay: async (key, delay) => {
+      delays.set(key, delay);
     },
     pushOut: async (_poKey, lineKey) => writes.pushOuts.get(lineKey) ?? null,
     getHistory: async () => [...writes.history],
