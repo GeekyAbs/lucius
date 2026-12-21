@@ -202,10 +202,10 @@ modules:
       function: decide-build-ask-fn
       actionVerb: TRIGGER
       description: |
-        Send or dismiss the request Lucius drafted when the build moved: ship a
-        line sooner, or take more time. Sending posts a PUBLIC comment the
-        supplier sees, and covers every line on the order with the same
-        request; alsoSent lists them. Set confirmDecision only after the buyer decided.
+        Send or dismiss the request Lucius drafted when the build moved. Sending
+        posts a PUBLIC comment the supplier sees, for every line on the order
+        with the same request (alsoSent). Set confirmDecision only after the
+        buyer decided.
       inputs:
         lineKey:
           title: PO line key
