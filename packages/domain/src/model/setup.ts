@@ -51,7 +51,7 @@ export function setupChecks(site: {
       title: "Suppliers can reply by email",
       status: "manual",
       detail:
-        "Atlassian Administration > Apps > Sites > your site > Service Collection > Portal-only customers: turn on “Allow portal-only customers to get support in Jira Service Management”. Also check that Jira settings > System > Outgoing mail is on.",
+        "Atlassian Administration > Apps > Sites > your site > Service Collection > Portal-only customers: turn on “Allow customers to get support in Jira Service Management”. Also check that Jira settings > System > Outgoing mail is on.",
     },
     {
       id: "teamwork-graph",
