@@ -36,7 +36,7 @@ The **Setup** list on the Lucius page shows what is done and what is left to che
 
 The demo suppliers have made-up addresses. To play one from your own inbox, open the site to outside mail first:
 
-1. In **Atlassian Administration > Apps > Sites > your site > Service Collection > Portal-only customers**, turn on **Allow portal-only customers to get support in Jira Service Management**. Without it, Jira refuses mail from outside addresses.
+1. In **Atlassian Administration > Apps > Sites > your site > Service Collection > Portal-only customers**, turn on **Allow customers to get support in Jira Service Management**. Without it, Jira refuses mail from outside addresses.
 2. In **Jira settings > System > Outgoing mail**, check that mail is enabled. Forge demo sites start with it disabled.
 
 Then answer an order as its supplier:
