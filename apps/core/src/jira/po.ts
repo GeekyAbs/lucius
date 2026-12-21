@@ -88,8 +88,10 @@ export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
   const lines = onOrder.flatMap((issue) => toLine(issue) ?? []);
   const closedOn = new Map(
     onOrder.flatMap(({ key, fields }): [string, IsoDate][] => {
-      const day = IsoDate.safeParse(fields.statuscategorychangedate?.slice(0, 10));
-      return fields.status?.statusCategory?.key === "done" && day.success ? [[key, day.data]] : [];
+      // Jira answers in the site's time zone; every other date here is UTC.
+      const at = new Date(fields.statuscategorychangedate ?? "");
+      if (fields.status?.statusCategory?.key !== "done" || Number.isNaN(at.getTime())) return [];
+      return [[key, IsoDate.parse(at.toISOString().slice(0, 10))]];
     }),
   );
   return { po: po.data, lines, closedOn };
