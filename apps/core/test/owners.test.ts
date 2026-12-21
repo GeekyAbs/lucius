@@ -1,15 +1,19 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
-const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../src/jira/client.ts", () => ({
-  request,
-  getIssues: async (keys: string[]) =>
+const { request, getIssues } = vi.hoisted(() => ({
+  request: vi.fn(),
+  getIssues: vi.fn(async (keys: string[], _options: { asApp: boolean }) =>
     keys.map((key) => ({
       key,
       fields: {
         assignee: key === "PRC-1" ? { accountId: "acc-1", displayName: "Priya" } : null,
       },
     })),
+  ),
+}));
+vi.mock("../src/jira/client.ts", () => ({
+  request,
+  getIssues,
 }));
 const { owners } = await import("../src/jira/owners.ts");
 
@@ -25,6 +29,7 @@ test("a PO belongs to its assignee, else to the project lead", async () => {
     "PRC-3": { accountId: "acc-lead", name: "Sam" },
   });
   expect(request).toHaveBeenCalledTimes(1);
+  expect(getIssues).toHaveBeenCalledWith(["PRC-1", "PRC-2", "PRC-3"], { asApp: true });
 });
 
 test("a project whose lead cannot be read leaves only its unassigned POs without an owner", async () => {
