@@ -33,12 +33,10 @@ export const sameFacts = (original: string, reworded: string) =>
   numbers(original) === numbers(reworded) &&
   codes(original).every((code) => hasCode(reworded, code));
 
-/**
- * Sentences a text ends, at least. Short forms like "12 Stk. LD-360" end in a full stop too, so
- * in a rewording only a longer word, a number or a bracket before the stop counts.
- */
-const sentences = (text: string, reworded: boolean) =>
-  (text.match(reworded ? /(?:\p{L}{4,}|[\d)"'])[.!?](?=\s|$)/gu : /[.!?](?=\s|$)/g) ?? []).length;
+/** Sentences a text ends. The stop in "12 Stk. LD-360" belongs to a short form: a code follows it. */
+const sentences = (text: string) =>
+  (text.replace(/\p{L}{1,4}\.\s+(?=[A-Z0-9-]{2,}(?![a-z]))/gu, "").match(/[.!?](?=\s|$)/g) ?? [])
+    .length;
 const questions = (text: string) => (text.match(/[?？]/g) ?? []).length;
 
 function problem(originals: readonly string[], texts: unknown): string | null {
@@ -47,7 +45,7 @@ function problem(originals: readonly string[], texts: unknown): string | null {
     const text: unknown = texts[i];
     if (typeof text !== "string" || !text.trim()) return "an empty text";
     if (!sameFacts(original, text)) return "a number or code changed";
-    if (sentences(text, true) > Math.max(1, sentences(original, false))) return "a sentence added";
+    if (sentences(text) > Math.max(1, sentences(original))) return "a sentence added";
     if (questions(text) > questions(original)) return "a question added";
     if (/https?:|www\.|@/i.test(text) && !/https?:|www\.|@/i.test(original)) return "a link added";
     if (text.length > original.length * 3 + 60) return "a text far longer than the original";
