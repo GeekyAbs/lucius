@@ -1138,6 +1138,13 @@ describe("asking the supplier to change the order", () => {
     expect(fake.comments[0]!.body).toContain("Can you ship 20 of the 60 by 2026-12-24");
   });
 
+  test("a lead-time question changes nothing, so it carries no confirm link", async () => {
+    const fake = world();
+    expect((await send(fake, { request: "lead_time" })).ok).toBe(true);
+    expect(fake.comments[0]!.body).toContain("current lead time");
+    expect(fake.chase.links.size).toBe(0);
+  });
+
   test("days the buyer offers are the build's to lose, but only up to when it needs the part", async () => {
     const fake = world();
     await send(fake, { request: "push_out", askFor: "2027-01-20" });

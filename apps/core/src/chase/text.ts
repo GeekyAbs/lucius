@@ -42,7 +42,7 @@ function lineText(line: LineSnapshot, late: boolean): string {
 export function chaseText(input: {
   po: PoProperty;
   contactName?: string;
-  lines: readonly { line: LineSnapshot; url: string }[];
+  lines: readonly { line: LineSnapshot; url?: string }[];
   reason?: string;
   request?: SupplierRequest;
   today: IsoDate;
@@ -52,8 +52,7 @@ export function chaseText(input: {
   const rows = lines.map(({ line, url }): Inline[] => {
     const late = line.promised !== null && daysBetween(line.promised, today) > 0;
     const ask = late || !line.promised || request || line.status === "disputed";
-    // Their answer is a number of days, which the page behind the link does not take.
-    if (request?.kind === "lead_time") return [oneLine(lineText(line, late))];
+    if (!url) return [oneLine(lineText(line, late))];
     return [
       oneLine(lineText(line, late)),
       " ",
