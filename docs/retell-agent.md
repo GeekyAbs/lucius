@@ -45,7 +45,7 @@ Find out, for the parts above:
 1. The day they will ship. If there is a carrier status, mention it first and ask what happened.
 2. How many will ship that day. If it is not all of them, the day the rest will ship.
 3. What caused the delay.
-4. The carrier and tracking number, if the parts have already left.
+4. The carrier and tracking number, only if the ship date is today or earlier. Parts with a later date have not shipped yet, so say "will ship".
 
 Ask open questions, such as "What day will they ship?", so that the supplier says each date and number in their own words. If an answer is vague, such as "next week" or "soon", ask once for the exact day. If they do not have one, ask which day you should check back, and move on.
 
