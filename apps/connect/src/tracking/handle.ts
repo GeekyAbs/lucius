@@ -8,7 +8,7 @@ import {
   type TrackingStatus,
 } from "@lucius/domain";
 import { addComment } from "../jira/comment.ts";
-import { trackShipment, errorText, type TrackResult } from "../providers/tracking.ts";
+import { cleanNumber, trackShipment, errorText, type TrackResult } from "../providers/tracking.ts";
 import { normalizeTracking } from "./normalize.ts";
 import { claimRequest, markRequestDone, refuse, releaseRequest } from "../requests.ts";
 
@@ -67,7 +67,7 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
         lines.push(`Tracking ${ref.number} for ${ref.lineKey}: I cannot tell the carrier.`);
         continue;
       }
-      const id = `${carrier} ${ref.number.replace(/[\s-]/g, "")}`;
+      const id = `${carrier} ${cleanNumber(ref.number)}`;
       const lookup = lookups.get(id) ?? trackShipment(carrier, ref.number);
       lookups.set(id, lookup);
       const result = await lookup;

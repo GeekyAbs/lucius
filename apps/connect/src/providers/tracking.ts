@@ -38,6 +38,9 @@ const TrackResponse = z.object({
   data: z.object({ carrier: TrackingCarrier, results: z.array(TrackResult) }).optional(),
 });
 
+/** Suppliers write one number in many ways: spaces, dashes, lower case. */
+export const cleanNumber = (number: string) => number.replace(/[\s-]/g, "").toUpperCase();
+
 /** Asks the carrier (through shipmenttrackingapi.com) where one package is. */
 export async function trackShipment(
   carrier: TrackingCarrier,
@@ -46,7 +49,7 @@ export async function trackShipment(
   const key = process.env.SHIPMENT_TRACKING_API_KEY;
   if (!key) throw new Error("SHIPMENT_TRACKING_API_KEY is not set");
   // The provider wants the bare number: no spaces or dashes.
-  const trackingNumber = number.replace(/[\s-]/g, "");
+  const trackingNumber = cleanNumber(number);
 
   const res = await fetch(`${API}/v1/track`, {
     method: "POST",

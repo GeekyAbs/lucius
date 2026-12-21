@@ -81,7 +81,7 @@ describe("handleTrack", () => {
     tracking.trackShipment.mockResolvedValue({ status: "in_transit", events: [] });
     const both = [
       { lineKey: "PRC-12", carrier: "ups", number: "1Z999AA10123456784" },
-      { lineKey: "PRC-13", carrier: "ups", number: "1Z 999 AA1 01 2345 6784" },
+      { lineKey: "PRC-13", carrier: "ups", number: "1z 999 aa1 01 2345 6784" },
     ];
     await handleTrack("PRC-1", { ...(request as object), tracking: both } as never);
     expect(tracking.trackShipment).toHaveBeenCalledTimes(1);
