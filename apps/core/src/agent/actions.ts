@@ -635,7 +635,11 @@ async function needsMe(
   actor: string | undefined,
 ): Promise<{ orders: number; sections: DigestSection[] }> {
   if (!actor) throw new ActionInputError("Lucius cannot tell who is asking.");
-  return whatNeedsMe({ ...deps.survey, chase: deps.chase }, actor);
+  return whatNeedsMe(
+    { ...deps.survey, chase: deps.chase },
+    actor,
+    async (keys) => new Set((await deps.getIssues(keys)).map(({ key }) => key)),
+  );
 }
 
 /** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */
