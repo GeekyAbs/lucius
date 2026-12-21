@@ -152,18 +152,6 @@ function makeWorld(options: WorldOptions = {}) {
     getIssue: async (key) => requireIssue(key),
     searchIssues: async (jql): Promise<SearchResult> => {
       searches.push(jql);
-      const batch = /^key in \((.*)\)$/.exec(jql);
-      if (batch?.[1]) {
-        const keys = batch[1].split(",").map((key) => key.trim());
-        return {
-          issues: keys
-            .map((key) => issues.get(key))
-            .filter((entry): entry is JiraIssue => entry !== undefined),
-          isLast: true,
-          truncated: false,
-        };
-      }
-
       // Every issue, Lucius or not: the action has to sort out which are PO lines.
       return {
         issues: [...issues.values()],
@@ -171,6 +159,7 @@ function makeWorld(options: WorldOptions = {}) {
         truncated: options.truncated ?? false,
       };
     },
+    getIssues: async (keys) => keys.flatMap((key) => issues.get(key) ?? []),
     addComment,
     blockedBuildKeys: async (lineKey) => blockedIssueKeys(requireIssue(lineKey)),
     canAddComments: async () => options.canAdd ?? true,
@@ -1255,4 +1244,9 @@ test("needsMe needs a person, and answers for them", async () => {
   const mine = await needsMe({}, { principal: { accountId: "buyer" } });
   expect(mine).toMatchObject({ ok: true, data: { orders: 1 } });
   expect(JSON.stringify(mine)).toContain("ship_date on PRC-12");
+
+  // An order behind issue security: the app reads it, this person may not.
+  fake.deps.getIssues = async () => [];
+  const hidden = await needsMe({}, { principal: { accountId: "buyer" } });
+  expect(hidden).toEqual({ ok: true, data: { orders: 0, sections: [] } });
 });

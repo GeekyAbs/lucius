@@ -5,6 +5,7 @@ import {
   canAddComments,
   canEditIssue,
   getIssue,
+  getIssues,
   searchIssues,
   type CommentResult,
   type JiraIssue,
@@ -27,6 +28,8 @@ import { expediterStore, type ExpediterStore } from "./storage.ts";
 export interface ExpediterDeps {
   loadPo(issueKey: string): Promise<Pick<LoadedPo, "po" | "lines"> | null>;
   getIssue(key: string): Promise<JiraIssue>;
+  /** The ones this person can see. */
+  getIssues(keys: readonly string[]): Promise<JiraIssue[]>;
   searchIssues(jql: string, maxResults?: number): Promise<SearchResult>;
   addComment(key: string, body: string | AdfDoc, isPublic?: boolean): Promise<CommentResult>;
   blockedBuildKeys(lineKey: string): Promise<string[]>;
@@ -55,6 +58,7 @@ export const forgeDeps: ExpediterDeps = {
     return loadPo(issueKey);
   },
   getIssue,
+  getIssues: (keys) => getIssues(keys),
   searchIssues,
   addComment,
   blockedBuildKeys,

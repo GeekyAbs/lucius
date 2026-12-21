@@ -5,13 +5,14 @@ import { expediterStore } from "../agent/storage.ts";
 import { getAsks, getState } from "../chase/store.ts";
 import { forgeConnectDeps } from "../connect/deps.ts";
 import { requestFromBuyer } from "../connect/request.ts";
-import { searchIssues } from "../jira/client.ts";
+import { getIssues, searchIssues } from "../jira/client.ts";
 import { connectMarker } from "../jira/po.ts";
 import { handle } from "../resolve.ts";
 import { getBoard, getBuildPanel, getPoPanel, type PanelDeps } from "./views.ts";
 
 const deps: PanelDeps = {
   search: (jql, max, properties) => searchIssues(jql, max, properties ? { properties } : {}),
+  getIssues: (keys, properties) => getIssues(keys, properties ? { properties } : {}),
   getSupplier: (id) => expediterStore.getSupplier(id),
   getHistory: (id) => expediterStore.getHistory(id),
   openCards: (poKey) => expediterStore.openCards(poKey),

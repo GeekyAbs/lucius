@@ -39,6 +39,7 @@ interface JiraIssueFields {
   parent?: { key: string; fields?: JiraIssueFields };
   subtasks?: { key: string; fields?: JiraIssueFields }[];
   resolution?: { name?: string } | null;
+  statuscategorychangedate?: string | null;
   [customField: `customfield_${string}`]: unknown;
 }
 
@@ -69,6 +70,7 @@ const ISSUE_FIELDS = [
   "parent",
   "subtasks",
   "resolution",
+  "statuscategorychangedate",
 ] as const;
 
 interface RequestOptions {
@@ -152,6 +154,38 @@ export async function searchIssues(
     ...(nextPageToken ? { nextPageToken } : {}),
     truncated: !isLast,
   };
+}
+
+/** Most keys Jira takes in one bulk read. */
+const BULK_KEYS = 100;
+
+/**
+ * Issues by key, in the order asked; ones that are gone or hidden are left out. Not a search:
+ * `key in (...)` lags behind writes, and finds nothing at all for keys a deleted space had before.
+ * https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-bulkfetch-post
+ */
+export async function getIssues(
+  keys: readonly string[],
+  { asApp = false, properties }: { asApp?: boolean; properties?: string[] } = {},
+): Promise<JiraIssue[]> {
+  const wanted = [...new Set(keys.map((key) => key.toUpperCase()))];
+  const pages: Promise<{ issues?: JiraIssue[] }>[] = [];
+  for (let at = 0; at < wanted.length; at += BULK_KEYS) {
+    pages.push(
+      request("/rest/api/3/issue/bulkfetch", {
+        method: "POST",
+        body: {
+          issueIdsOrKeys: wanted.slice(at, at + BULK_KEYS),
+          fields: [...ISSUE_FIELDS],
+          ...(properties ? { properties } : {}),
+        },
+        asApp,
+      }),
+    );
+  }
+  const found = (await Promise.all(pages)).flatMap(({ issues }) => issues ?? []);
+  const byKey = new Map(found.map((issue) => [issue.key, issue]));
+  return wanted.flatMap((key) => byKey.get(key) ?? []);
 }
 
 export async function getIssue(

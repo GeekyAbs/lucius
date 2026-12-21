@@ -9,19 +9,19 @@ import {
   type Supplier,
   type SupplierId,
 } from "@lucius/domain";
-import type { SearchResult } from "../jira/client.ts";
-import { blockedIssueKeys, issuesByKeysJql } from "../jira/links.ts";
+import type { JiraIssue, SearchResult } from "../jira/client.ts";
+import { blockedIssueKeys } from "../jira/links.ts";
 import { toLine } from "../jira/po.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 
 const MAX_LINES = 300;
 const MAX_WORK = 300;
-/** Jira takes about this many keys in one `key in (...)`. */
-const KEYS_PER_SEARCH = 100;
 
 export interface PartDeps {
   /** Runs as the person looking, so nobody sees an issue here they cannot open. */
   search(jql: string, max: number, properties?: string[]): Promise<SearchResult>;
+  /** The same for issues known by key. */
+  getIssues(keys: readonly string[], properties?: string[]): Promise<JiraIssue[]>;
   getSupplier(id: SupplierId): Promise<Supplier | undefined>;
 }
 
@@ -33,29 +33,27 @@ export interface LoadedParts {
   truncated: boolean;
 }
 
-/** The PO lines a JQL query finds, each measured against the build work that waits on it. */
+/** The PO lines with these keys, or that a JQL query finds, each measured against the build work that waits on it. */
 export async function loadParts(
   deps: PartDeps,
-  jql: string,
+  source: string | readonly string[],
   target?: string,
 ): Promise<LoadedParts> {
-  const found = await deps.search(jql, MAX_LINES, [PROPERTY.line]);
-  const byKeys = async (keys: string[], properties?: string[]) => {
-    const pages = [];
-    for (let at = 0; at < keys.length; at += KEYS_PER_SEARCH) {
-      const slice = keys.slice(at, at + KEYS_PER_SEARCH);
-      pages.push(deps.search(issuesByKeysJql(slice), slice.length, properties));
-    }
-    return (await Promise.all(pages)).flatMap(({ issues }) => issues);
-  };
+  const found =
+    typeof source === "string"
+      ? await deps.search(source, MAX_LINES, [PROPERTY.line])
+      : {
+          issues: await deps.getIssues(source.slice(0, MAX_LINES), [PROPERTY.line]),
+          truncated: source.length > MAX_LINES,
+        };
 
   // Cancelled lines and lines outside an order are dropped below, so they must not use up the walk.
   const kept = found.issues.filter((issue) => issue.fields.parent && toLine(issue));
   const poKeys = [...new Set(kept.flatMap(({ fields }) => fields.parent?.key ?? []))];
   const roots = kept.flatMap(blockedIssueKeys);
   const [orders, work] = await Promise.all([
-    byKeys(poKeys, [PROPERTY.po]),
-    loadBlockedItems(roots, byKeys, MAX_WORK),
+    deps.getIssues(poKeys, [PROPERTY.po]),
+    loadBlockedItems(roots, (keys) => deps.getIssues(keys), MAX_WORK),
   ]);
 
   const pos = new Map<string, PoProperty>();

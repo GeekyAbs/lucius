@@ -1,6 +1,5 @@
 import { logFailure } from "../log.ts";
-import { request, searchIssues } from "./client.ts";
-import { issuesByKeysJql } from "./links.ts";
+import { getIssues, request } from "./client.ts";
 
 export interface Owner {
   accountId: string;
@@ -20,8 +19,7 @@ export async function owners(poKeys: readonly string[]): Promise<Map<string, Own
   const found = new Map<string, Owner>();
   if (poKeys.length === 0) return found;
   const leads = new Map<string, Owner | null>();
-  const { issues } = await searchIssues(issuesByKeysJql(poKeys), poKeys.length, { asApp: true });
-  for (const { key, fields } of issues) {
+  for (const { key, fields } of await getIssues(poKeys, { asApp: true })) {
     let owner = toOwner(fields.assignee);
     if (!owner) {
       const project = key.split("-")[0] ?? "";

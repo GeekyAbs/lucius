@@ -25,7 +25,7 @@ import {
 import type { ExpediterDeps } from "./deps.ts";
 import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
-import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
+import { blockingIssueKeys, openLinesJql } from "../jira/links.ts";
 import { whatNeedsMe, type DigestSection } from "../chase/digest.ts";
 import { sendAsk } from "../chase/reverse.ts";
 import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
@@ -177,7 +177,7 @@ async function slipForLine(
   const blocks = await deps.blockedBuildKeys(line.key);
   const { items, truncated } = await loadBlockedItems(
     blocks,
-    async (keys) => (await deps.searchIssues(issuesByKeysJql(keys), keys.length)).issues,
+    (keys) => deps.getIssues(keys),
     MAX_LISTED,
   );
   const slip = lineSlip({ key: line.key, from: line.promised, to: line.predicted, blocks }, items);
@@ -290,7 +290,7 @@ async function rememberPushOut(
   for (const line of lines) {
     const { items, truncated } = await loadBlockedItems(
       await deps.blockedBuildKeys(line.key),
-      async (keys) => (await deps.searchIssues(issuesByKeysJql(keys), keys.length)).issues,
+      (keys) => deps.getIssues(keys),
       MAX_LISTED,
     );
     // Without the whole chain the first need is a guess.
@@ -334,14 +334,7 @@ async function chasePo(
     .map((line) => line.key);
   // loadPo lists lines as the app; keep only the ones the user can see before they go public.
   const wanted = requested.length > 0 ? requested : openKeys;
-  const visible =
-    wanted.length > 0
-      ? new Set(
-          (await deps.searchIssues(issuesByKeysJql(wanted), wanted.length)).issues.map(
-            (issue) => issue.key,
-          ),
-        )
-      : new Set<string>();
+  const visible = new Set<string>((await deps.getIssues(wanted)).map(({ key }) => key));
   const hidden = requested.filter((key) => !visible.has(key));
   if (hidden.length > 0) {
     throw new ActionInputError(`These lines are not on ${poKey}: ${hidden.join(", ")}`);
@@ -545,13 +538,7 @@ async function decideBuildAsk(
   const along = status === "sent" ? sentAlongWith(ask, asks) : [];
   const alongKeys = along.map((other) => other.lineKey);
   // loadPo lists lines as the app; only what this person can see goes into a public email.
-  const visible = new Set(
-    along.length > 0
-      ? (await deps.searchIssues(issuesByKeysJql(alongKeys), along.length)).issues.map(
-          ({ key }) => key,
-        )
-      : [],
-  );
+  const visible = new Set<string>((await deps.getIssues(alongKeys)).map(({ key }) => key));
   const others = along.flatMap((other) => {
     const its = loaded.lines.find(({ key }) => key === other.lineKey);
     return its && its.status !== "received" && visible.has(its.key)
@@ -648,7 +635,11 @@ async function needsMe(
   actor: string | undefined,
 ): Promise<{ orders: number; sections: DigestSection[] }> {
   if (!actor) throw new ActionInputError("Lucius cannot tell who is asking.");
-  return whatNeedsMe({ ...deps.survey, chase: deps.chase }, actor);
+  return whatNeedsMe(
+    { ...deps.survey, chase: deps.chase },
+    actor,
+    async (keys) => new Set((await deps.getIssues(keys)).map(({ key }) => key)),
+  );
 }
 
 /** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */

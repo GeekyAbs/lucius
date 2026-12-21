@@ -30,10 +30,6 @@ export const openPartsJql = (projectKey: string | null) =>
 /** Every PO line, received or not. */
 export const allLinesJql = () => "luciusLineStatus is not EMPTY ORDER BY key ASC";
 
-export function issuesByKeysJql(keys: readonly string[]): string {
-  return `key in (${keys.join(", ")})`;
-}
-
 function linkedKeys(issue: JiraIssue, side: "inward" | "outward"): string[] {
   const keys = new Set<string>();
   for (const link of issue.fields.issuelinks ?? []) {

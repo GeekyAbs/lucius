@@ -1,4 +1,4 @@
-import { storageKey, tooSoon, type DueLine, type BuildAsk } from "@lucius/domain";
+import { storageKey, tooSoon, type IssueKey, type DueLine, type BuildAsk } from "@lucius/domain";
 import { inBatches } from "../batch.ts";
 import { logFailure } from "../log.ts";
 import { verb } from "../plan/notes.ts";
@@ -97,11 +97,15 @@ function digestSections(pos: readonly DigestPo[], now: Date): DigestSection[] {
 export async function whatNeedsMe(
   deps: SurveyDeps,
   accountId: string,
+  /** Those of the orders this person can open. The survey reads as the app, which sees more. */
+  visible: (keys: IssueKey[]) => Promise<ReadonlySet<string>>,
 ): Promise<{ orders: number; sections: DigestSection[] }> {
   const open = await deps.openPoKeys();
   const owners = await deps.owners(open);
   const mine = open.filter((key) => owners.get(key)?.accountId === accountId);
-  const found = await inBatches(mine, async (poKey) => {
+  const seen = await visible(mine);
+  const allowed = mine.filter((key) => seen.has(key));
+  const found = await inBatches(allowed, async (poKey) => {
     try {
       const po = await surveyPo(deps, poKey);
       return po ? [{ ...po, asks: await openAsks(deps, po) }] : [];

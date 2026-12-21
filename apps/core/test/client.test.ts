@@ -7,7 +7,7 @@ vi.mock("@forge/api", () => ({
   authorize: () => ({ onJiraIssue: () => ({}) }),
 }));
 
-const { request } = await import("../src/jira/client.ts");
+const { getIssues, request } = await import("../src/jira/client.ts");
 
 beforeEach(() => {
   asApp.mockReset();
@@ -40,4 +40,30 @@ test("a user request parses its JSON body", async () => {
     path,
     expect.objectContaining({ method: "POST", body: '{"a":1}' }),
   );
+});
+
+test("known issues are read by key, not searched for, and come back in the order asked", async () => {
+  const issue = (key: string) => ({ id: key, key, fields: {} });
+  asApp.mockResolvedValueOnce(
+    reply(200, JSON.stringify({ issues: [issue("K2-4"), issue("PRC-2")], issueErrors: [] })),
+  );
+  const found = await getIssues(["PRC-2", "K2-9", "k2-4", "PRC-2"], {
+    asApp: true,
+    properties: ["lucius.line"],
+  });
+  expect(found.map(({ key }) => key)).toEqual(["PRC-2", "K2-4"]);
+  const [path, init] = asApp.mock.calls[0] as [string, { body: string }];
+  expect(path).toBe("/rest/api/3/issue/bulkfetch");
+  expect(JSON.parse(init.body)).toMatchObject({
+    issueIdsOrKeys: ["PRC-2", "K2-9", "K2-4"],
+    properties: ["lucius.line"],
+  });
+});
+
+test("more than a hundred keys go in several reads, none in no read at all", async () => {
+  asUser.mockResolvedValue(reply(200, '{"issues":[]}'));
+  await getIssues(Array.from({ length: 101 }, (_, n) => `K2-${n + 1}`));
+  expect(asUser).toHaveBeenCalledTimes(2);
+  await getIssues([]);
+  expect(asUser).toHaveBeenCalledTimes(2);
 });
