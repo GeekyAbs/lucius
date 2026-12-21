@@ -58,6 +58,8 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
 
   const lines: string[] = [];
   let failures = 0;
+  // One number can cover several lines, and every lookup spends the monthly quota.
+  const lookups = new Map<string, ReturnType<typeof trackShipment>>();
   for (const ref of refs) {
     try {
       const carrier = ref.carrier ?? guessCarrier(ref.number);
@@ -65,7 +67,10 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
         lines.push(`Tracking ${ref.number} for ${ref.lineKey}: I cannot tell the carrier.`);
         continue;
       }
-      const result = await trackShipment(carrier, ref.number);
+      const id = `${carrier} ${ref.number}`;
+      const lookup = lookups.get(id) ?? trackShipment(carrier, ref.number);
+      lookups.set(id, lookup);
+      const result = await lookup;
       lines.push(`${ref.lineKey}: ${describe(ref.number, result)}`);
     } catch (err) {
       // One bad number must not throw away the others.

@@ -166,6 +166,29 @@ test("a backorder without a date or a parcel without a carrier may leave the fie
   ]);
 });
 
+test("a tracking number for the whole shipment counts for every line", () => {
+  const said = "UPS tracking 1Z999AA10123456784 covers all lines.";
+  const { result, dropped } = checkReaderOutput({
+    output: ReaderOutput.parse({
+      changes: [
+        {
+          lineRef: null,
+          kind: "tracking_number",
+          value: { carrier: "UPS", number: "1Z999AA10123456784" },
+          evidence: said,
+          confidence: 0.9,
+        },
+      ],
+      unclear: [],
+    }),
+    source: said,
+    lines,
+    today,
+  });
+  expect(result.changes.map(({ lineKey }) => lineKey)).toEqual(["PRC-12", "PRC-13"]);
+  expect(dropped).toEqual([]);
+});
+
 describe("a check-back that names no line", () => {
   const said = "Can you check back on December twenty eight?";
   const back = (value: string) =>
