@@ -173,7 +173,7 @@ describe("a check-back that names no line", () => {
       today,
     });
 
-  test("is about the whole order", () => {
+  test("is about every line we asked about", () => {
     const { result, dropped } = back("2026-12-28");
     expect(result.changes.map(({ lineKey, value }) => [lineKey, value])).toEqual([
       ["PRC-12", "2026-12-28"],

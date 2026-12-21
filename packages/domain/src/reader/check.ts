@@ -81,10 +81,10 @@ export function checkReaderOutput(input: {
       drop("evidence_not_in_source");
       continue;
     }
-    // "Check back on the 28th" is about the whole order; anything else must name its line.
-    const wholeOrder = extracted.kind === "check_back" && extracted.lineRef === null;
+    // "Check back on the 28th" is about every line we asked about; other changes must resolve to one.
+    const everyLine = extracted.kind === "check_back" && extracted.lineRef === null;
     const named = findLine(extracted.lineRef, input.lines);
-    const targets = wholeOrder ? input.lines : named ? [named] : [];
+    const targets = everyLine ? input.lines : named ? [named] : [];
     if (targets.length === 0) {
       drop("unknown_line");
       continue;

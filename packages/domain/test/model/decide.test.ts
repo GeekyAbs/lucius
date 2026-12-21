@@ -98,7 +98,7 @@ describe("the rest ships later", () => {
     expect(review).toEqual([
       {
         change: { ...rest, kind: "ship_date", value: "2027-01-05" },
-        reasons: ["the other 14 ship on 2027-01-05; accept if the build has to wait for them"],
+        reasons: ["the last 14 ship on 2027-01-05; accept if the build has to wait for them"],
       },
     ]);
   });
@@ -106,6 +106,26 @@ describe("the rest ships later", () => {
   test("no question when there is no date, or the line already moves that far", () => {
     expect(decide([change("backorder", { qty: 14, until: null })]).review).toEqual([]);
     expect(decide([rest, change("ship_date", "2027-01-05")]).review).toEqual([]);
+  });
+
+  test("several later dates are one question, about the last of them", () => {
+    const soon = change("backorder", { qty: 6, until: "2026-12-30" });
+    for (const changes of [
+      [soon, rest],
+      [rest, soon],
+    ]) {
+      const { apply, review } = decide(changes);
+      expect(apply).toEqual(changes);
+      expect(review.map((entry) => entry.change.value)).toEqual(["2027-01-05"]);
+    }
+  });
+
+  test("a date that itself waits for a buyer does not hide the question", () => {
+    const unsureDate = change("ship_date", "2027-01-08", 0.6);
+    expect(decide([unsureDate, rest]).review.map((entry) => entry.change.value)).toEqual([
+      "2027-01-08",
+      "2027-01-05",
+    ]);
   });
 
   test("an unsure backorder is one question, not two", () => {
