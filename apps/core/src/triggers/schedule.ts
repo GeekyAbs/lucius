@@ -1,3 +1,4 @@
+import { storageKey } from "@lucius/domain";
 import { digest, type DigestDeps } from "../chase/digest.ts";
 import { claim, release } from "../chase/store.ts";
 import { surveyDeps } from "../chase/survey-deps.ts";
@@ -39,16 +40,15 @@ export async function onWatch(_request?: unknown, context?: TriggerContext): Pro
   await syncQuietly();
 }
 
-const SCORECARD_RUN = "scorecard:weekly";
-
 /** Daily, so a week starts within a day and a page that failed is tried again the next. */
 export async function onScorecard(_request?: unknown, context?: TriggerContext): Promise<void> {
-  if (!inJira(context) || !(await claim(SCORECARD_RUN))) return;
+  const run = storageKey.scorecardRun();
+  if (!inJira(context) || !(await claim(run))) return;
   try {
     const result = await publishWeekly(weeklyScorecardDeps);
     console.log(JSON.stringify({ event: "scorecard.weekly", result }));
   } finally {
-    await release(SCORECARD_RUN);
+    await release(run);
   }
 }
 

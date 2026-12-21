@@ -44,7 +44,7 @@ describe("scheduled jobs", () => {
     expect(watch).toHaveBeenCalledOnce();
     expect(digest).toHaveBeenCalledOnce();
   });
-  test("two scorecard runs at once write one page, and a failed one lets the next try", async () => {
+  test("a scorecard run leaves a held claim alone, and lets go of its own when it fails", async () => {
     claim.mockResolvedValueOnce(false);
     await onScorecard({}, jira);
     expect(publishWeekly).not.toHaveBeenCalled();
