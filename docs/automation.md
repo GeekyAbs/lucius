@@ -29,6 +29,6 @@ To test the rule, send the “customs partial” reply from [the tour](tour.md).
 | `pending`   | isn’t confirmed by the supplier yet                    |
 | `confirmed` | is confirmed on its current date                       |
 | `partial`   | is confirmed for less than you ordered                 |
-| `delayed`   | has moved to a later date                              |
+| `delayed`   | has moved later than the plan has room for             |
 | `disputed`  | came wrong, broken or short, and the rest is still due |
 | `received`  | has arrived                                            |

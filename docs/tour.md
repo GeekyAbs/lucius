@@ -6,7 +6,7 @@ In this tour you play both sides: the supplier who slips and the buyer who has t
 
 1. Open **Jira settings > Apps > Lucius** and find **Supplier replies to try**.
 2. Next to “customs partial”, click **Send as supplier**.
-3. After about 20 seconds, open the order KR-PO-2041 in your `PRC` space.
+3. When the page shows what Lucius read, open the order KR-PO-2041 in your `PRC` space.
 
 The supplier wrote that the motor controllers are held at customs, that they ship on a later day, and that only 40 of 60 will come. The internal note on the order lists what Lucius did with that: the line has a new date, the build work behind it moved, and so did release 1.0.
 
@@ -33,7 +33,7 @@ Lucius writes the email. The order changes when the supplier answers, not before
 
 ## Move the build and let Lucius ask
 
-Pull the due date of a `K2` task forward by a week. Lucius finds the parts that task waits on and drafts a request to each supplier. The draft waits on the order for you to send or dismiss.
+Pull the due date of a `K2` task forward by a week. Lucius finds the parts that task waits on and drafts a request to each supplier. A supplier who is chased by Lucius gets that request right away; for the others, the draft waits on the order for you to send or dismiss.
 
 ## Ask the Expediter
 

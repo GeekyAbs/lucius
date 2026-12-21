@@ -4,7 +4,7 @@ Hardware teams plan prototype builds (engineering, design and production validat
 
 ## The supplier reply that everything serves
 
-A supplier replies: _“Apologies, the motor controllers are held at customs, earliest ship is Friday the 30th, and we can only send 40 of the 60 this week.”_ Within seconds the PO line reads “40/60, ship 30 Jan” with that sentence beside it, two build tasks turn red, the EVT milestone slides four days on the timeline, and the build lead gets one comment naming the part, the supplier and the new date.
+For example, a supplier replies: _“Apologies, the motor controllers are held at customs, earliest ship is Friday the 30th, and we can only send 40 of the 60 this week.”_ Within seconds the PO line reads “40/60, ship 30 Jan” with that sentence beside it, two build tasks turn red, the EVT milestone slides four days on the timeline, and the build lead gets one comment naming the part, the supplier and the new date.
 
 Judges install the app themselves, so this has to work on a fresh site from real data paths, not a scripted demo.
 

@@ -4,18 +4,19 @@ Lucius is two Forge apps. Everything that leaves Atlassian lives in the second o
 
 ## Lucius (core)
 
-| Piece             | Forge module                          | Does                                                                                                                   |
-| ----------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Reply reader      | `trigger` on comment created, `llm`   | Turns a supplier reply into changes with quotes and confidence                                                         |
-| Watcher           | `scheduledTrigger`                    | Chases due lines and pushes to Teamwork Graph hourly; emails each buyer a daily digest; adds the weekly scorecard page |
-| One-click confirm | static `webtrigger`                   | Opens a page from the chase email; its button confirms a line or sends a new ship date                                 |
-| PO panel          | `jira:issuePanel` (Custom UI)         | Each line against the day the build needs it, the supplier’s words, decisions, chase                                   |
-| Build-task panel  | `jira:issuePanel` (Custom UI)         | The parts a task waits on and how far each could push it                                                               |
-| Supply board      | `jira:projectPage`, `jira:globalPage` | Open parts by milestone, decisions waiting, suppliers                                                                  |
-| Admin             | `jira:adminPage`                      | Setup checklist, demo data, sample replies to send, Confluence scorecard, PO teams                                     |
-| Expediter         | `rovo:agent`, `action`, `rovo:skill`  | Answers “what’s at risk this week, and why?”; chases and confirms on request                                           |
-| MCP tools         | `rovo:mcp`                            | The same actions for Claude Code, Cursor and other MCP clients                                                         |
-| Teamwork Graph    | `graph:connector`, curated queries    | Pushes POs and suppliers into the graph; finds the teams behind affected work                                          |
+| Piece             | Forge module                          | Does                                                                                      |
+| ----------------- | ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Reply reader      | `trigger` on comment created, `llm`   | Turns a supplier reply into changes with quotes and confidence                            |
+| Watcher           | `scheduledTrigger`                    | Chases due lines and pushes to Teamwork Graph hourly; emails each buyer a daily digest    |
+| Weekly scorecard  | `scheduledTrigger`                    | Checks daily and adds a page for each new week, once an admin has published the first one |
+| One-click confirm | static `webtrigger`                   | Opens a page from the chase email; its button confirms a line or sends a new ship date    |
+| PO panel          | `jira:issuePanel` (Custom UI)         | Each line against the day the build needs it, the supplier’s words, decisions, chase      |
+| Build-task panel  | `jira:issuePanel` (Custom UI)         | The parts a task waits on and how far each could push it                                  |
+| Supply board      | `jira:projectPage`, `jira:globalPage` | Open parts by milestone, decisions waiting, suppliers                                     |
+| Admin             | `jira:adminPage`                      | Setup checklist, demo data, sample replies to send, Confluence scorecard, PO teams        |
+| Expediter         | `rovo:agent`, `action`, `rovo:skill`  | Answers “what’s at risk this week, and why?”; chases and confirms on request              |
+| MCP tools         | `rovo:mcp`                            | The same actions for Claude Code, Cursor and other MCP clients                            |
+| Teamwork Graph    | `graph:connector`, curated queries    | Pushes POs and suppliers into the graph; finds the teams behind affected work             |
 
 ## Lucius Connect (optional)
 

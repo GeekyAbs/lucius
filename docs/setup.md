@@ -12,7 +12,7 @@ You need site admin rights and an Atlassian Cloud site with these apps:
 
 ## Install the apps
 
-Lucius works on its own. Lucius Connect is an optional add-on that reaches outside Atlassian for tracking checks, news alerts and phone calls, and needs no keys from you.
+Lucius works on its own. Lucius Connect is an optional add-on that reaches outside Atlassian for tracking checks, news alerts and phone calls, and comes with its service keys built in.
 
 1. [Install Lucius in Jira](https://developer.atlassian.com/console/install/6243375d-5b24-439a-9f8d-943dd6b9adee?signature=AYABeBFCLNs2Sz8N3RyEXPumY1AAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBar9IN%2BIoTpHEDQZ66KcZZAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDL2WMWWr7RyDeJ%2BkkAIBEIA73WduRQ7qczqypsXlU%2FXe1w%2BsWXx%2BcrVPKtaeshDB%2FIiM%2BcfQmpG7hjC%2FQZVmLKHL2xWapQTzeu%2F%2FiyUAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFXJ1cWDi2LV02Koq5EkvsMAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMIy58d9lSUNrnC%2BVDAgEQgDun1ZbhegfKxLI2SQMUXIG5oU5swZd%2B9DwBHnuuS1jBRUS%2BY%2Ff17U%2BMPYOigTcSdDpFJB%2BD14KuviVLYgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEARRtOO4ElymIjkQs%2FoumbwYAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwKLqcEFTZvRGIAsIcCARCAO0UNBZ4x8PHMO44NJXHxtV1E045diSbgXYNU%2FyiHTAw8yOCP2TJFuHdbg8HBw7hJtR1hTya0pW%2FCG5yaAgAAAAAMAAAQAAAAAAAAAAAAAAAAAHrvwVvE6Lmfcyab9TZKwc3%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKOpJoack%2F7B4fyN8mru9REdzgv4%2BdVVBPWGhg9vyuntRRAuj7868%2F5kqb2lJYEdzKXP%2FAXCXnRIUBfZHoUtcqireI%3D&product=jira)
 2. For the scorecard, [install Lucius in Confluence](https://developer.atlassian.com/console/install/6243375d-5b24-439a-9f8d-943dd6b9adee?signature=AYABeG%2FNcp30G8D14bXIXGLPRRUAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBCiuu2cuIG2HMpoReO6JPhAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDMcpW8WvHJcvLxwtCAIBEIA7%2FUsFZ272hgwAkk%2BUQNyyFsupBtyorPB9MYmd0hyg7cEJfwCyZ36khYhq3n5jTGavb8XDtuG44H4JjZ0AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHaUcQs%2FaBN790WxkSSnqsGAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMW3mh5ggA51dA0dyCAgEQgDv2u%2F7R4te0C%2FmtoH4THp7vwLk372Hk5csYO%2BG%2BysKZBJiK4H7ZJBJM3KhD%2BFsqnbgHu0OlsdgPaeotyQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEASzT9OE4sETC5EYzz%2FEcw38AAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyxBYUSoQLy6BvLHewCARCAO%2BSXtpRx%2BkcCgzwNYHcVC2UFsmlrBmtp%2Brd8uDCcmG%2Bupcf31vMtpJwpj3NunuxNmiJ83l%2BH3q5Qq4G2AgAAAAAMAAAQAAAAAAAAAAAAAAAAAEE9OmAJD%2Fh%2Bolez9PJ2Tlf%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIWVANxPnhiDYYpU0pIMrp6LsmGhhO9PEEK3%2BQ33sAYcx7aRZ9HGeIJHJoSaBqN1Oa1Qkg16n61UtYysR1LtQs%2BSuw%3D&product=confluence) too
@@ -29,7 +29,7 @@ Lucius keeps purchase orders (POs) in a JSM space, which you create by hand beca
 
 In about a minute you have Kestrel Robotics, a fictional company nine days from its first robot build. It has a `K2` build space, 14 purchase orders from six suppliers and their delivery history, all dated from today.
 
-The **Setup** list on the Lucius page marks each step as done. You can now take [the tour](tour.md).
+The **Setup** list on the Lucius page shows what is done and what is left to check by hand. You can now take [the tour](tour.md).
 
 ## Let suppliers reply by email
 
@@ -83,6 +83,6 @@ The Expediter’s actions are also Model Context Protocol (MCP) tools:
 
 - Orders and suppliers come from the demo data. Lucius can’t import them from an ERP system or a spreadsheet yet.
 - Lucius reads the text of an email, not its attachments.
-- Jira keeps the key of a deleted space until you delete it from the trash too. Do that before you load the demo data again.
+- Jira keeps the key of a deleted space until you delete it from the trash too. To load the demo data again with fresh dates, do that and delete the old orders in `PRC` first.
 
 If something doesn’t work, see [support](support.md).

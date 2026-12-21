@@ -1,6 +1,6 @@
 # Lucius
 
-Lucius is the parts expediter for Jira. It chases late hardware suppliers from Jira Service Management, reads their replies, and moves every build task and release that depended on the part, telling each owner why. We built it for [Codegeist 2026](https://codegeist2026.devpost.com/).
+Lucius is the parts expediter for Jira. It chases late hardware suppliers from Jira Service Management, reads their replies, and moves the dated build tasks and releases that depended on the part, telling each owner why. We built it for [Codegeist 2026](https://codegeist2026.devpost.com/).
 
 - [Set it up on your site](docs/setup.md)
 - [Watch a late part move a build plan](docs/tour.md)
@@ -13,7 +13,7 @@ Hardware teams plan builds in Jira, but their parts come from suppliers who prom
 
 ## What Lucius does with a purchase order
 
-1. **Chases**: emails the supplier when a line is late, unconfirmed or due within five days, in their language, with a link to confirm or change each date
+1. **Chases**: emails the supplier when a line is late, unconfirmed or due within five days, in their language, with a link to confirm or change each date. You choose which suppliers Lucius may email by itself
 2. **Reads**: takes the new date, quantity, price, substitute part and other facts from the reply, each with the supplier’s exact words
 3. **Decides**: applies clear changes, and leaves prices, different parts and anything unsure for a buyer
 4. **Moves the plan**: re-dates the line and the work it blocks, up to the release, and tells every owner the reason
@@ -33,7 +33,7 @@ The AI model only reads. These checks sit between its answer and your Jira data:
 
 ## The two apps
 
-Everything that leaves Atlassian is in a second, optional app:
+Lucius calls no outside services. Anything that does is in a second, optional app:
 
 | App            | Runs on                                        | Does                                                                        |
 | -------------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
@@ -48,7 +48,7 @@ Everything that leaves Atlassian is in a second, optional app:
 
 ```bash
 just install
-just check-ci && just test
+just check-ci && just test && just build && just knip
 ```
 
 Lucius is available under the [MIT license](LICENSE).

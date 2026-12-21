@@ -22,17 +22,17 @@ Both apps use Forge LLM, Atlassian’s own service, which runs Claude models ins
 
 Each feature sends data to one service:
 
-| Feature         | Service                                                    | Data sent                                                                                             |
-| --------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Phone calls     | [Retell AI](https://www.retellai.com/legal/privacy-policy) | Supplier company, contact name and phone number, the buyer’s name, and the order details for the call |
-| Tracking checks | [Shipment Tracking API](https://shipmenttrackingapi.com)   | Carrier and tracking number                                                                           |
-| News alerts     | [Exa](https://exa.ai/privacy-policy)                       | A news search that names the supplier’s country, but no company                                       |
+| Feature         | Service                                                    | Data sent                                                                                                                                              |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Phone calls     | [Retell AI](https://www.retellai.com/legal/privacy-policy) | Supplier company, contact name and phone number, the buyer’s name, the order details for the call, and the IDs of the order, its lines and the request |
+| Tracking checks | [Shipment Tracking API](https://shipmenttrackingapi.com)   | Carrier and tracking number                                                                                                                            |
+| News alerts     | [Exa](https://exa.ai/privacy-policy)                       | A news search that names the supplier’s country, but no company                                                                                        |
 
 On every call, the assistant says it’s an AI. Retell deletes the recording and transcript about ten minutes after the call and keeps basic details such as time, length and cost. Lucius posts the transcript on the order in your site.
 
 ## How long data is kept
 
-Atlassian deletes the stored data 28 days after you uninstall an app, under its [data lifecycle for Forge storage](https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/). Work items, comments and Confluence pages that Lucius wrote stay in your site until you delete them.
+Atlassian deletes the data in Forge storage 28 days after you uninstall an app, under its [data lifecycle for Forge storage](https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/). What Lucius wrote into Jira and Confluence stays in your site until you delete it: work items, comments, pages, and a copy of the supplier records on the purchase order space, which Lucius Connect reads.
 
 ## What you’re responsible for
 
