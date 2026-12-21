@@ -67,6 +67,10 @@ function site({ msPerIssue = 0 } = {}) {
       );
     },
     createIssue: async (issue) => s.add(issue.projectKey, issue),
+    async linkBlocks(key, blocks) {
+      const issue = made.get(key);
+      if (issue) made.set(key, { ...issue, blocks });
+    },
     async createRequest(input) {
       const key = s.add("PRC", { summary: input.summary });
       s.requests.set(key, input);

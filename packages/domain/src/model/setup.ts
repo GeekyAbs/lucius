@@ -31,7 +31,7 @@ export function setupChecks(site: {
       title: "Procurement service space",
       status: status(site.procurement),
       detail:
-        "Create space > Service management > General service management > Company-managed, with the key PRC. Any name works.",
+        "Create space > Service management > General service management, with the key PRC. Any name works. If Jira asks, choose Company-managed.",
     },
     {
       id: "demo-data",
@@ -64,8 +64,7 @@ export function setupChecks(site: {
       id: "scorecard",
       title: "Supplier scorecard",
       status: status(site.scorecard),
-      detail:
-        "Install Lucius in Confluence too, then pick a space below and publish this week's page.",
+      detail: "Connect Lucius to Confluence, then pick a space below and publish this week's page.",
     },
   ];
 }

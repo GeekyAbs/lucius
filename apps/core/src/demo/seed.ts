@@ -142,8 +142,10 @@ async function planSteps(
         dueDate: item.due,
         labels: [planKindLabel(item.kind), teamLabel(item.team)],
         versionId,
-        blocks: blocked(item.blocks),
+        blocks: [],
       }),
+    // Business spaces have no link field on their create screen, and Jira drops it without an error.
+    complete: (key) => deps.linkBlocks(key, blocked(item.blocks)),
   }));
 
   const orders = world.pos.flatMap((po): Step[] => {
