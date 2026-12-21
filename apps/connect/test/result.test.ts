@@ -39,7 +39,6 @@ const finished = (over: object = {}) => ({
     { role: "agent", content: "Which day?" },
     { role: "user", content: "Can't say." },
   ],
-  public_log_url: "https://example.com/call",
   call_analysis: { call_summary: "Supplier was vague." },
   ...over,
 });
@@ -88,6 +87,12 @@ describe("onCallResult", () => {
         lines: [{ key: "PRC-12" }],
       }),
     );
+  });
+
+  test("puts the transcript on the order, since Retell does not keep it", async () => {
+    await deliver();
+    expect(said()).toContain("Assistant: Which day?\nSupplier: Can't say.");
+    expect(parseLuciusBlock(said())?.transcriptUrl).toBeNull();
   });
 
   test("tells the buyer what stayed unclear and what was left out", async () => {

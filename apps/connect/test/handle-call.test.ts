@@ -83,7 +83,7 @@ describe("handleCall", () => {
     expect(retell.createPhoneCall).toHaveBeenCalledTimes(1);
     expect(retell.createPhoneCall).toHaveBeenCalledWith(
       expect.objectContaining({
-        variables: expect.objectContaining({ call_purpose: expect.stringContaining("Chase") }),
+        variables: expect.objectContaining({ call_kind: "late order" }),
         metadata: { poKey: "PRC-1", requestId: "req_01", lineKeys: ["PRC-12"], source: "call" },
       }),
     );
@@ -96,9 +96,8 @@ describe("handleCall", () => {
 
     expect(retell.createPhoneCall).toHaveBeenCalledWith(
       expect.objectContaining({
-        variables: expect.objectContaining({
-          call_purpose: expect.stringContaining("Ask for a quote"),
-        }),
+        opening: expect.stringContaining("to ask for a quote"),
+        variables: expect.objectContaining({ call_kind: "quote" }),
       }),
     );
   });

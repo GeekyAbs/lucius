@@ -10,6 +10,8 @@ export interface CallInput {
   /** Also the Retell idempotency key: the same request never places two calls. */
   requestId: string;
   metadata: Record<string, unknown>;
+  /** The opening line comes from code, not from whoever edited the dashboard. */
+  opening: string;
   variables: Record<string, string>;
 }
 
@@ -25,13 +27,13 @@ export const missingRetellVariables = (): string[] =>
 
 /** Every variable the agent's prompt uses. Retell reads a missing one out as `{{name}}`. */
 const NO_VARIABLES = {
+  call_kind: "",
   po_number: "",
   supplier_name: "",
   contact_name: "",
   buyer_name: "the procurement team",
   reason: "",
   line_details: "",
-  call_purpose: "",
   tracking_number: "",
   tracking_status: "",
   last_event: "",
@@ -43,13 +45,9 @@ function isTimeout(err: unknown): boolean {
   return err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
 }
 
-/** Places one outbound call and returns its id. */
-export async function createPhoneCall(input: CallInput): Promise<{ callId: string }> {
-  const body = JSON.stringify({
-    from_number: required("RETELL_FROM_NUMBER"),
-    to_number: input.toNumber,
-    override_agent_id: required("RETELL_AGENT_ID"),
-    idempotency_key: input.requestId,
+/** The part of a call that is the same on the phone and in the demo's browser call. */
+export function callSettings(input: Omit<CallInput, "toNumber" | "requestId">) {
+  return {
     metadata: input.metadata,
     retell_llm_dynamic_variables: { ...NO_VARIABLES, ...input.variables },
     agent_override: {
@@ -60,12 +58,22 @@ export async function createPhoneCall(input: CallInput): Promise<{ callId: strin
         // Retell's own limits are an hour of talk and ten minutes of silence, all billed.
         max_call_duration_ms: 5 * 60_000,
         end_call_after_silence_ms: 30_000,
+        // Nobody agreed to be recorded. The webhook still brings the transcript, which goes on the PO.
+        data_storage_setting: "basic_attributes_only",
       },
-      retell_llm: {
-        // The opening line comes from code, not from whoever edited the dashboard.
-        begin_message: `Hi, this is Lucius, an AI assistant calling for {{buyer_name}} about purchase order {{po_number}}.`,
-      },
+      retell_llm: { begin_message: input.opening },
     },
+  };
+}
+
+/** Places one outbound call and returns its id. */
+export async function createPhoneCall(input: CallInput): Promise<{ callId: string }> {
+  const body = JSON.stringify({
+    ...callSettings(input),
+    from_number: required("RETELL_FROM_NUMBER"),
+    to_number: input.toNumber,
+    override_agent_id: required("RETELL_AGENT_ID"),
+    idempotency_key: input.requestId,
     honor_internal_dnc: true,
   });
   const send = () =>

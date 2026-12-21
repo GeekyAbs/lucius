@@ -10,6 +10,7 @@
   "include": [
     "src",
     "test",
+    "demo-call",
     ".admin/**/*.js",
     "bundle",
     "vite.config.ts",

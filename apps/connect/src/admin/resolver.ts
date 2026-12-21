@@ -78,14 +78,8 @@ export const adminResolver = makeResolver({
       webhookUrl: await webTrigger.getUrl("provider-callback"),
       requestId: `test_${Date.now()}`,
       metadata: { test: "true" },
-      variables: {
-        po_number: "TEST",
-        supplier_name: "Test supplier",
-        contact_name: "Test contact",
-        reason: "Testing the Lucius call setup",
-        line_details: "no PO lines",
-        call_purpose: "Say this is a short test call, then hang up",
-      },
+      opening: "Hi, this is Lucius, an AI assistant. This is a short test call.",
+      variables: { call_kind: "test" },
     });
   },
 });
