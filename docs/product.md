@@ -16,7 +16,7 @@ Judges install the app themselves, so this has to work on a fresh site from real
 2. **Chase.** A public comment on the PO request; JSM emails it to the supplier (a customer on the request), with one-click confirm buttons. Escalates by playbook, up to a phone call through Connect.
 3. **Read.** The reply lands as a comment; the reader extracts changes with quotes and confidence.
 4. **Decide.** Code checks each change against the PO. Clear ones apply; unclear ones become a review card for the buyer (confirm, correct, chase again).
-5. **Move the plan.** Re-date the line, walk "blocks" links to tasks, milestones and the release, re-date or flag, comment to each owner.
+5. **Move the plan.** Re-date the line, walk "blocks" links to tasks, milestones and the release, re-date or flag, comment to each owner. An unreleased version moves only when work in it now ends after its date.
 6. **Reverse.** When a build moves for another reason, offer suppliers a push-out, split or expedite.
 7. **Remember.** Promises and deliveries feed supplier history, which drives predicted dates and chase timing.
 
@@ -26,7 +26,7 @@ Judges install the app themselves, so this has to work on a fresh site from real
 - "Check back Thursday" becomes a scheduled follow-up on Thursday.
 - Mismatch check: confirmed price, quantity, unit or terms differ from the PO.
 - Promised date and predicted date on every line; plan moves on promised, risk flags on predicted; per-supplier "plan on predicted".
-- Chases written in the supplier's language and usual tone; replies read in any language.
+- Chases written in the supplier's language and usual tone; replies read in any language. Code checks that no date, number or part changed on the way, and sends the English email if one did or the model is slow. The line that says an AI wrote it is never reworded.
 - Daily buyer digest (Rovo chat and email); weekly supplier scorecard page in Confluence.
 - Supplier simulator on the admin page for testers.
 - Connect: phone calls, tracking checks, risk radar, quote calls to alternate suppliers.

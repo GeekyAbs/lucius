@@ -29,6 +29,13 @@ interface JiraIssueFields {
   assignee?: { accountId?: string; displayName?: string } | null;
   issuelinks?: JiraIssueLink[];
   labels?: string[];
+  fixVersions?: {
+    id: string;
+    name: string;
+    releaseDate?: string;
+    released?: boolean;
+    archived?: boolean;
+  }[];
   parent?: { key: string; fields?: JiraIssueFields };
   subtasks?: { key: string; fields?: JiraIssueFields }[];
   resolution?: { name?: string } | null;
@@ -58,6 +65,7 @@ const ISSUE_FIELDS = [
   "assignee",
   "issuelinks",
   "labels",
+  "fixVersions",
   "parent",
   "subtasks",
   "resolution",

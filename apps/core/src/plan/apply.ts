@@ -8,6 +8,7 @@ import {
   recordPromise,
   supplierDrift,
   lineSlip,
+  releaseMoves,
   reviewCardId,
   IsoDate,
   IsoDateTime,
@@ -19,6 +20,8 @@ import {
   type ItemDelay,
   type LineSnapshot,
   type PoProperty,
+  type Release,
+  type ReleaseMove,
   type ReviewCard,
   type SlipResult,
   type SupplierId,
@@ -36,6 +39,7 @@ export interface PlanDeps {
   /** Writes `lucius.line`; the promised date is the due date, set with `setDue`. */
   saveLine(line: LineSnapshot): Promise<void>;
   setDue(key: string, due: IsoDate): Promise<void>;
+  setReleaseDate(id: string, date: IsoDate): Promise<void>;
   /** `internal` set means a JSM request, where visibility is explicit; unset for plain issues. */
   comment(key: string, body: AdfDoc, internal?: boolean): Promise<void>;
   /** What earlier late parts did to a build item. */
@@ -72,6 +76,11 @@ export async function applyToLines(
   const moved: string[] = [];
   const failed: string[] = [];
   const cut: string[] = [];
+  const releases = new Map<string, ReleaseMove>();
+  /** Release dates Jira refused, by version id: two projects can both have a 1.0. */
+  const stuck = new Map<string, ReleaseMove>();
+  /** Work re-dated so far, over every line: two lines can push one release, and the later date wins. */
+  const landed: { due: IsoDate; releases: Release[] }[] = [];
   const at = IsoDateTime.parse(deps.now().toISOString());
   const today = IsoDate.parse(at.slice(0, 10));
   // Predictions are a bonus: without the history the reply still moves the plan.
@@ -106,11 +115,13 @@ export async function applyToLines(
     // Read the whole chain before writing anything, so a failed read moves nothing.
     let slip: SlipResult | null = null;
     const delays = new Map<string, ItemDelay>();
+    let releasesOf = new Map<string, Release[]>();
     if (slipDays > 0 && next.promised) {
       const [issue] = await deps.fetchIssues([line.key]);
       const blocks = issue ? blockedIssueKeys(issue) : [];
       const graph = await loadBlockedItems(blocks, (keys) => deps.fetchIssues(keys));
       if (graph.truncated) cut.push(line.key);
+      releasesOf = graph.releases;
       const from = addDays(next.promised, -slipDays);
       const moves = lineSlip({ key: line.key, from, to: next.promised, blocks }, graph.items);
       // The work moves by the days past the room; people read the date the supplier had promised.
@@ -169,6 +180,7 @@ export async function applyToLines(
         if (delay) await deps.saveDelay(item.key, delay);
         await deps.setDue(item.key, item.newDue);
         moved.push(item.key);
+        landed.push({ due: item.newDue, releases: releasesOf.get(item.key) ?? [] });
       } catch (error) {
         failed.push(item.key);
         logFailure("plan.redate_failed", item.key, error);
@@ -178,6 +190,17 @@ export async function applyToLines(
         logFailure("plan.note_failed", item.key, error);
       });
     }
+    for (const move of releaseMoves(landed)) {
+      if ([releases, stuck].some((tried) => tried.get(move.id)?.to === move.to)) continue;
+      try {
+        await deps.setReleaseDate(move.id, move.to);
+        releases.set(move.id, move);
+        stuck.delete(move.id);
+      } catch (error) {
+        stuck.set(move.id, move);
+        logFailure("plan.release_failed", move.id, error);
+      }
+    }
     // What is left did not move, but this line now holds it up too.
     for (const [key, delay] of delays) {
       await deps.saveDelay(key, delay).catch((error: unknown) => {
@@ -185,7 +208,8 @@ export async function applyToLines(
       });
     }
   }
-  return { applied, moved, failed, cut };
+  failed.push(...[...stuck.values()].map(({ id, name }) => `release ${name} (version ${id})`));
+  return { applied, moved, releases: [...releases.values()], failed, cut };
 }
 
 /** The decide step for one checked supplier reply or call: apply what code trusts, card the rest. */

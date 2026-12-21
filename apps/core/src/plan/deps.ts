@@ -25,6 +25,12 @@ export const forgePlanDeps: PlanDeps = {
   },
   setDue: (key, due) =>
     request(issuePath(key), { method: "PUT", body: { fields: { duedate: due } }, asApp: true }),
+  setReleaseDate: (id, date) =>
+    request(`/rest/api/3/version/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: { releaseDate: date },
+      asApp: true,
+    }),
   comment: (key, body, internal) =>
     request(`${issuePath(key)}/comment`, {
       method: "POST",

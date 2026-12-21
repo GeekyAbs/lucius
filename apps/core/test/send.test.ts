@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
-import { IssueKey, LineSnapshot, PoProperty } from "@lucius/domain";
+import { IsoDate, IssueKey, LineSnapshot, PoProperty } from "@lucius/domain";
 import { ChaseTooSoonError, sendChase } from "../src/chase/send.ts";
+import { kestrelWorld } from "@lucius/domain/fixtures";
+import type { ChaseDeps } from "../src/chase/deps.ts";
+import { adf } from "../src/jira/comment.ts";
 import { fakeChase } from "./fake-chase.ts";
 import { adfText } from "./fake-plan.ts";
 
@@ -102,5 +105,19 @@ describe("sendChase", () => {
     const { deps, world } = fakeChase();
     await sendChase(deps, { ...chase, reason: "```" });
     expect(adfText(world.comments[0]!.body)).not.toContain("Reason");
+  });
+
+  test("a supplier on record gets the email in their own words, an unknown one in English", async () => {
+    const supplier = kestrelWorld(IsoDate.parse("2026-12-19")).suppliers[0]!;
+    const known = fakeChase({ supplier });
+    const reword: ChaseDeps["reword"] = async (_, to) => adf([[`reworded for ${to.id}`]]);
+    known.deps.reword = reword;
+    await sendChase(known.deps, chase);
+    expect(adfText(known.world.comments[0]!.body)).toBe(`reworded for ${supplier.id}`);
+
+    const unknown = fakeChase();
+    unknown.deps.reword = reword;
+    await sendChase(unknown.deps, chase);
+    expect(adfText(unknown.world.comments[0]!.body)).toContain("We need an update");
   });
 });

@@ -8,7 +8,7 @@ Loading takes about a minute. It works in slices that each fit a Forge resolver'
 
 **Kestrel Robotics** builds the **K2** warehouse robot.
 
-- Jira project **K2** (software): milestones EVT (9 days from seed time), DVT, PVT; release **1.0**; build tasks (motor bring-up, chassis assembly, sensor calibration), test slots (thermal chamber, drop test).
+- Jira project **K2** (software): milestones EVT (9 days from seed time), DVT and PVT, each blocking the next; release **1.0** two days after PVT, so a late EVT part reaches it; build tasks (motor bring-up, chassis assembly, sensor calibration), test slots (thermal chamber, drop test).
 - JSM project **Procurement** (key `PRC`): one request per PO, one child work item per line; lines "block" the build tasks that need them.
 - Dates are relative to the moment of seeding, so the demo is always live.
 
