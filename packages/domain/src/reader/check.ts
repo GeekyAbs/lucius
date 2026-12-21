@@ -93,8 +93,11 @@ export function checkReaderOutput(input: {
       drop("evidence_not_in_source");
       continue;
     }
-    // "Check back on the 28th" is about every line we asked about; other changes must resolve to one.
-    const everyLine = extracted.kind === "check_back" && extracted.lineRef === null;
+    // "Check back on the 28th" and one tracking number for the shipment are about every line;
+    // other changes must resolve to one.
+    const everyLine =
+      extracted.lineRef === null &&
+      (extracted.kind === "check_back" || extracted.kind === "tracking_number");
     const named = findLine(extracted.lineRef, input.lines);
     // Payment terms are about the whole order, so its first line carries them.
     const wholeOrder = extracted.kind === "payment_terms";

@@ -77,6 +77,20 @@ describe("handleTrack", () => {
     expect(store.get("connect-handled:req_track")).toBeUndefined();
   });
 
+  test("one number for two lines is looked up once and reported for both", async () => {
+    tracking.trackShipment.mockResolvedValue({ status: "in_transit", events: [] });
+    const both = ["PRC-12", "PRC-13"].map((lineKey) => ({
+      lineKey,
+      carrier: "ups",
+      number: "1Z999AA10123456784",
+    }));
+    await handleTrack("PRC-1", { ...(request as object), tracking: both } as never);
+    expect(tracking.trackShipment).toHaveBeenCalledTimes(1);
+    const text = adfToText(jira.addComment.mock.calls[0]?.[1]);
+    expect(text).toContain("PRC-12:");
+    expect(text).toContain("PRC-13:");
+  });
+
   test("a request without numbers is answered once", async () => {
     const empty = { ...(request as object), tracking: [] } as never;
     await handleTrack("PRC-1", empty);
