@@ -10,7 +10,7 @@ It stores this data for your site in Forge storage, which Atlassian hosts:
 
 - **Supplier records**: company, contact name, email, phone, country and notes on tone
 - **Order history**: promised and actual delivery dates, review decisions, and when each supplier was last emailed
-- **Atlassian account IDs**: kept for up to two days, so each buyer gets one digest a day
+- **Atlassian account IDs**: kept for one day, so each buyer gets one digest a day
 
 If an admin connects Teamwork Graph, everyone on the site can search for orders and suppliers. Lucius leaves prices and contact details out of it.
 
@@ -30,11 +30,11 @@ Both apps use Forge LLM, Atlassian’s own service, which runs Claude models ins
 
 Each feature sends data to one service:
 
-| Feature         | Service                                                    | Data sent                                                                                                                                              |
-| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Phone calls     | [Retell AI](https://www.retellai.com/legal/privacy-policy) | Supplier company, contact name and phone number, the buyer’s name, the order details for the call, and the IDs of the order, its lines and the request |
-| Tracking checks | [Shipment Tracking API](https://shipmenttrackingapi.com)   | Carrier and tracking number                                                                                                                            |
-| News alerts     | [Exa](https://exa.ai/privacy-policy)                       | A news search that names the supplier’s country, but no company                                                                                        |
+| Feature         | Service                                                    | Data sent                                                                                                                            |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Phone calls     | [Retell AI](https://www.retellai.com/legal/privacy-policy) | Supplier company, contact name and phone number, the order details for the call, and the IDs of the order, its lines and the request |
+| Tracking checks | [Shipment Tracking API](https://shipmenttrackingapi.com)   | Carrier and tracking number                                                                                                          |
+| News alerts     | [Exa](https://exa.ai/privacy-policy)                       | A news search that names the supplier’s country, but no company                                                                      |
 
 On every call, the assistant says it’s an AI. Retell deletes the recording and transcript about ten minutes after the call and keeps basic details such as time, length and cost. Lucius posts the transcript on the order in your site.
 

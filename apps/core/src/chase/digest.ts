@@ -163,7 +163,7 @@ export async function digest(deps: DigestDeps): Promise<{ emailed: string[]; fai
       if (!claimed) continue;
       await deps.notify(anchor, accountId, email);
       result.emailed.push(accountId);
-      await deps.chase.finish(key, 2);
+      await deps.chase.finish(key, 1);
     } catch (error) {
       if (claimed) await deps.chase.release(key);
       result.failed.push(accountId);
