@@ -5,6 +5,8 @@
  * comments themselves, so nothing here needs a machine-readable block.
  */
 
+import { adf, type AdfDoc, type Inline } from "../jira/comment.ts";
+
 /** Free text for prose: one line, no backticks, so it cannot open a fence. */
 function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim().replace(/`/g, "");
@@ -19,8 +21,11 @@ export interface ReviewCommentInput {
   decidedAt: string;
 }
 
-const byAccount = (actor: string | undefined) =>
-  actor ? `account ${oneLine(actor)}` : "an unknown account";
+/** A mention, because Jira turns the account id into a name and Lucius cannot look one up. */
+const by = (actor: string | undefined): Inline[] => [
+  " by ",
+  actor ? { mention: actor, name: "the buyer" } : "an unknown account",
+];
 
 /** The internal note that records who changed how a supplier is chased. */
 export const autonomyComment = (input: {
@@ -29,24 +34,38 @@ export const autonomyComment = (input: {
   autonomy: string;
   actor?: string;
   decidedAt: string;
-}): string =>
-  `${input.playbook ? `${input.playbook} chases` : "The default for chases"} to ${oneLine(input.supplier)} set to ${input.autonomy} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
+}): AdfDoc =>
+  adf([
+    [
+      `${input.playbook ? `${input.playbook} chases` : "The default for chases"} to ${oneLine(input.supplier)} set to ${input.autonomy}`,
+      ...by(input.actor),
+      ` at ${input.decidedAt}.`,
+    ],
+  ]);
 
 /** The internal note that records who settled a build request. */
 export const askComment = (input: {
-  lineKey: string;
+  lineKeys: readonly string[];
   status: "sent" | "dismissed";
   actor?: string;
   decidedAt: string;
-}): string =>
-  `Request for ${input.lineKey} ${input.status} by ${byAccount(input.actor)} at ${input.decidedAt}.`;
+}): AdfDoc =>
+  adf([
+    [
+      `Request for ${input.lineKeys.join(", ")} ${input.status}`,
+      ...by(input.actor),
+      ` at ${input.decidedAt}.`,
+    ],
+  ]);
 
 /** The internal note that mirrors a review-card decision. */
-export function reviewComment(input: ReviewCommentInput): string {
-  return [
-    `Review card ${input.cardId} ${input.decision} by ${byAccount(input.actor)} at ${input.decidedAt}.`,
-    input.note ? `Note: ${oneLine(input.note)}` : "",
-  ]
-    .filter((part) => part.length > 0)
-    .join("\n\n");
+export function reviewComment(input: ReviewCommentInput): AdfDoc {
+  return adf([
+    [
+      `Review card ${input.cardId} ${input.decision}`,
+      ...by(input.actor),
+      ` at ${input.decidedAt}.`,
+    ],
+    input.note ? [`Note: ${oneLine(input.note)}`] : [],
+  ]);
 }
