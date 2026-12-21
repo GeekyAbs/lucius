@@ -67,7 +67,7 @@ export async function handleTrack(poKey: string, request: ConnectRequest): Promi
         lines.push(`Tracking ${ref.number} for ${ref.lineKey}: I cannot tell the carrier.`);
         continue;
       }
-      const id = `${carrier} ${ref.number}`;
+      const id = `${carrier} ${ref.number.replace(/[\s-]/g, "")}`;
       const lookup = lookups.get(id) ?? trackShipment(carrier, ref.number);
       lookups.set(id, lookup);
       const result = await lookup;
