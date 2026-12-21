@@ -168,7 +168,7 @@ export async function applyReply(
   checked: CheckedReply,
   channel: Channel = "reply",
 ): Promise<ReplySummary> {
-  const { apply, review } = decide(checked.result.changes);
+  const { apply, review } = decide(checked.result.changes, target.lines);
   const createdAt = IsoDateTime.parse(deps.now().toISOString());
   const cards: ReviewCard[] = review.map(({ change, reasons }, n) => ({
     id: reviewCardId(target.poKey, commentId, n + 1),

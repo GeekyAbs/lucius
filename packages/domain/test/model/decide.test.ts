@@ -128,6 +128,13 @@ describe("the rest ships later", () => {
     ]);
   });
 
+  test("no question when the line already waits that long, or nothing is held back", () => {
+    expect(decide([rest], [line({ promised: "2027-01-05" })]).review).toEqual([]);
+    expect(decide([rest], [line({ promised: "2027-01-04" })]).review).toHaveLength(1);
+    const none = change("backorder", { qty: 0, until: "2027-01-05" });
+    expect(decide([none]).review).toEqual([]);
+  });
+
   test("an unsure backorder is one question, not two", () => {
     const unsure = { ...rest, confidence: 0.6 };
     const { apply, review } = decide([unsure]);
