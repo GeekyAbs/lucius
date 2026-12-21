@@ -15,10 +15,10 @@ Core sets an entity property on the PO request:
 
 Connect picks it up (trigger or schedule), does the work, and answers once per `id`. A PO holds one request, so a new one replaces an unanswered one.
 
-Core writes a request only when Connect's marker lists that kind:
+Core writes a request only when Connect’s marker lists that kind:
 
 - **call**: the hourly watch, when a supplier set to `lead` with a phone number on record has left three chases unanswered. One call per silence.
-- **track**: when a supplier's reply or call gives a tracking number.
+- **track**: when a supplier’s reply or call gives a tracking number.
 - **quote**: only when a buyer asks, because it tells another company what you need. Alternates are the `alternates` list on the supplier record.
 
 A buyer asks for a call or a quote from the PO panel.
@@ -40,7 +40,7 @@ Called the motor controller supplier (AI assistant for the Kestrel buyer). They 
 
 Post the block as an ADF `codeBlock` with `language: "lucius"`. Core reads the comment with `adfToText` and `parseLuciusBlock`, which takes the last `lucius` block and returns null if it is missing or does not match `ConnectResult`. `transcriptUrl` must be https.
 
-Evidence quotes the supplier exactly, as with email replies; on a call only the supplier's own turns count, never the assistant's. Radar alerts use `source: "radar"`, carry `requestId: null` and `changes: []`, and quote the article in the text.
+Evidence quotes the supplier exactly, as with email replies; on a call only the supplier’s own turns count, never the assistant’s. Radar alerts use `source: "radar"`, carry `requestId: null` and `changes: []`, and quote the article in the text.
 
 With `source: "call"` core checks the changes against the PO again and treats them like an email reply. A change that no longer fits the PO is dropped and logged; price and part changes, and anything below the confidence threshold, become a review card; the rest applies.
 
@@ -54,13 +54,13 @@ Beyond the common fields, each kind carries what Connect cannot read from Jira (
 - **track**: `tracking: [{ lineKey, carrier, number }]` (`carrier` may be null; Connect guesses from the number).
 - **quote**: `alternates: [{ name, timezone, contactName, phone }]`; Connect calls the first one.
 
-Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing: a call with no supplier phone is reported on the PO (the admin page's test phone is only for its test button), and a call whose supplier time zone is missing or invalid is skipped rather than dialled at an assumed hour. A quote calls the first alternate that has a usable phone number, not strictly the first entry.
+Every block is optional, so older requests still parse. Without the data Connect answers on the PO explaining what is missing instead of guessing: a call with no supplier phone is reported on the PO (the admin page’s test phone is only for its test button), and a call whose supplier time zone is missing or invalid is skipped rather than dialled at an assumed hour. A quote calls the first alternate that has a usable phone number, not strictly the first entry.
 
-The request property is not signed: Connect trusts Jira's permission boundary. Anyone who can edit a PO in the Procurement project can write it, so keep Edit issues on that project limited to people who should be able to direct a call.
+The request property is not signed: Connect trusts Jira’s permission boundary. Anyone who can edit a PO in the Procurement project can write it, so keep Edit issues on that project limited to people who should be able to direct a call.
 
 ## Supplier directory
 
-Supplier records live in core's app storage, which Connect cannot read. Core mirrors them to the Procurement project property `lucius.suppliers` (an array of `Supplier`) so the scheduled risk radar knows each supplier's country. No directory, no radar alerts.
+Supplier records live in core’s app storage, which Connect cannot read. Core mirrors them to the Procurement project property `lucius.suppliers` (an array of `Supplier`) so the scheduled risk radar knows each supplier’s country. No directory, no radar alerts.
 
 ## Connect providers
 
@@ -74,4 +74,4 @@ Egress is allowlisted in `apps/connect/manifest.yml` to those three hosts.
 
 ## Installed marker
 
-On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: its own `accountId`, `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Writing a project property needs the `manage:jira-project` scope and Administer projects on Procurement, so Connect writes it from its admin page as the admin (`asUser()`). Core trusts a ` ```lucius ` block only when the comment author is that `accountId`; anyone else's block is ignored. Core reads it to show call, tracking and radar controls. No marker: core shows "Install Lucius Connect to enable calls".
+On install, Connect writes the project property `lucius.connect` on the Procurement project (`ConnectMarker`: its own `accountId`, `installedAt` and `capabilities`). App properties are invisible to other apps, so it has to be a project property. Writing a project property needs the `manage:jira-project` scope and Administer projects on Procurement, so Connect writes it from its admin page as the admin (`asUser()`). Core trusts a ` ```lucius ` block only when the comment author is that `accountId`; anyone else’s block is ignored. Core reads it to show call, tracking and radar controls. No marker: core shows “Install Lucius Connect to enable calls”.

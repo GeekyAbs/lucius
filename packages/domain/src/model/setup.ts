@@ -31,7 +31,7 @@ export function setupChecks(site: {
       title: "Procurement service space",
       status: status(site.procurement),
       detail:
-        "Create space > Service management > General service management > Company-managed, with the key PRC. Any name works.",
+        "Create space > Service management > General service management, with the key PRC. Any name works. If Jira asks, choose Company-managed.",
     },
     {
       id: "demo-data",
@@ -51,21 +51,21 @@ export function setupChecks(site: {
       title: "Suppliers can reply by email",
       status: "manual",
       detail:
-        "Atlassian Administration > Apps > Sites > your site > Service Collection > Portal-only customers: turn on “Allow portal-only customers to get support in Jira Service Management”.",
+        "Atlassian Administration > Apps > Sites > your site > Service Collection > Portal-only customers: turn on “Allow portal-only customers to get support in Jira Service Management”. Also check that Jira settings > System > Outgoing mail is on.",
     },
     {
       id: "teamwork-graph",
       title: "Teamwork Graph connection",
       status: status(site.graph),
       detail:
-        "Atlassian Administration > Connectors > Add connector > Lucius supply. Purchase orders and suppliers then show up in Search and Rovo.",
+        "Atlassian Administration > Apps > Sites > your site > Connected apps > Lucius > View app details > Connections: click Connect next to Lucius supply. Purchase orders and suppliers then show up in Search and Rovo.",
     },
     {
       id: "scorecard",
       title: "Supplier scorecard",
       status: status(site.scorecard),
       detail:
-        "Install Lucius in Confluence too, then pick a space below and publish this week's page.",
+        "Atlassian Administration > Apps > Sites > your site > Connected apps > Lucius > View app details > Connections: click Connect next to Confluence. Then pick a space below and publish this week's page.",
     },
   ];
 }

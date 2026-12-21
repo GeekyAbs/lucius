@@ -461,6 +461,12 @@ resources:
     path: .admin
 app:
   id: ari:cloud:ecosystem::app/6243375d-5b24-439a-9f8d-943dd6b9adee
+  # One install in Jira; an admin can connect Confluence to it for the scorecard.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   rovo:
     tag: lucius
     description: Chase late hardware suppliers from Jira

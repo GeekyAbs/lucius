@@ -89,6 +89,17 @@ test("changes for other lines, notes and received lines leave it alone", () => {
   });
 });
 
+test("an accepted price or substitute replaces the old one and confirms nothing", () => {
+  const price = { amountMinor: 6100, currency: "USD" };
+  const part = { partNumber: "HN-2210-B", description: "" };
+  const before = line({ status: "pending" });
+  const after = applyChanges(before, [change("price", price), change("substitution", part)]);
+  expect(after).toEqual({
+    line: { ...before, unitPrice: price, partNumber: "HN-2210-B" },
+    slipDays: 0,
+  });
+});
+
 describe("the rest ships later", () => {
   const rest = change("backorder", { qty: 14, until: "2027-01-05" });
 

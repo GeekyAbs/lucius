@@ -6,7 +6,7 @@ The supplier-call agent runs in Retell, not in this app. This page holds its pro
 
 The call goes through the same checks as an email reply, and they shape the prompt:
 
-- Only the supplier's own words count as evidence. A "yes" to a date the assistant read out proves nothing, so the assistant asks an open question and lets the supplier say the date.
+- Only the supplier’s own words count as evidence. A “yes” to a date the assistant read out proves nothing, so the assistant asks an open question and lets the supplier say the date.
 - A vague answer changes nothing. The assistant asks once for an exact day, then for a day to check back.
 - Price and part changes go to a buyer. The assistant notes them and agrees to nothing.
 - A quote call goes to a different supplier. The code leaves out the PO number, the reason and the promised dates.
@@ -15,13 +15,13 @@ The call goes through the same checks as an email reply, and they shape the prom
 
 | Variable                                                                            | Meaning                                                                          |
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `call_kind`                                                                         | `late order` or `quote`, or `test` from the admin page's test button.            |
+| `call_kind`                                                                         | `late order` or `quote`, or `test` from the admin page’s test button.            |
 | `supplier_name`, `contact_name`                                                     | Who is being called.                                                             |
 | `buyer_name`                                                                        | Who the assistant is calling for.                                                |
 | `line_details`                                                                      | Part, description and quantity; for a late order also line and promised date.    |
 | `po_number`, `reason`                                                               | Late order only: the order, and why core asked for the call.                     |
 | `tracking_number`, `tracking_status`, `last_event`, `last_location`, `last_updated` | Late order only: carrier status, empty when there is none.                       |
-| `system_timezone`                                                                   | The supplier's time zone. Retell's `current_time` and `current_calendar` use it. |
+| `system_timezone`                                                                   | The supplier’s time zone. Retell’s `current_time` and `current_calendar` use it. |
 
 ## Prompt
 
@@ -70,8 +70,8 @@ If they do not want to talk to an AI, say {{buyer_name}} will contact them inste
 
 ## Agent settings
 
-- Language `en-US`, voice `retell-Cimo` (a woman's voice), agent speaks first.
-- One tool, `end_call`: "End the call."
+- Language `en-US`, voice `retell-Cimo` (a woman’s voice), agent speaks first.
+- One tool, `end_call`: “End the call.”
 - The code sets these on every call, so the dashboard values do not matter: the opening line, the webhook (`call_analyzed` only), a five-minute limit, hanging up after 30 seconds of silence, and storage.
 - Storage is `basic_attributes_only`: Retell deletes the audio and transcript about ten minutes after the call. The webhook still carries the transcript, and Connect puts it in the comment on the PO.
 
@@ -80,6 +80,6 @@ If they do not want to talk to an AI, say {{buyer_name}} will contact them inste
 A phone call needs a Retell number, which is paid. The same call works from a browser with a microphone: same agent, settings, webhook and result on the PO.
 
 1. Load the demo data and set up Lucius Connect on the site.
-2. Get Connect's webhook URL: `cd apps/connect && forge webtrigger create -f provider-callback`.
+2. Get Connect’s webhook URL: `cd apps/connect && forge webtrigger create -f provider-callback`.
 3. Add to `.env`, next to the Retell key and agent id: `CONNECT_WEBHOOK_URL`, and `DEMO_CALL_ISSUES` with the keys of KR-PO-2046 and its first two lines, such as `PRC-23,PRC-24,PRC-25`.
 4. Run `pnpm --filter @lucius/connect demo-call`, open http://localhost:5179 and press Answer. You play Dana Ruiz, the supplier.

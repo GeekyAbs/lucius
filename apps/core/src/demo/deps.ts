@@ -54,6 +54,7 @@ export interface SeedDeps {
   issueTypes(projectKey: string): Promise<IssueType[]>;
   findIssue(projectKey: string, summary: string): Promise<string | null>;
   createIssue(input: NewIssue): Promise<string>;
+  linkBlocks(key: string, blocks: readonly string[]): Promise<void>;
   createRequest(input: {
     deskId: string;
     typeId: string;
@@ -121,25 +122,39 @@ export const forgeSeedDeps = (accountId: string): SeedDeps => ({
     return project && { id: String(project.id) };
   },
   async createProject({ key, name }) {
-    const { id } = await request<{ id: string | number }>("/rest/api/3/project", {
-      method: "POST",
-      body: {
-        key,
-        name,
-        description: "Build plan for the K2 warehouse robot. Lucius demo data, all fictional.",
-        leadAccountId: accountId,
-        projectTypeKey: "software",
-        // Company-managed: due dates, releases and links are on its screens from the start.
-        projectTemplateKey: "com.pyxis.greenhopper.jira:gh-simplified-kanban-classic",
-      },
-    }).catch((error: unknown) => {
-      // Jira's trash keeps the key, and its own message does not say so.
-      if (!String(error).includes("uses this project key")) throw error;
-      throw new Error(
-        `Jira still holds the key ${key}, most likely for a space in the trash. Delete it there for good (Jira settings > Spaces > Trash), then load again.`,
-        { cause: error },
-      );
-    });
+    // Company-managed: due dates, releases and links work from the start.
+    const create = (projectTypeKey: string, projectTemplateKey: string) =>
+      request<{ id: string | number }>("/rest/api/3/project", {
+        method: "POST",
+        body: {
+          key,
+          name,
+          description: "Build plan for the K2 warehouse robot. Lucius demo data, all fictional.",
+          leadAccountId: accountId,
+          projectTypeKey,
+          projectTemplateKey,
+        },
+      });
+    const { id } = await create(
+      "software",
+      "com.pyxis.greenhopper.jira:gh-simplified-kanban-classic",
+    )
+      .catch((error: unknown) => {
+        // A site with Jira Service Management but no Jira has business spaces only.
+        if (!String(error).includes("invalid project type")) throw error;
+        return create(
+          "business",
+          "com.atlassian.jira-core-project-templates:jira-core-simplified-project-management",
+        );
+      })
+      .catch((error: unknown) => {
+        // Jira's trash keeps the key, and its own message does not say so.
+        if (!String(error).includes("uses this project key")) throw error;
+        throw new Error(
+          `Jira still holds the key ${key}, most likely for a space in the trash. Delete it there for good (Jira settings > Spaces > Trash), then load again.`,
+          { cause: error },
+        );
+      });
     return { id: String(id) };
   },
   async ensureVersion(projectId, { name, releaseDate }) {
@@ -198,6 +213,15 @@ export const forgeSeedDeps = (accountId: string): SeedDeps => ({
       },
     });
     return key;
+  },
+  async linkBlocks(key, blocks) {
+    // Here `inwardIssue` is the one that blocks.
+    for (const blocked of blocks) {
+      await request("/rest/api/3/issueLink", {
+        method: "POST",
+        body: { type: { name: "Blocks" }, inwardIssue: { key }, outwardIssue: { key: blocked } },
+      });
+    }
   },
   async createRequest({ deskId, typeId, summary, description }) {
     const { issueKey } = await request<{ issueKey: string }>("/rest/servicedeskapi/request", {
