@@ -3,7 +3,6 @@ import {
   ConnectRequest,
   ConnectResult,
   IssueKey,
-  type LineSnapshot,
   connectComment,
   normalizePhone,
   withinCallWindow,
@@ -21,6 +20,7 @@ import {
 } from "../requests.ts";
 import { getSettings } from "../settings.ts";
 import { readTracking } from "../tracking/read.ts";
+import { callBrief } from "./brief.ts";
 import { releaseContactCall, reserveContactCall } from "./contact.ts";
 import type { CallMetadata } from "./result.ts";
 
@@ -35,29 +35,6 @@ function ianaZone(zone: string | null | undefined): string | null {
   } catch {
     return null;
   }
-}
-
-function callVariables(
-  request: ConnectRequest,
-  poNumber: string,
-  lines: LineSnapshot[],
-  tracking: Record<string, string>,
-): Record<string, string> {
-  const details = lines
-    .map(
-      (line) =>
-        `line ${line.lineNo}: ${line.partNumber} "${line.description}", ${line.qtyOrdered} ${line.uom}, promised ${line.promised ?? "no date"}`,
-    )
-    .join("; ");
-  return {
-    po_number: poNumber,
-    supplier_name: request.supplier?.name ?? "the supplier",
-    contact_name: request.supplier?.contactName ?? "there",
-    buyer_name: request.buyer?.name ?? "the procurement team",
-    reason: request.reason,
-    line_details: details,
-    ...tracking,
-  };
 }
 
 /** Timeout, rate limit, and the two-minute hold Retell puts on a new number. */
@@ -157,13 +134,7 @@ export async function handleCall(
       webhookUrl: await webTrigger.getUrl("provider-callback"),
       requestId: request.id,
       metadata,
-      variables: {
-        ...callVariables(request, loaded.po.poNumber, lines, tracking.variables),
-        call_purpose:
-          source === "quote"
-            ? "Ask for a quote, availability and lead time for these parts"
-            : "Chase the promised shipping date",
-      },
+      ...callBrief(request, loaded.po.poNumber, lines, tracking.variables, source),
     }));
   } catch (err) {
     // The dial failed, so the contact did not use its slot.

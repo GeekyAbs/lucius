@@ -37,7 +37,6 @@ describeLive("live providers", () => {
     70_000,
   );
 
-  // The Retell agent's prompt should use {{call_purpose}} so the call is short and says hi.
   test.skipIf(!process.env.RETELL_TEST_TO_NUMBER || !process.env.RETELL_FROM_NUMBER)(
     "Retell places a short call",
     async () => {
@@ -46,14 +45,8 @@ describeLive("live providers", () => {
         webhookUrl: "https://example.com/lucius-test-webhook",
         requestId: `test_${Date.now()}`,
         metadata: { test: "true" },
-        variables: {
-          po_number: "TEST",
-          supplier_name: "Test supplier",
-          contact_name: "Test contact",
-          reason: "Testing the Lucius call setup",
-          line_details: "no PO lines",
-          call_purpose: "Say hi, say this is a short test call, and hang up.",
-        },
+        opening: "Hi, this is Lucius, an AI assistant. This is a short test call.",
+        variables: { call_kind: "test" },
       });
       expect(callId).toBeTruthy();
     },

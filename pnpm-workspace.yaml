@@ -20,6 +20,7 @@ catalog:
   knip: ^6.56.2
   react: ^18.3.1
   react-dom: ^18.3.1
+  retell-client-js-sdk: ^3.0.5
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4000
   vite-plus: 1.11.0

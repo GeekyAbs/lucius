@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vp pack && vp build --config vite.frontend.config.ts",
+    "demo-call": "vp dev --config demo-call/vite.config.ts",
     "dev": "vp pack --watch",
     "typecheck": "tsc"
   },
@@ -20,6 +21,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "react": "catalog:",
+    "retell-client-js-sdk": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:",
     "zod": "catalog:"

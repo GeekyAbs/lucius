@@ -25,7 +25,6 @@ const FinishedCall = z.object({
   call_id: z.string().min(1),
   metadata: CallMetadata,
   transcript_object: z.array(z.object({ role: z.string(), content: z.string() })).nullish(),
-  public_log_url: z.string().nullish(),
   disconnection_reason: z.string().nullish(),
   call_analysis: z.object({ call_summary: z.string().nullish() }).nullish(),
 });
@@ -61,6 +60,10 @@ export async function onCallResult(
   }
 
   const turns = call.transcript_object ?? [];
+  const transcript = turns
+    .filter(({ role }) => role === "user" || role === "agent")
+    .map(({ role, content }) => `${role === "user" ? "Supplier" : "Assistant"}: ${content}`)
+    .join("\n");
   const supplierSaid = turns.filter((turn) => turn.role === "user").map((turn) => turn.content);
   const said = [call.call_analysis?.call_summary?.trim() || "The supplier call finished."];
   let changes: ConnectResult["changes"] = [];
@@ -70,9 +73,7 @@ export async function onCallResult(
   } else {
     try {
       const checked = await readCall({
-        transcript: turns
-          .map(({ role, content }) => `${role === "user" ? "Supplier" : "Assistant"}: ${content}`)
-          .join("\n"),
+        transcript,
         // The divider keeps a quote from running across two separate turns.
         supplierSaid: supplierSaid.join("\n---\n"),
         // Only the lines the request was about: a call for one line must not move others.
@@ -114,9 +115,11 @@ export async function onCallResult(
     requestId,
     source,
     changes,
-    transcriptUrl: call.public_log_url?.startsWith("https://") ? call.public_log_url : null,
+    transcriptUrl: null,
   });
-  await addComment(poKey, connectComment(said.join(" "), result));
+  // Retell keeps no transcript, so the order carries it.
+  const summary = transcript ? `${said.join(" ")}\nTranscript\n${transcript}` : said.join(" ");
+  await addComment(poKey, connectComment(summary, result));
   // The comment is out: a throw here would make the queue post it again.
   await markRequestDone(requestId).catch((err: unknown) =>
     console.error(JSON.stringify({ call: call.call_id, request: requestId, error: String(err) })),

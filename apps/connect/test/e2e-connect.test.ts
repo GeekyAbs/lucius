@@ -329,7 +329,7 @@ describe("Connect end to end", () => {
       po_number: "KR-1",
       supplier_name: "Acme",
       contact_name: "Sam",
-      call_purpose: "Chase the promised shipping date",
+      call_kind: "late order",
       tracking_number: UPS_NUMBER,
       tracking_status: "in_transit",
       last_event: "Departed from Facility",

@@ -4,8 +4,8 @@
   "workspaces": {
     "apps/*": { "project": ["src/**/*.ts"] },
     "apps/connect": {
-      "project": ["src/**/*.{ts,tsx}"],
-      "entry": ["src/frontend/index.tsx"]
+      "project": ["{src,demo-call}/**/*.{ts,tsx}"],
+      "entry": ["src/frontend/index.tsx", "demo-call/{main,vite.config}.ts"]
     },
     "apps/core": {
       "entry": ["src/frontend/index.tsx", "src/ui/main.tsx"],

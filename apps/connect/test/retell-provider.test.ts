@@ -7,7 +7,8 @@ const input = {
   webhookUrl: "https://example.com/hook",
   requestId: "req_01",
   metadata: { poKey: "PRC-1" },
-  variables: { call_purpose: "Say hi and hang up" },
+  opening: "Hi, this is Lucius, an AI assistant calling for Asha Rao.",
+  variables: { call_kind: "late order" },
 };
 
 beforeEach(() => {
@@ -41,14 +42,16 @@ describe("createPhoneCall", () => {
       idempotency_key: "req_01",
       metadata: { poKey: "PRC-1" },
       // A variable nobody set must be sent empty, or the agent reads out "{{tracking_status}}".
-      retell_llm_dynamic_variables: { call_purpose: "Say hi and hang up", tracking_status: "" },
+      retell_llm_dynamic_variables: { call_kind: "late order", tracking_status: "" },
       agent_override: {
         agent: {
           webhook_url: "https://example.com/hook",
           webhook_events: ["call_analyzed"],
           max_call_duration_ms: 300_000,
+          // Nobody agreed to be recorded, so Retell keeps neither the audio nor the transcript.
+          data_storage_setting: "basic_attributes_only",
         },
-        retell_llm: { begin_message: expect.stringContaining("an AI assistant calling for") },
+        retell_llm: { begin_message: input.opening },
       },
     });
   });
