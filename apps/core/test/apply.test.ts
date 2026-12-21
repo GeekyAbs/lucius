@@ -400,8 +400,24 @@ describe("the release behind the work", () => {
     };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await applyReply(refused.deps, { ...target, lines: [line, other] }, "1", both);
-    expect(asked).toEqual(["2027-01-19"]);
+    expect(new Set(asked)).toEqual(new Set(["2027-01-19"]));
     log.mockRestore();
+  });
+
+  test("a later line that fails does not leave the release behind", async () => {
+    const { deps, writes } = fakePlan(withRelease());
+    const plan = { ...deps };
+    deps.saveLine = async (saved) => {
+      if (saved.key === "PRC-3") throw new Error("Jira 500");
+      await plan.saveLine(saved);
+    };
+    const other = LineSnapshot.parse({ ...line, key: "PRC-3", lineNo: 2 });
+    const second = Change.parse({ ...slip().result.changes[0]!, lineKey: "PRC-3" });
+    const both = reply([slip().result.changes[0]!, second]);
+    await expect(
+      applyReply(deps, { ...target, lines: [line, other] }, "1", both),
+    ).rejects.toThrow();
+    expect(writes.releases.get("10001")).toBe("2027-01-19");
   });
 
   test("work Lucius could not re-date does not move the release", async () => {

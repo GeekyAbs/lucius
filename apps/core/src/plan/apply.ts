@@ -76,6 +76,9 @@ export async function applyToLines(
   const moved: string[] = [];
   const failed: string[] = [];
   const cut: string[] = [];
+  const releases = new Map<string, ReleaseMove>();
+  const stuck = new Set<string>();
+  /** Work re-dated so far, over every line: two lines can push one release, and the later date wins. */
   const landed: { due: IsoDate; releases: Release[] }[] = [];
   const at = IsoDateTime.parse(deps.now().toISOString());
   const today = IsoDate.parse(at.slice(0, 10));
@@ -186,6 +189,18 @@ export async function applyToLines(
         logFailure("plan.note_failed", item.key, error);
       });
     }
+    for (const move of releaseMoves(landed)) {
+      if (releases.get(move.id)?.to === move.to) continue;
+      const name = `release ${move.name}`;
+      try {
+        await deps.setReleaseDate(move.id, move.to);
+        releases.set(move.id, move);
+        stuck.delete(name);
+      } catch (error) {
+        stuck.add(name);
+        logFailure("plan.release_failed", move.id, error);
+      }
+    }
     // What is left did not move, but this line now holds it up too.
     for (const [key, delay] of delays) {
       await deps.saveDelay(key, delay).catch((error: unknown) => {
@@ -193,18 +208,8 @@ export async function applyToLines(
       });
     }
   }
-  // Once, over every line: two lines can push the same release, and the later date has to win.
-  const releases: ReleaseMove[] = [];
-  for (const move of releaseMoves(landed)) {
-    try {
-      await deps.setReleaseDate(move.id, move.to);
-      releases.push(move);
-    } catch (error) {
-      failed.push(`release ${move.name}`);
-      logFailure("plan.release_failed", move.id, error);
-    }
-  }
-  return { applied, moved, releases, failed, cut };
+  failed.push(...stuck);
+  return { applied, moved, releases: [...releases.values()], failed, cut };
 }
 
 /** The decide step for one checked supplier reply or call: apply what code trusts, card the rest. */
