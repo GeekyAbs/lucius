@@ -55,6 +55,8 @@ test.each([
   ["a lost part number", swap(1, "Position 1: 12 Stk. Lidar, zugesagt 2026-12-25.")],
   ["a missing text", german.slice(1)],
   ["an added link", swap(0, "Guten Tag, siehe www.example.com")],
+  ["a sentence of its own", swap(0, "Guten Tag Jonas, rufen Sie uns sonst gerne an. Vielen Dank.")],
+  ["a question of its own", swap(1, `${german[1]} Wann passt es?`)],
   ["an empty text", swap(2, " ")],
   ["nothing readable", "hello"],
 ])("%s sends the English email", async (_, texts) => {
@@ -70,6 +72,11 @@ test("a model that fails or hangs does not stop the email", async () => {
   const hangs = vi.fn(() => new Promise(() => {}));
   expect(await reword(email, supplier, hangs as never, 5)).toBe(email);
   log.mockRestore();
+});
+
+test("short forms are not counted as extra sentences", async () => {
+  expect(german[1]).toContain("12 Stk. LD-360");
+  expect(await reword(email, supplier, answers(german))).not.toBe(email);
 });
 
 test("sameFacts compares every token with a digit, whatever the order", () => {
