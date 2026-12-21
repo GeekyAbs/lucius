@@ -11,6 +11,7 @@ import {
   type Supplier,
   type SupplierId,
 } from "@lucius/domain";
+import { logFailure } from "../log.ts";
 
 export interface ScorecardDeps {
   now(): Date;
@@ -57,7 +58,27 @@ export async function publishScorecard(
     html: renderScorecardHtml(scorecard),
     existing: await deps.findPage(spaceId, title),
   });
-  const page = { weekOf: scorecard.weekOf, spaceKey, url };
+  const page = { weekOf: scorecard.weekOf, spaceKey, url, problem: null };
   await deps.savePage(page);
   return page;
+}
+
+/** Starts a new week's page where an admin last published one. Cheap to call every hour. */
+export async function publishWeekly(
+  deps: ScorecardDeps & { getPage(): Promise<ScorecardPage | undefined> },
+): Promise<"never published" | "up to date" | "published" | "failed"> {
+  const last = await deps.getPage();
+  if (!last) return "never published";
+  if (last.weekOf === weekOf(IsoDate.parse(deps.now().toISOString().slice(0, 10)))) {
+    return "up to date";
+  }
+  try {
+    await publishScorecard(deps, last.spaceKey);
+    return "published";
+  } catch (error) {
+    logFailure("scorecard.weekly_failed", last.spaceKey, error);
+    const problem = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+    if (problem !== last.problem) await deps.savePage({ ...last, problem });
+    return "failed";
+  }
 }

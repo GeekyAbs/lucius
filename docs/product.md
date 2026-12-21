@@ -27,7 +27,7 @@ Judges install the app themselves, so this has to work on a fresh site from real
 - Mismatch check: confirmed price, quantity, unit or terms differ from the PO.
 - Promised date and predicted date on every line; plan moves on promised, risk flags on predicted; a supplier can be set to "Promise plus usual delay", which adds that delay once.
 - Chases written in the supplier's language and usual tone; replies read in any language. Code checks that no date, number or part changed on the way, and sends the English email if one did or the model is slow. The line that says an AI wrote it is never reworded.
-- Daily buyer digest (by email, and in Rovo chat with "what needs me today?"); weekly supplier scorecard page in Confluence.
+- Daily buyer digest (by email, and in Rovo chat with "what needs me today?"); weekly supplier scorecard page in Confluence, in the space an admin picks by publishing the first one.
 - Supplier simulator on the admin page for testers.
 - Connect: phone calls, tracking checks, risk radar, quote calls to alternate suppliers.
 - Rovo agent Expediter and the same actions as MCP tools.

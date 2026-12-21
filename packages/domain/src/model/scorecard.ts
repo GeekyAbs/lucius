@@ -143,5 +143,7 @@ export const ScorecardPage = z.object({
   weekOf: IsoDate,
   spaceKey: z.string().min(1),
   url: z.url(),
+  /** Why the next weekly page could not be written; null once one goes through. */
+  problem: z.string().nullable().default(null),
 });
 export type ScorecardPage = z.infer<typeof ScorecardPage>;

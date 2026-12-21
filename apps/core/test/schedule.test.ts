@@ -5,6 +5,9 @@ const digest = vi.fn();
 vi.mock("../src/chase/watch.ts", () => ({ watch }));
 vi.mock("../src/chase/digest.ts", () => ({ digest }));
 vi.mock("@forge/llm", () => ({ chat: vi.fn() }));
+vi.mock("../src/scorecard/deps.ts", () => ({
+  weeklyScorecardDeps: { getPage: async () => undefined },
+}));
 vi.mock("../src/graph/deps.ts", () => ({ syncQuietly: vi.fn() }));
 
 const { onDigest, onWatch } = await import("../src/triggers/schedule.ts");

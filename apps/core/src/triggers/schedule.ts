@@ -3,6 +3,8 @@ import { surveyDeps } from "../chase/survey-deps.ts";
 import { watch } from "../chase/watch.ts";
 import { forgeConnectDeps } from "../connect/deps.ts";
 import { syncQuietly } from "../graph/deps.ts";
+import { weeklyScorecardDeps } from "../scorecard/deps.ts";
+import { publishWeekly } from "../scorecard/publish.ts";
 import { request } from "../jira/client.ts";
 
 const digestDeps: DigestDeps = {
@@ -34,6 +36,9 @@ export async function onWatch(_request?: unknown, context?: TriggerContext): Pro
     }),
   );
   await syncQuietly();
+  console.log(
+    JSON.stringify({ event: "scorecard.weekly", result: await publishWeekly(weeklyScorecardDeps) }),
+  );
 }
 
 export async function onDigest(_request?: unknown, context?: TriggerContext): Promise<void> {
