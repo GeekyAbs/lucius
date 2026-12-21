@@ -9,7 +9,7 @@ import {
 } from "@lucius/domain";
 import { kestrelWorld } from "@lucius/domain/fixtures";
 import type { JiraIssue } from "../src/jira/client.ts";
-import { applyReply } from "../src/plan/apply.ts";
+import { applyReply, applyToLines } from "../src/plan/apply.ts";
 import { adfText, fakePlan } from "./fake-plan.ts";
 
 const issue = (key: string, fields: Partial<JiraIssue["fields"]> = {}): JiraIssue => ({
@@ -240,6 +240,13 @@ describe("predicted dates", () => {
     await applyReply(deps, overdue, "10001", reply([change("quantity", 40, "40 of 60")]));
     expect(writes.lines[0]?.predicted).toBe("2026-12-19");
     expect(adfText(writes.comments.at(-1)!.body)).not.toContain("past deliveries");
+  });
+
+  test("an accepted price keeps the likely date when there is no history to work it out", async () => {
+    const known = { ...target, lines: [LineSnapshot.parse({ ...line, predicted: "2026-12-30" })] };
+    const { deps, writes } = fakePlan(jira);
+    await applyToLines(deps, known, [change("price", { amountMinor: 900, currency: "USD" }, "9")]);
+    expect(writes.lines[0]?.predicted).toBe("2026-12-30");
   });
 
   test("a history that cannot be saved does not undo the plan", async () => {
