@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { reviewComment } from "../src/agent/protocol.ts";
+import { adfText } from "./fake-plan.ts";
 import { commentPayload } from "../src/jira/comment.ts";
 
 describe("commentPayload", () => {
@@ -33,12 +34,12 @@ describe("commentPayload", () => {
 
 describe("reviewComment", () => {
   test.each(["confirmed", "corrected", "dismissed"] as const)("records %s", (decision) => {
-    expect(reviewComment({ cardId: "card_1", decision, decidedAt: "2026-12-18T10:00:00Z" })).toBe(
-      `Review card card_1 ${decision} by an unknown account at 2026-12-18T10:00:00Z.`,
-    );
+    expect(
+      adfText(reviewComment({ cardId: "card_1", decision, decidedAt: "2026-12-18T10:00:00Z" })),
+    ).toBe(`Review card card_1 ${decision} by an unknown account at 2026-12-18T10:00:00Z.`);
   });
 
-  test("names the deciding account", () => {
+  test("mentions who decided, so Jira shows a name", () => {
     expect(
       reviewComment({
         cardId: "card_1",
@@ -46,16 +47,20 @@ describe("reviewComment", () => {
         actor: "acc-1",
         decidedAt: "2026-12-18T10:00:00Z",
       }),
-    ).toContain("by account acc-1 at 2026-12-18T10:00:00Z");
+    ).toMatchObject({
+      content: [{ content: [{}, {}, { type: "mention", attrs: { id: "acc-1" } }, {}] }],
+    });
   });
 
   test("keeps a note to one line with no backticks", () => {
-    const comment = reviewComment({
-      cardId: "card_1",
-      decision: "corrected",
-      note: "ship 30 Dec\nnot `20`",
-      decidedAt: "2026-12-18T10:00:00Z",
-    });
+    const comment = adfText(
+      reviewComment({
+        cardId: "card_1",
+        decision: "corrected",
+        note: "ship 30 Dec\nnot `20`",
+        decidedAt: "2026-12-18T10:00:00Z",
+      }),
+    );
     expect(comment).toContain("Note: ship 30 Dec not 20");
   });
 });

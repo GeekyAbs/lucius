@@ -15,6 +15,7 @@ import {
   type ReviewCard,
   type Supplier,
   type SlipResult,
+  sentAlongWith,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
 import { applyToLines } from "../plan/apply.ts";
@@ -423,12 +424,15 @@ async function supplierProfile(deps: ExpediterDeps, payload: ActionPayload) {
   };
 }
 
-/** Sends or drops the request Lucius drafted for a line when the build moved. */
+/**
+ * Sends or drops the request Lucius drafted for a line when the build moved. Sending takes along
+ * the lines on the order that ask the same.
+ */
 async function decideBuildAsk(
   deps: ExpediterDeps,
   payload: ActionPayload,
   actor: string | undefined,
-): Promise<BuildAsk> {
+): Promise<BuildAsk & { alsoSent: IssueKey[] }> {
   readConfirmation(payload, "confirmDecision");
   const lineKey = readIssueKey(payload, "lineKey", true);
   const { decision } = payload;
@@ -452,24 +456,36 @@ async function decideBuildAsk(
   if (decision === "send" && !(await deps.canAddComments(poIssue.id))) {
     throw new ActionInputError("You do not have permission to comment on this purchase order.");
   }
-  const ask = (await deps.chase.getAsks(poKey)).find(
-    (entry) => entry.lineKey === lineKey && entry.status === "open",
-  );
+  const asks = await deps.chase.getAsks(poKey);
+  const ask = asks.find((entry) => entry.lineKey === lineKey && entry.status === "open");
   if (!ask) throw new ActionInputError(`No open request for ${lineKey}.`);
 
   const status = decision === "send" ? "sent" : "dismissed";
+  const others =
+    status === "sent"
+      ? sentAlongWith(ask, asks).flatMap((other) => {
+          const its = loaded.lines.find(({ key }) => key === other.lineKey);
+          return its && its.status !== "received" ? [{ ask: other, line: its }] : [];
+        })
+      : [];
+  const alsoSent = others.map((other) => other.ask.lineKey);
   try {
-    if (status === "sent") await sendAsk(deps.chase, ask, { po: loaded.po, line });
+    if (status === "sent") await sendAsk(deps.chase, ask, { po: loaded.po, line }, others);
     else await deps.chase.saveAsk({ ...ask, status });
   } catch (error) {
     if (error instanceof ChaseTooSoonError) throw new ActionInputError(error.message);
     throw error;
   }
-  const note = askComment({ lineKey, status, actor, decidedAt: deps.now().toISOString() });
+  const note = askComment({
+    lineKeys: [lineKey, ...alsoSent],
+    status,
+    actor,
+    decidedAt: deps.now().toISOString(),
+  });
   await deps
     .addComment(poKey, note, false)
     .catch((error: unknown) => logFailure("expediter.ask.comment_failed", lineKey, error));
-  return { ...ask, status };
+  return { ...ask, status, alsoSent };
 }
 
 /** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */

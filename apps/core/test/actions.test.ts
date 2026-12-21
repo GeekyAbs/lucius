@@ -613,7 +613,7 @@ describe("confirmReviewCard", () => {
     expect(result.ok && result.data).toMatchObject({ id: "card_1", status: "confirmed" });
     expect(fake.cards.get("card_1")?.status).toBe("confirmed");
     expect(fake.comments[0]?.isPublic).toBe(false);
-    expect(fake.comments[0]?.body).toContain(`card_1 confirmed by account acc-1 at ${NOW}`);
+    expect(fake.comments[0]?.body).toContain(`card_1 confirmed by @acc-1 at ${NOW}`);
     expect(fake.comments[0]?.body).toContain("Note: looks right");
   });
 
@@ -920,9 +920,7 @@ describe("setChaseAutonomy", () => {
     });
     expect(fake.comments).toHaveLength(1);
     expect(fake.comments[0]).toMatchObject({ key: "PRC-1", isPublic: false });
-    expect(fake.comments[0]?.body).toContain(
-      "late chases to Motor Co set to lead by account acc-1",
-    );
+    expect(fake.comments[0]?.body).toContain("late chases to Motor Co set to lead by @acc-1");
   });
 
   test("without a playbook it sets the supplier's default and clears the exceptions", async () => {
@@ -990,8 +988,50 @@ describe("decideBuildAsk", () => {
     expect(fake.comments[0]?.body).toContain("Can you ship by 2026-12-21 instead");
     expect(fake.chase.asks.get("PRC-12")?.status).toBe("sent");
     expect(fake.comments[1]).toMatchObject({ key: "PRC-1", isPublic: false });
-    expect(fake.comments[1]?.body).toContain("Request for PRC-12 sent by account acc-1");
+    expect(fake.comments[1]?.body).toContain("Request for PRC-12 sent by @acc-1");
     expect((await actions.decideBuildAsk(send)).ok).toBe(false);
+  });
+
+  test("one email covers every line with the same request, and only those", async () => {
+    const keys = ["PRC-12", "PRC-13", "PRC-14", "PRC-15"];
+    const { fake, actions } = world({
+      pos: {
+        "PRC-1": {
+          po,
+          lines: keys.map((key, i) =>
+            line(key, {
+              lineNo: i + 1,
+              promised: "2026-12-24",
+              predicted: null,
+              ...(key === "PRC-15" ? { status: "received" } : {}),
+            }),
+          ),
+        },
+      },
+      issues: [issue("PRC-1"), ...keys.map((key) => issue(key, { parent: { key: "PRC-1" } }))],
+    });
+    const other = (lineKey: string, askFor = "2026-12-21") =>
+      fake.chase.asks.set(lineKey, BuildAsk.parse({ ...ask, lineKey, askFor }));
+    other("PRC-13");
+    other("PRC-14", "2026-12-22");
+    other("PRC-15");
+
+    expect(await actions.decideBuildAsk(send)).toMatchObject({
+      ok: true,
+      data: { lineKey: "PRC-12", alsoSent: ["PRC-13"] },
+    });
+
+    expect(fake.comments.filter(({ isPublic }) => isPublic)).toHaveLength(1);
+    expect(fake.comments[0]?.body).toContain("Line 1:");
+    expect(fake.comments[0]?.body).toContain("Line 2:");
+    expect(fake.comments[0]?.body).not.toContain("Line 3:");
+    expect(fake.comments[1]?.body).toContain("Request for PRC-12, PRC-13 sent");
+    expect(keys.map((key) => fake.chase.asks.get(key)?.status)).toEqual([
+      "sent",
+      "sent",
+      "open",
+      "open",
+    ]);
   });
 
   test("dismissing sends nothing", async () => {

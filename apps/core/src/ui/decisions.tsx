@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Change, type BuildAsk, type Part, type ReviewCard } from "@lucius/domain";
+import { Change, sentAlongWith, type BuildAsk, type Part, type ReviewCard } from "@lucius/domain";
 import { invoke, useAction } from "./api.ts";
 import { Button, IssueLink, Outcome } from "./bits.tsx";
 import { askText, describeChange, how, minorPerUnit, reason } from "./words.ts";
@@ -156,11 +156,14 @@ function Card({
 
 function Ask({
   ask,
+  along,
   supplier,
   canEdit,
   onDone,
 }: {
   ask: BuildAsk;
+  /** Lines the same email covers. */
+  along: readonly string[];
   supplier: string;
   canEdit: boolean;
   onDone: (text: string) => void;
@@ -176,6 +179,7 @@ function Ask({
       <p className="card-title">{askText(ask, supplier)}</p>
       <p className="subtle">
         The build moved, not the supplier: <IssueLink issueKey={ask.because.key} /> changed date.
+        {along.length > 0 && ` The email also asks for ${along.join(", ")}.`}
       </p>
       {canEdit && (
         <div className="actions">
@@ -246,6 +250,7 @@ export function Decisions({
             )}
             <Ask
               ask={ask}
+              along={sentAlongWith(ask, asks).map(({ lineKey }) => lineKey)}
               supplier={partOf(ask.lineKey)?.supplier ?? "the supplier"}
               canEdit={canEdit}
               onDone={done}

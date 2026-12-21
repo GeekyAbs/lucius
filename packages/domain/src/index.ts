@@ -36,7 +36,7 @@ export {
   daysBetween,
 } from "./primitives/ids.ts";
 export { PROPERTY, reviewCardId, storageKey } from "./keys.ts";
-export { BuildAsk, buildAsk, earliestDue } from "./model/ask.ts";
+export { BuildAsk, buildAsk, earliestDue, sentAlongWith } from "./model/ask.ts";
 export {
   ChaseState,
   ConfirmLink,
