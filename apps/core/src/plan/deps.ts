@@ -1,7 +1,6 @@
 import { ItemDelay, LineProperty, PROPERTY, storageKey } from "@lucius/domain";
-import { request, searchIssues } from "../jira/client.ts";
+import { getIssues, request } from "../jira/client.ts";
 import { commentPayload } from "../jira/comment.ts";
-import { issuesByKeysJql } from "../jira/links.ts";
 import { kvs } from "@forge/kvs";
 import { expediterStore, read } from "../agent/storage.ts";
 import { pushOut } from "../chase/store.ts";
@@ -11,10 +10,7 @@ const issuePath = (key: string) => `/rest/api/3/issue/${encodeURIComponent(key)}
 
 /** Production wiring: Jira REST and Forge storage, all as the app. */
 export const forgePlanDeps: PlanDeps = {
-  fetchIssues: async (keys) =>
-    keys.length > 0
-      ? (await searchIssues(issuesByKeysJql(keys), keys.length, { asApp: true })).issues
-      : [],
+  fetchIssues: (keys) => getIssues(keys, { asApp: true }),
   async saveLine(line) {
     const { key, promised: _, ...rest } = line;
     await request(`${issuePath(key)}/properties/${PROPERTY.line}`, {

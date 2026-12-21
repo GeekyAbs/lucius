@@ -7,8 +7,7 @@ import { demoLoaded, seedWorld, simulatorReplies } from "../demo/seed.ts";
 import { forgeGraphDeps } from "../graph/deps.ts";
 import { syncGraph } from "../graph/sync.ts";
 import { teamsForPo } from "../graph/teams.ts";
-import { searchIssues } from "../jira/client.ts";
-import { issuesByKeysJql } from "../jira/links.ts";
+import { getIssues } from "../jira/client.ts";
 import { loadPo } from "../jira/po.ts";
 import { logFailure } from "../log.ts";
 import { panelsShown, showPanels } from "../panels/pin.ts";
@@ -78,8 +77,7 @@ export const adminResolver = makeResolver({
           if (!loaded) throw new Error(`${key} is not a Lucius purchase order.`);
           return loaded.lines.map((line) => line.key);
         },
-        fetchIssues: async (keys) =>
-          keys.length > 0 ? (await searchIssues(issuesByKeysJql(keys), keys.length)).issues : [],
+        fetchIssues: (keys) => getIssues(keys),
         async query(query, variables) {
           const response = await api.asUser().requestTeamworkGraph(query, variables);
           if (!response.ok) throw new Error(`Teamwork Graph answered ${response.status}.`);

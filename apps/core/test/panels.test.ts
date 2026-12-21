@@ -40,7 +40,7 @@ function world(options: { hidden?: string[] } = {}) {
     {
       id: "103",
       key: "PRC-3",
-      fields: { summary: "KR-PO-2041" },
+      fields: { summary: "KR-PO-2041", subtasks: [{ key: "PRC-4" }, { key: "PRC-5" }] },
       properties: {
         [PROPERTY.po]: {
           poNumber: "KR-PO-2041",
@@ -112,15 +112,10 @@ function world(options: { hidden?: string[] } = {}) {
   const deps: PanelDeps = {
     async search(jql, max) {
       asked.push(jql);
-      const keys = /^key in \((.*)\)$/.exec(jql)?.[1]?.split(", ");
-      const parent = /^parent = "(.*)"$/.exec(jql)?.[1];
-      const found = keys
-        ? keys.flatMap((key) => byKey.get(key) ?? [])
-        : issues.filter((issue) =>
-            parent ? issue.fields.parent?.key === parent : issue.properties?.[PROPERTY.line],
-          );
+      const found = issues.filter((issue) => issue.properties?.[PROPERTY.line]);
       return { issues: found.slice(0, max), isLast: true, truncated: false };
     },
+    getIssues: async (keys) => keys.flatMap((key) => byKey.get(key) ?? []),
     getSupplier: async (id) => suppliers.find((supplier) => supplier.id === id) as Supplier,
     getHistory: async () => [] as HistoryEvent[],
     openCards: async (poKey) => (poKey === "PRC-3" ? [card] : []),

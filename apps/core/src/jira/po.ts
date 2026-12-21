@@ -8,6 +8,7 @@ import {
   adfToText,
   isCancelled,
 } from "@lucius/domain";
+import { getIssues, request, type JiraIssue } from "./client.ts";
 
 async function json(res: APIResponse, what: string): Promise<unknown> {
   if (!res.ok) throw new Error(`${what}: ${res.status} ${await res.text()}`);
@@ -46,43 +47,22 @@ export interface LoadedPo {
 
 /** The PO behind a request, or null when the issue is not a Lucius PO. Properties are user-editable, so they are parsed. */
 export async function loadPo(issueKey: string): Promise<LoadedPo | null> {
-  const propRes = await api
-    .asApp()
-    .requestJira(route`/rest/api/3/issue/${issueKey}/properties/${PROPERTY.po}`);
-  if (propRes.status === 404) return null;
-  const po = PoProperty.safeParse(
-    ((await json(propRes, "po property")) as { value: unknown }).value,
-  );
+  let order: JiraIssue;
+  try {
+    order = await request<JiraIssue>(
+      `/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=subtasks&properties=${PROPERTY.po}`,
+      { asApp: true },
+    );
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return null;
+    throw error;
+  }
+  const po = PoProperty.safeParse(order.properties?.[PROPERTY.po]);
   if (!po.success) return null;
-
-  type Found = {
-    key: string;
-    fields: {
-      duedate: string | null;
-      resolution?: { name?: string } | null;
-      status?: { statusCategory?: { key?: string } };
-      statuscategorychangedate?: string | null;
-    };
-    properties?: Record<string, unknown>;
-  };
-  const issues: Found[] = [];
-  let nextPageToken: string | undefined;
-  do {
-    const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jql: `parent = "${issueKey}"`,
-        fields: ["duedate", "resolution", "status", "statuscategorychangedate"],
-        properties: [PROPERTY.line],
-        maxResults: 100,
-        nextPageToken,
-      }),
-    });
-    const page = (await json(res, "lines")) as { issues: Found[]; nextPageToken?: string };
-    issues.push(...page.issues);
-    nextPageToken = page.nextPageToken;
-  } while (nextPageToken);
+  const issues = await getIssues(
+    (order.fields.subtasks ?? []).map(({ key }) => key),
+    { asApp: true, properties: [PROPERTY.line] },
+  );
 
   const onOrder = issues.filter(({ fields }) => !isCancelled(fields.resolution?.name));
   const lines = onOrder.flatMap((issue) => toLine(issue) ?? []);

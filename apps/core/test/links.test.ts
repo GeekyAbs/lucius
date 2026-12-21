@@ -4,7 +4,6 @@ import {
   affectedKind,
   blockedIssueKeys,
   blockingIssueKeys,
-  issuesByKeysJql,
   openLinesJql,
 } from "../src/jira/links.ts";
 
@@ -19,10 +18,6 @@ describe("JQL building", () => {
     const open = 'luciusLineStatus != "received" AND duedate is not EMPTY ORDER BY duedate ASC';
     expect(openLinesJql()).toBe(open);
     expect(openLinesJql("PRC")).toBe(`project = "PRC" AND ${open}`);
-  });
-
-  test("batch query lists keys", () => {
-    expect(issuesByKeysJql(["PRC-1", "K2-7"])).toBe("key in (PRC-1, K2-7)");
   });
 });
 

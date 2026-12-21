@@ -19,13 +19,7 @@ import {
   type ChaseState,
 } from "@lucius/domain";
 import type { JiraIssue } from "../jira/client.ts";
-import {
-  affectedKind,
-  blockedIssueKeys,
-  blockingIssueKeys,
-  issuesByKeysJql,
-  openPartsJql,
-} from "../jira/links.ts";
+import { affectedKind, blockedIssueKeys, blockingIssueKeys, openPartsJql } from "../jira/links.ts";
 import { loadParts, type PartDeps } from "./parts.ts";
 
 /** Most work items walked back from the one a person is looking at. */
@@ -53,13 +47,16 @@ export async function getPoPanel(
   deps: PanelDeps,
   { poKey }: ResolverInput<"getPoPanel">,
 ): Promise<ResolverOutput<"getPoPanel">> {
-  const [order] = (await deps.search(issuesByKeysJql([poKey]), 1, [PROPERTY.po])).issues;
+  const [order] = await deps.getIssues([poKey], [PROPERTY.po]);
   const po = PoProperty.safeParse(order?.properties?.[PROPERTY.po]).data;
   if (!order || !po) throw new Error(`${poKey} is not a Lucius purchase order.`);
 
   const key = poKey as IssueKey;
   const [{ parts }, supplier, marker, cards, chase, canEdit] = await Promise.all([
-    loadParts(deps, `parent = "${poKey}"`),
+    loadParts(
+      deps,
+      (order.fields.subtasks ?? []).map((line) => line.key),
+    ),
     deps.getSupplier(po.supplierId),
     deps.marker(poKey.split("-")[0] ?? ""),
     deps.openCards(poKey),
@@ -108,7 +105,7 @@ export async function getBuildPanel(
   let pending: string[] = [issueKey];
   while (pending.length > 0 && seen.size < MAX_WALK) {
     const batch = pending.slice(0, Math.min(100, MAX_WALK - seen.size));
-    const { issues } = await deps.search(issuesByKeysJql(batch), batch.length);
+    const issues = await deps.getIssues(batch);
     for (const issue of issues) seen.set(issue.key, issue);
     pending = [...new Set([...pending.slice(batch.length), ...issues.flatMap(blockingIssueKeys)])];
     pending = pending.filter((key) => !seen.has(key) && !batch.includes(key));
@@ -124,7 +121,7 @@ export async function getBuildPanel(
   if (lines.length === 0) return { item: toWorkItem(item), parts: [], truncated: cut };
   const { parts, truncated } = await loadParts(
     deps,
-    issuesByKeysJql(lines.map(({ key }) => key)),
+    lines.map(({ key }) => key),
     issueKey,
   );
   return {

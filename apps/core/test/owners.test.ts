@@ -3,13 +3,11 @@ import { beforeEach, expect, test, vi } from "vite-plus/test";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/jira/client.ts", () => ({
   request,
-  searchIssues: async () => ({
-    issues: [
-      { key: "PRC-1", fields: { assignee: { accountId: "acc-1", displayName: "Priya" } } },
-      { key: "PRC-2", fields: { assignee: null } },
-      { key: "PRC-3", fields: { assignee: null } },
-    ],
-  }),
+  getIssues: async () => [
+    { key: "PRC-1", fields: { assignee: { accountId: "acc-1", displayName: "Priya" } } },
+    { key: "PRC-2", fields: { assignee: null } },
+    { key: "PRC-3", fields: { assignee: null } },
+  ],
 }));
 const { owners } = await import("../src/jira/owners.ts");
 
