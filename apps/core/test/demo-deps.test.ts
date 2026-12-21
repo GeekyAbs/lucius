@@ -27,7 +27,7 @@ test("a site with only Jira Service Management gets a business space", async () 
   expect(sent()).toEqual(["software", "business"]);
 });
 
-test("a key held by the trash is explained, on either kind of site", async () => {
+test("a key held by the trash is explained, also for a business space", async () => {
   request
     .mockRejectedValueOnce(new Error("An invalid project type was specified."))
     .mockRejectedValueOnce(new Error("Project 'x' uses this project key."));

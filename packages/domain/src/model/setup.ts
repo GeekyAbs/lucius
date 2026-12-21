@@ -58,13 +58,14 @@ export function setupChecks(site: {
       title: "Teamwork Graph connection",
       status: status(site.graph),
       detail:
-        "Atlassian Administration > Connectors > Add connector > Lucius supply. Purchase orders and suppliers then show up in Search and Rovo.",
+        "Atlassian Administration > Apps > Sites > your site > Connected apps > Lucius > View app details > Connections: click Connect next to Lucius supply. Purchase orders and suppliers then show up in Search and Rovo.",
     },
     {
       id: "scorecard",
       title: "Supplier scorecard",
       status: status(site.scorecard),
-      detail: "Connect Lucius to Confluence, then pick a space below and publish this week's page.",
+      detail:
+        "Atlassian Administration > Apps > Sites > your site > Connected apps > Lucius > View app details > Connections: click Connect next to Confluence. Then pick a space below and publish this week's page.",
     },
   ];
 }

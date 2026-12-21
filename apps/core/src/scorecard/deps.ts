@@ -21,7 +21,9 @@ async function send<T>(
   if (!response.ok) {
     const problem = (await response.text()).slice(0, 300);
     if (problem.includes("not installed")) {
-      throw new Error("Install Lucius in Confluence too, then reload this page.");
+      throw new Error(
+        "Connect Lucius to Confluence (the Setup list above says where), then reload this page.",
+      );
     }
     throw new Error(`Confluence ${response.status}: ${problem}`);
   }

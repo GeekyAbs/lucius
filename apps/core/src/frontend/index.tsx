@@ -383,6 +383,9 @@ const Scorecard = ({ onPublished }: { onPublished: () => void }) => {
           value={options.find(({ value }) => value === spaceKey) ?? null}
           onChange={(option: { value: string }) => setPicked(option.value)}
         />
+        {scorecard && options.length === 0 && (
+          <Text>Confluence has no spaces yet. Create one there, then reload this page.</Text>
+        )}
       </Stack>
       <Inline>
         <LoadingButton isLoading={busy} isDisabled={!spaceKey} onClick={publish}>
