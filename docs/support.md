@@ -19,4 +19,4 @@ The space’s **Email logs** page shows what Jira couldn’t send and what came 
 
 ## Stop Lucius from emailing a supplier
 
-On the Lucius page, set the supplier’s **Chased by** to **Nobody**. To stop everything, uninstall the app in **Jira settings > Apps > Manage apps**.
+On the Lucius page, set the supplier’s **Chased by** to **Nobody**. To stop everything, uninstall the app in **Atlassian Administration > Apps > Sites > your site > Connected apps**.
