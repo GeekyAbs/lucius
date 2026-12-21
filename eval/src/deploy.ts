@@ -23,7 +23,7 @@ try {
     if (file === index) {
       writeFileSync(
         file,
-        `${text}import { runEval } from "../../../eval/src/run.ts";\nexport const onEval = () => runEval("${runId}");\n`,
+        `${text}import { runEval } from "../../../eval/src/run.ts";\nexport const onEval = (_: unknown, context: { installContext?: string }) => runEval("${runId}", context);\n`,
       );
       continue;
     }
