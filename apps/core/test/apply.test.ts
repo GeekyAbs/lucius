@@ -440,7 +440,9 @@ describe("the release behind the work", () => {
     };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await applyReply(deps, target, "1", slip());
-    expect(adfText(writes.comments.at(-1)!.body)).toContain("Could not re-date: release 1.0.");
+    expect(adfText(writes.comments.at(-1)!.body)).toContain(
+      "Could not re-date: release 1.0 (version 10001).",
+    );
     log.mockRestore();
   });
 });

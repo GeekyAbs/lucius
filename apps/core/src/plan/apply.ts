@@ -208,7 +208,7 @@ export async function applyToLines(
       });
     }
   }
-  failed.push(...[...stuck.values()].map(({ name }) => `release ${name}`));
+  failed.push(...[...stuck.values()].map(({ id, name }) => `release ${name} (version ${id})`));
   return { applied, moved, releases: [...releases.values()], failed, cut };
 }
 
