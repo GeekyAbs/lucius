@@ -1,8 +1,9 @@
-import { LineProperty, PROPERTY } from "@lucius/domain";
+import { ItemDelay, LineProperty, PROPERTY, storageKey } from "@lucius/domain";
 import { request, searchIssues } from "../jira/client.ts";
 import { commentPayload } from "../jira/comment.ts";
 import { issuesByKeysJql } from "../jira/links.ts";
-import { expediterStore } from "../agent/storage.ts";
+import { kvs } from "@forge/kvs";
+import { expediterStore, read } from "../agent/storage.ts";
 import { pushOut } from "../chase/store.ts";
 import type { PlanDeps } from "./apply.ts";
 
@@ -30,6 +31,10 @@ export const forgePlanDeps: PlanDeps = {
       body: internal === undefined ? { body } : commentPayload(body, !internal),
       asApp: true,
     }),
+  getDelay: async (key) => (await read(ItemDelay, storageKey.itemDelay(key))) ?? null,
+  async saveDelay(key, delay) {
+    await kvs.set(storageKey.itemDelay(key), delay);
+  },
   saveCard: (card) => expediterStore.saveReviewCard(card),
   pushOut,
   getHistory: (supplierId) => expediterStore.getHistory(supplierId),

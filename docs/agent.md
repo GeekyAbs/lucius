@@ -51,7 +51,7 @@ When a person changes a due date, Lucius walks back over "blocks" links to the P
 
 On `assist`, the buyer gets an internal note on the PO and a line in the daily digest, and nothing goes to the supplier until they send it. On `lead`, Lucius sends it right away, or leaves it to the buyer if that PO was already chased in the last 24 hours. Moving the build back withdraws a request that wasn't sent.
 
-Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. Lucius walks up to 50 linked items per line and says so when a chain is longer. A confirmed or corrected card goes through the reader's own `changeProblem` check again before it's applied.
+Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable from a late line over "blocks" links moves by the number of days the line slipped (no slack, so the worst case), and undated work is left out. When several late lines hold up the same item, `delayItem` keeps the longest delay, not the sum. Lucius walks up to 50 linked items per line and says so when a chain is longer. A confirmed or corrected card goes through the reader's own `changeProblem` check again before it's applied.
 
 ## Where the data comes from
 

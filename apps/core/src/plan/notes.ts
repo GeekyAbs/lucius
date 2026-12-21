@@ -69,7 +69,7 @@ export function poNote(summary: ReplySummary, channel: Channel = "reply"): AdfDo
   const rows: Inline[][] = [];
   for (const { lineKey, status, slip, predicted } of summary.applied) {
     const moved = slip
-      ? `, ${slip.from} to ${slip.to}, moving ${plural(slip.affected.length, "item")}`
+      ? `, ${slip.from} to ${slip.to}, ${slip.affected.length > 0 ? `moving ${plural(slip.affected.length, "item")}` : "with no dated work left to move"}`
       : "";
     const likely = predicted ? ` Going by past deliveries, more likely ${predicted}.` : "";
     rows.push([`${lineKey} is now ${status}${moved}.${likely}`]);
