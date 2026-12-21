@@ -44,6 +44,7 @@ describe("requestProblem", () => {
   test("a quantity is about one line and less than was ordered", () => {
     const two = [line(), line({ key: "PRC-3", lineNo: 2 })];
     expect(ask({ kind: "reduce", qty: 40 }, two)).toContain("one line");
+    expect(ask({ kind: "lead_time" }, two)).toContain("one line");
     expect(ask({ kind: "reduce", qty: 60 })).toContain("fewer than the 60 ordered");
     expect(ask({ kind: "split", askFor: "2026-12-24", qty: 61 })).toContain("fewer than");
   });

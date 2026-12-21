@@ -51,11 +51,9 @@ export function chaseText(input: {
   const why = oneLine((reason ?? "").replace(/`/g, ""));
   const rows = lines.map(({ line, url }): Inline[] => {
     const late = line.promised !== null && daysBetween(line.promised, today) > 0;
-    const ask =
-      late ||
-      !line.promised ||
-      (request && request.kind !== "lead_time") ||
-      line.status === "disputed";
+    const ask = late || !line.promised || request || line.status === "disputed";
+    // Their answer is a number of days, which the page behind the link does not take.
+    if (request?.kind === "lead_time") return [oneLine(lineText(line, late))];
     return [
       oneLine(lineText(line, late)),
       " ",
@@ -78,7 +76,11 @@ export function chaseText(input: {
         ]
       : [],
     why ? [`Reason: ${why}`] : [],
-    ["You can also reply to this email with the ship date and the quantity you can commit to."],
+    [
+      request?.kind === "lead_time"
+        ? "Reply to this email with the answer."
+        : "You can also reply to this email with the ship date and the quantity you can commit to.",
+    ],
     [SIGNATURE],
   ]);
 }

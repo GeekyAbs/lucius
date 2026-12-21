@@ -24,6 +24,7 @@ import {
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
 import { applyToLines } from "../plan/apply.ts";
+import { leadTimeText } from "../plan/notes.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, openLinesJql } from "../jira/links.ts";
 import { whatNeedsMe, type DigestSection } from "../chase/digest.ts";
@@ -463,6 +464,10 @@ async function confirmReviewCard(
         note,
         actor,
         decidedAt: deps.now().toISOString(),
+        fact:
+          decision !== "dismissed" && change.kind === "lead_time"
+            ? leadTimeText(change.lineKey, change.value)
+            : undefined,
       }),
       false,
     )

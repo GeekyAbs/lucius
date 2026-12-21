@@ -571,6 +571,20 @@ describe("chasePo", () => {
 });
 
 describe("confirmReviewCard", () => {
+  test("a confirmed lead time is written down with its days", async () => {
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [issue("PRC-1"), issue("PRC-12")],
+      cards: [card({ change: { ...change, kind: "lead_time", value: 42 } })],
+    });
+    await createExpediterActions(fake.deps).confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      confirmDecision: true,
+    });
+    expect(fake.comments.at(-1)!.body).toContain("Lead time for PRC-12: 42 days");
+  });
+
   test("a confirmed check-back keeps the line quiet until then", async () => {
     const fake = makeWorld({
       pos: { "PRC-1": { po, lines: [line("PRC-12")] } },

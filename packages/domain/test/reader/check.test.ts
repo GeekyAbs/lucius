@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import { IsoDate, LineSnapshot, ReaderOutput, checkReaderOutput } from "../../src/index.ts";
+import {
+  IsoDate,
+  LineSnapshot,
+  ReaderOutput,
+  checkReaderOutput,
+  failedCheck,
+} from "../../src/index.ts";
 
 const today = IsoDate.parse("2026-12-18");
 const lines = [
@@ -213,6 +219,9 @@ describe("unit and payment terms", () => {
   test("the unit already on the order is no change", () => {
     const unit = { lineRef: "MC-400", kind: "unit", evidence: "sold per ea", confidence: 0.9 };
     expect(reading({ ...unit, value: "EA" }).dropped.map((d) => d.reason)).toEqual(["same_unit"]);
-    expect(reading({ ...unit, value: "box of 10" }).result.changes).toHaveLength(1);
+    expect(failedCheck(reading({ ...unit, value: "EA" }))).toBe(false);
+    for (const value of ["box of 10", "箱"]) {
+      expect(reading({ ...unit, value }).result.changes).toHaveLength(1);
+    }
   });
 });

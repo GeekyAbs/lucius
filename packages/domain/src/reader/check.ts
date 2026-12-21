@@ -19,6 +19,10 @@ export interface CheckedReply {
   dropped: { change: Extracted; reason: DropReason }[];
 }
 
+/** Whether a check failed in a way a better model might not. Naming the unit already ordered is no mistake. */
+export const failedCheck = ({ dropped }: CheckedReply) =>
+  dropped.some(({ reason }) => reason !== "same_unit");
+
 /** Kinds where two different values for one line contradict each other. */
 const SINGLE_VALUED = new Set<Change["kind"]>([
   "ship_date",
@@ -31,7 +35,7 @@ const SINGLE_VALUED = new Set<Change["kind"]>([
   "payment_terms",
 ]);
 
-const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
 function findLine(ref: string | null, lines: LineSnapshot[]): LineSnapshot | undefined {
   if (ref === null) return lines.length === 1 ? lines[0] : undefined;
@@ -97,7 +101,7 @@ export function checkReaderOutput(input: {
     const targets = everyLine
       ? input.lines
       : wholeOrder
-        ? input.lines.slice(0, 1)
+        ? [...input.lines].sort((a, b) => a.lineNo - b.lineNo).slice(0, 1)
         : named
           ? [named]
           : [];

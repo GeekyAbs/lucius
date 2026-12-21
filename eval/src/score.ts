@@ -41,8 +41,9 @@ export interface Score {
 
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** Units and terms are free text, so "Net 45" and "45 days net" have to count as the same. */
-const numbers = (text: string) => (text.match(/\d+/g) ?? []).join(",");
+/** Units and terms are free text: compare the numbers and the words that change the meaning. */
+const gist = (text: string) =>
+  (text.toLowerCase().match(/\d+|net|deposit|prepa[iy]|box|reel|pack|kg/g) ?? []).sort().join(",");
 
 /** One string per change, so equal means the same line, kind and value. */
 function fingerprint(line: string, kind: Change["kind"], value: unknown): string {
@@ -61,7 +62,7 @@ function fingerprint(line: string, kind: Change["kind"], value: unknown): string
         : kind === "backorder"
           ? `${v.qty}|${v.until}`
           : kind === "unit" || kind === "payment_terms"
-            ? numbers(value as string)
+            ? gist(value as string)
             : JSON.stringify(value);
   return `${line}|${kind}|${what}`;
 }

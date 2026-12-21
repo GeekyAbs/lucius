@@ -75,6 +75,9 @@ const HEADING: Record<Channel, string> = {
   link: "The supplier answered through the link in the chase email.",
 };
 
+export const leadTimeText = (lineKey: string, days: number) =>
+  `Lead time for ${lineKey}: ${plural(days, "day")} from order to shipment.`;
+
 /** The internal note on the PO after a reply: what changed, what moved, what waits for a buyer. */
 export function poNote(summary: ReplySummary, channel: Channel = "reply"): AdfDoc | null {
   const rows: Inline[][] = [];
@@ -94,7 +97,7 @@ export function poNote(summary: ReplySummary, channel: Channel = "reply"): AdfDo
     ]);
   }
   for (const { lineKey, days } of summary.leadTimes) {
-    rows.push([`Lead time for ${lineKey}: ${plural(days, "day")} from order to shipment.`]);
+    rows.push([leadTimeText(lineKey, days)]);
   }
   for (const question of summary.unclear) rows.push([`Unclear: ${question}`]);
   if (summary.failed.length > 0) rows.push([`Could not re-date: ${summary.failed.join(", ")}.`]);

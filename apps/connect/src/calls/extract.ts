@@ -6,6 +6,7 @@ import {
   type LineSnapshot,
   ReaderOutput,
   checkReaderOutput,
+  failedCheck,
   readerJsonSchema,
 } from "@lucius/domain";
 import { type Ask, FIRST_MODEL, SECOND_MODEL, extract, isQuotaError } from "../llm.ts";
@@ -22,7 +23,7 @@ For each change:
 - value: dates as YYYY-MM-DD, resolved against today's date given below; quantities as integers; prices in minor units of the PO currency.
 - confidence: 0 to 1, how sure you are the supplier stated this change.
 
-Kinds: ship_date (new ship or delivery date), quantity (how many will ship), price, substitution (a different part), backorder (quantity held back, and until when), confirmation (the order is confirmed), check_back (supplier asks to be contacted again on a date), tracking_number, lead_time (how long this part takes from order to shipment in general, in calendar days; not a date for this order), unit (sold in another unit than ordered), payment_terms (such as "net 45").
+Kinds: ship_date (a new ship or delivery date that is stated; goods already on their way are not one), quantity (how many will ship), price, substitution (a different part), backorder (quantity held back, and until when), confirmation (the order is confirmed), check_back (supplier asks to be contacted again on a date), tracking_number, lead_time (how long this part takes from order to shipment in general, in calendar days, a week is 7; not a date or delay for this order), unit (the line is sold or counted in another unit than ordered, such as "box of 100"), payment_terms (the terms the supplier states for paying, such as "net 45"; leave out invoices and reminders to pay).
 
 Report only what the supplier states. When something is vague ("next week", "soon") or ambiguous, put a question in unclear instead of guessing. A call that changes nothing returns empty lists. The call may be in any language; keep evidence in that language.`;
 
@@ -36,7 +37,7 @@ function describePo(lines: LineSnapshot[], today: IsoDate): string {
 
 const shaky = (checked: CheckedReply | null) =>
   !checked ||
-  checked.dropped.length > 0 ||
+  failedCheck(checked) ||
   checked.result.changes.some((change) => change.confidence < CONFIDENT);
 
 /**

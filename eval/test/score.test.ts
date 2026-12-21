@@ -95,6 +95,26 @@ describe("score", () => {
   });
 });
 
+test("units and terms compare by what they mean, not by their wording", () => {
+  const terms: Case = {
+    ...vague,
+    asks: undefined,
+    id: "t",
+    expect: [
+      [1, "payment_terms", "net 45"],
+      [1, "unit", "box of 100"],
+    ],
+  };
+  const answer = (pay: string, unit: string) =>
+    score(
+      [terms],
+      [run("t", [change("PRC-11", "payment_terms", pay), change("PRC-11", "unit", unit)])],
+    ).replies.right;
+  expect(answer("45 days net", "boxes of 100")).toBe(1);
+  expect(answer("45% deposit", "box of 100")).toBe(0);
+  expect(answer("net 45", "reel of 100")).toBe(0);
+});
+
 test("the cases are sound: unique ids, real lines, no past dates", () => {
   expect(new Set(cases.map(({ id }) => id)).size).toBe(cases.length);
   for (const { id, order, expect: wanted, fair = [] } of cases) {

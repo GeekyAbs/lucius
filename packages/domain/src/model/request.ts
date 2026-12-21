@@ -34,7 +34,9 @@ export function requestProblem(
     }
     return null;
   }
-  if (request.kind === "lead_time") return null;
+  if (request.kind === "lead_time") {
+    return lines.length === 1 ? null : "Pick one line, because a lead time is about one part.";
+  }
   const sooner = request.kind === "expedite";
   const wrong = lines.find(({ promised }) => {
     const days = promised && daysBetween(promised, request.askFor);

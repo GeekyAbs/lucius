@@ -69,6 +69,7 @@ describe("applyReply", () => {
     await applyReply(deps, target, "10001", reply([change("lead_time", 42, "6 weeks")]));
     expect(writes.lines).toEqual([]);
     expect(writes.due.size).toBe(0);
+    expect(writes.comments.at(-1)).toMatchObject({ key: "PRC-1", internal: true });
     expect(adfText(writes.comments.at(-1)!.body)).toContain(
       "Lead time for PRC-2: 42 days from order to shipment.",
     );
