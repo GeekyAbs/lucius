@@ -571,6 +571,20 @@ describe("chasePo", () => {
 });
 
 describe("confirmReviewCard", () => {
+  test("a confirmed lead time is written down with its days", async () => {
+    const fake = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [issue("PRC-1"), issue("PRC-12")],
+      cards: [card({ change: { ...change, kind: "lead_time", value: 42 } })],
+    });
+    await createExpediterActions(fake.deps).confirmReviewCard({
+      cardId: "card_1",
+      decision: "confirmed",
+      confirmDecision: true,
+    });
+    expect(fake.comments.at(-1)!.body).toContain("Lead time for PRC-12: 42 days");
+  });
+
   test("a confirmed check-back keeps the line quiet until then", async () => {
     const fake = makeWorld({
       pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
@@ -1124,6 +1138,15 @@ describe("asking the supplier to change the order", () => {
     expect(fake.comments[0]!.body).toContain("Can you ship 20 of the 60 by 2026-12-24");
   });
 
+  test("a lead-time question changes nothing, so it carries no confirm link", async () => {
+    const fake = world();
+    expect((await send(fake, { request: "lead_time" })).ok).toBe(true);
+    expect(fake.comments[0]!.body).toContain("current lead time");
+    expect(fake.comments[0]!.body).toContain("Reply to this email with the answer.");
+    expect(fake.comments[0]!.body).not.toMatch(/Confirm or change|Give a ship date/);
+    expect(fake.chase.links.size).toBe(0);
+  });
+
   test("days the buyer offers are the build's to lose, but only up to when it needs the part", async () => {
     const fake = world();
     await send(fake, { request: "push_out", askFor: "2027-01-20" });
@@ -1243,7 +1266,7 @@ test("needsMe needs a person, and answers for them", async () => {
   expect((await needsMe({})).ok).toBe(false);
   const mine = await needsMe({}, { principal: { accountId: "buyer" } });
   expect(mine).toMatchObject({ ok: true, data: { orders: 1 } });
-  expect(JSON.stringify(mine)).toContain("ship_date on PRC-12");
+  expect(JSON.stringify(mine)).toContain("ship date on PRC-12");
 
   // An order behind issue security: the app reads it, this person may not.
   fake.deps.getIssues = async () => [];

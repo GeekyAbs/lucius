@@ -21,7 +21,7 @@ Each action returns `{ ok: true, data }` or `{ ok: false, error }`, and every in
 
 - **`list-at-risk-builds`**: open PO lines predicted after their promised date, worst first, each with the work it blocks and that work's old and new due dates
 - **`explain-slip`**: the late lines behind a PO, a PO line or a build task, in the same shape, plus the open review cards on that PO with their ids
-- **`chase-po`**: posts one public comment on the PO that lists each line with its own confirm link; a PO is chased at most once in 24 hours, whoever asks, but a supplier with several POs gets one per PO. With `request` it asks for a change instead: `expedite` or `push_out` with an `askFor` date, `split` with a date and a `quantity`, or `reduce` with a `quantity`
+- **`chase-po`**: posts one public comment on the PO that lists each line with its own confirm link (none when it only asks for a lead time); a PO is chased at most once in 24 hours, whoever asks, but a supplier with several POs gets one per PO. With `request` it asks for a change instead: `expedite` or `push_out` with an `askFor` date, `split` with a date and a `quantity`, or `reduce` with a `quantity`; `lead_time` changes nothing and only asks how long one part takes now
 - **`confirm-review-card`**: records confirmed, corrected or dismissed on an open review card and adds an internal note saying who decided and when; a confirmed or corrected change is applied to its line first, like a trusted reply; a later ship date also moves the work the line blocks, and `moved` lists the items whose due date changed
 - **`supplier-profile`**: the supplier record and delivery history behind a PO, with `reliability`: the usual slip in days, its spread and how many deliveries it rests on
 
@@ -58,7 +58,7 @@ Slip dates come from `lineSlip` in `packages/domain`: every dated item reachable
 
 ## When a buyer asks for a change
 
-The order panel and `chase-po` can ask for parts sooner, later, split or fewer. Nothing on the order changes until the supplier answers, and the answer goes through the reader like any other reply. When a buyer offers a later date, the days up to when the build needs the part are room in the plan; a date past that still moves the build.
+The order panel and `chase-po` can ask for parts sooner, later, split or fewer, or for the current lead time of a part. Nothing on the order changes until the supplier answers, and the answer goes through the reader like any other reply. When a buyer offers a later date, the days up to when the build needs the part are room in the plan; a date past that still moves the build.
 
 ## Promised or predicted
 

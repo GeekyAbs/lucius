@@ -65,3 +65,17 @@ test("a wrong or short delivery says what is missing and asks when the rest ship
   expect(text).toContain("Give a ship date");
   expect(text).not.toContain("now late");
 });
+
+test("asking for a lead time gives no link that would change the ship date", () => {
+  const text = adfText(
+    chaseText({
+      po,
+      lines: [{ line: line("PRC-1", "PRC-2", { promised: "2026-12-29" }) }],
+      today: IsoDate.parse("2026-12-19"),
+      request: { kind: "lead_time" },
+    }),
+  );
+  expect(text).toContain("current lead time");
+  expect(text).toContain("Reply to this email with the answer.");
+  expect(text).not.toMatch(/Confirm or change|Give a ship date/);
+});

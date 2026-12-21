@@ -536,4 +536,73 @@ export const cases: Case[] = [
     ],
     fair: [[1, "ship_date", "2027-01-20"]],
   },
+
+  // Lead times, units and payment terms
+  {
+    id: "lead-weeks",
+    order: "harness",
+    email:
+      "Hi, to answer your question: our lead time for HN-2210 is currently 6 weeks from order.\n\nSam",
+    expect: [[1, "lead_time", 42]],
+  },
+  {
+    id: "lead-de",
+    order: "sensors",
+    email:
+      "Guten Tag,\n\ndie Lieferzeit für den LD-360 beträgt aktuell 30 Tage ab Bestellung.\n\nJonas Albrecht",
+    expect: [[1, "lead_time", 30]],
+  },
+  {
+    id: "lead-and-date",
+    order: "motor",
+    email:
+      "Your MC-400 order ships on January 5, 2027. For new orders please plan with a lead time of 10 weeks, the chip shortage is still hurting us.",
+    expect: [
+      [1, "ship_date", "2027-01-05"],
+      [1, "lead_time", 70],
+    ],
+  },
+  {
+    id: "lead-delay-is-not",
+    order: "frame",
+    email: "CH-BASE is two weeks late because of the anodizer. It will ship January 25, 2027.",
+    expect: [[1, "ship_date", "2027-01-25"]],
+  },
+  {
+    id: "unit-box",
+    order: "hardware",
+    email:
+      "Please note we no longer sell FS-M4 as single pieces, only in boxes of 100. Your price and date stay the same.",
+    expect: [[1, "unit", "box of 100"]],
+    fair: [[1, "confirmation", null]],
+  },
+  {
+    id: "unit-reel",
+    order: "hardware",
+    email: "CN-JST is supplied on reels of 400 from now on, not loose.\n\nRita",
+    expect: [[2, "unit", "reel of 400"]],
+  },
+  {
+    id: "terms-net",
+    order: "motor",
+    email: "We accept the order. Please note that our payment terms are net 45 days.",
+    expect: [
+      [1, "confirmation", null],
+      [1, "payment_terms", "net 45"],
+    ],
+  },
+  {
+    id: "terms-deposit",
+    order: "frame",
+    email:
+      "Before we start cutting we now require a 50% deposit, with the balance due on shipment.\n\nDana",
+    expect: [[1, "payment_terms", "50% deposit, balance on shipment"]],
+  },
+  {
+    id: "terms-invoice-is-not",
+    order: "battery",
+    email:
+      "Our accounts team asks when invoice 20931 will be paid. The BP-48V packs ship on January 27, 2027.",
+    expect: [[1, "ship_date", "2027-01-27"]],
+  },
 ];

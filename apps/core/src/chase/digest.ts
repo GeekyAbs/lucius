@@ -53,7 +53,7 @@ function digestSections(pos: readonly DigestPo[], now: Date): DigestSection[] {
       pos.flatMap((found) =>
         found.cards.map(
           ({ change, reasons, channel }) =>
-            `${name(found)}: ${change.kind} on ${change.lineKey}, ${reasons.join("; ")}. Supplier ${verb(channel)}: "${oneLine(change.evidence)}"`,
+            `${name(found)}: ${change.kind.replaceAll("_", " ")} on ${change.lineKey}, ${reasons.join("; ")}. Supplier ${verb(channel)}: "${oneLine(change.evidence)}"`,
         ),
       ),
     ],

@@ -12,6 +12,8 @@ export const SupplierRequest = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("split"), askFor: IsoDate, qty }),
   /** Only `qty` is needed now. */
   z.object({ kind: z.literal("reduce"), qty }),
+  /** Changes nothing: how long would this part take if ordered today? */
+  z.object({ kind: z.literal("lead_time") }),
 ]);
 export type SupplierRequest = z.infer<typeof SupplierRequest>;
 
@@ -31,6 +33,9 @@ export function requestProblem(
       return `The quantity has to be fewer than the ${line.qtyOrdered} ordered.`;
     }
     return null;
+  }
+  if (request.kind === "lead_time") {
+    return lines.length === 1 ? null : "Pick one line, because a lead time is about one part.";
   }
   const sooner = request.kind === "expedite";
   const wrong = lines.find(({ promised }) => {

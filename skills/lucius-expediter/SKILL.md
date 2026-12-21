@@ -27,6 +27,7 @@ Each question maps to one tool:
 - **"Chase them"**: `explain-slip` first so you can name the late lines, then `chase-po`
 - **"What needs me today?"**: `needs-me`, which covers the orders of the person asking
 - **"Ask them for it sooner / later / split / fewer"**: `chase-po` with `request` (`expedite`, `push_out`, `split` or `reduce`), `askFor` as YYYY-MM-DD, `quantity` for split and reduce, and one line key
+- **"How long does this part take now?"**: `chase-po` with `request: lead_time` and one line key; the answer is noted on the order
 - **"It arrived broken / short"**: repeat the line, the usable quantity and the problem back and get a yes, then `report-delivery` with `lineKey`, `usable`, `problem` and `confirmPublicComment: true`
 - **"That change is right / wrong"**: `confirm-review-card` with the card id the user gave you and their decision
 - **"The build moved, what about the parts?"**: `explain-slip` lists drafted requests in `openAsks[]`; `decide-build-ask` with the `lineKey`, `decision` (`send` or `dismiss`) and `confirmDecision: true` settles one

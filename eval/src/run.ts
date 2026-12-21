@@ -4,7 +4,8 @@ import { cases, type Case } from "./cases.ts";
 import { TODAY, orders } from "./orders.ts";
 import type { Run } from "./score.ts";
 
-const AT_ONCE = 4;
+/** Forge LLM takes 100 requests a minute from an app on one site. */
+const AT_ONCE = 2;
 
 async function runCase({ id, order, email }: Case): Promise<Run> {
   const { checked, model } = await readReply(email, orders[order], TODAY);
@@ -18,7 +19,12 @@ async function runCase({ id, order, email }: Case): Promise<Run> {
 }
 
 /** Reads every case once with core's own reader and logs the answers for `collect.ts`. */
-export async function runEval(runId: string): Promise<void> {
+export async function runEval(
+  runId: string,
+  { installContext }: { installContext?: string },
+): Promise<void> {
+  // Forge runs schedules once per install, and each install has its own storage to claim in.
+  if (!installContext?.startsWith("ari:cloud:jira::")) return;
   if (!(await claim(`eval:${runId}`))) return;
   const queue = [...cases];
   const worker = async () => {

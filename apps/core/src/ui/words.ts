@@ -143,6 +143,12 @@ export function describeChange(change: Change, part?: Part): string {
       return `Asks to be contacted again on ${day(change.value)}`;
     case "tracking_number":
       return `Shipped, tracking ${change.value.number}`;
+    case "lead_time":
+      return `Takes ${plural(change.value, "day")} from order to shipment`;
+    case "unit":
+      return `Sell in "${change.value}"${part ? ` instead of "${part.line.uom}"` : ""}`;
+    case "payment_terms":
+      return `Payment terms: ${change.value}`;
   }
 }
 

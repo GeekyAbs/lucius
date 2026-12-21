@@ -46,10 +46,15 @@ export async function sendChase(
 
   let posting = false;
   try {
-    const [url, supplier] = await Promise.all([deps.confirmUrl(), deps.getSupplier(po.supplierId)]);
+    const [url, supplier] = await Promise.all([
+      // The confirm page takes a date, and a lead time is a number of days.
+      request?.kind === "lead_time" ? null : deps.confirmUrl(),
+      deps.getSupplier(po.supplierId),
+    ]);
     const expiresAt = IsoDateTime.parse(new Date(now.getTime() + LINK_DAYS * DAY_MS).toISOString());
     const lines = await Promise.all(
       chase.lines.map(async (line) => {
+        if (!url) return { line };
         const token = deps.newToken();
         // A request names two dates, and a disputed line needs a new one, so "that date holds" would
         // say nothing: their page asks for a date.

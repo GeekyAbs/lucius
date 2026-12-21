@@ -22,7 +22,7 @@ export { connectComment } from "./connect/comment.ts";
 export { TrackingCarrier, TrackingStatus, carrierNamed, guessCarrier } from "./connect/tracking.ts";
 export { RadarOutput, checkRadar, radarJsonSchema } from "./connect/radar.ts";
 export type { Article, RadarAlert } from "./connect/radar.ts";
-export { changeProblem, checkReaderOutput } from "./reader/check.ts";
+export { changeProblem, checkReaderOutput, failedCheck } from "./reader/check.ts";
 export type { CheckedReply, DropReason } from "./reader/check.ts";
 export { evidenceHolds } from "./reader/evidence.ts";
 export {

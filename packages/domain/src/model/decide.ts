@@ -8,6 +8,8 @@ export const CONFIDENT = 0.75;
 const BUYER_ONLY: Partial<Record<Change["kind"], string>> = {
   price: "price changes need a buyer",
   substitution: "substitutions need a buyer",
+  unit: "a different unit needs a buyer",
+  payment_terms: "payment terms need a buyer",
 };
 
 /**
@@ -69,7 +71,7 @@ export function decide(
 /**
  * A line after the changes meant for it. Ship dates move the promise (the due date);
  * quantities, backorders and confirmations set what the supplier commits to. Notes like
- * tracking numbers and check-back dates leave the line as it is. Received lines never change.
+ * tracking numbers, lead times and check-back dates leave the line as it is. Received lines never change.
  * `room` is the latest date that still fits the plan, after the build moved out.
  * Status reflects the latest reply: a line confirmed on its new date is confirmed, not delayed.
  */

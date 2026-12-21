@@ -14,6 +14,8 @@ function oneLine(text: string): string {
 }
 
 export interface ReviewCommentInput {
+  /** What was recorded, when it shows nowhere else on the order. */
+  fact?: string | undefined;
   cardId: string;
   decision: "confirmed" | "corrected" | "dismissed";
   note?: string;
@@ -93,6 +95,7 @@ export function reviewComment(input: ReviewCommentInput): AdfDoc {
       ...by(input.actor),
       ` at ${input.decidedAt}.`,
     ],
+    input.fact ? [input.fact] : [],
     input.note ? [`Note: ${oneLine(input.note)}`] : [],
   ]);
 }

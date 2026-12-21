@@ -29,6 +29,10 @@ function changeUnion<Target extends z.ZodRawShape>(target: Target) {
       kind: z.literal("tracking_number"),
       value: z.object({ carrier: z.string().nullable().default(null), number: z.string().min(1) }),
     }),
+    /** Calendar days from order to shipment. */
+    z.object({ ...base, kind: z.literal("lead_time"), value: z.int().nonnegative() }),
+    z.object({ ...base, kind: z.literal("unit"), value: z.string().min(1) }),
+    z.object({ ...base, kind: z.literal("payment_terms"), value: z.string().min(1) }),
   ]);
 }
 

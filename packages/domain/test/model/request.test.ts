@@ -27,6 +27,7 @@ describe("requestProblem", () => {
     expect(ask({ kind: "push_out", askFor: "2027-01-10" })).toBeNull();
     expect(ask({ kind: "split", askFor: "2026-12-24", qty: 20 })).toBeNull();
     expect(ask({ kind: "reduce", qty: 40 })).toBeNull();
+    expect(ask({ kind: "lead_time" })).toBeNull();
     expect(ask({ kind: "expedite", askFor: "2026-12-24" }, [line({ promised: null })])).toBeNull();
   });
 
@@ -43,6 +44,7 @@ describe("requestProblem", () => {
   test("a quantity is about one line and less than was ordered", () => {
     const two = [line(), line({ key: "PRC-3", lineNo: 2 })];
     expect(ask({ kind: "reduce", qty: 40 }, two)).toContain("one line");
+    expect(ask({ kind: "lead_time" }, two)).toContain("one line");
     expect(ask({ kind: "reduce", qty: 60 })).toContain("fewer than the 60 ordered");
     expect(ask({ kind: "split", askFor: "2026-12-24", qty: 61 })).toContain("fewer than");
   });

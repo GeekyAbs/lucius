@@ -24,6 +24,7 @@ import {
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
 import { applyToLines } from "../plan/apply.ts";
+import { leadTimeText } from "../plan/notes.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, openLinesJql } from "../jira/links.ts";
 import { whatNeedsMe, type DigestSection } from "../chase/digest.ts";
@@ -152,7 +153,7 @@ function readRequest(payload: ActionPayload): SupplierRequest | undefined {
   });
   if (parsed.success) return parsed.data;
   throw new ActionInputError(
-    `"request" is expedite or push_out with an askFor date, split with askFor and quantity, or reduce with quantity.`,
+    `"request" is expedite or push_out with an askFor date, split with askFor and quantity, reduce with quantity, or lead_time on its own.`,
   );
 }
 
@@ -463,6 +464,10 @@ async function confirmReviewCard(
         note,
         actor,
         decidedAt: deps.now().toISOString(),
+        fact:
+          decision !== "dismissed" && change.kind === "lead_time"
+            ? leadTimeText(change.lineKey, change.value)
+            : undefined,
       }),
       false,
     )
