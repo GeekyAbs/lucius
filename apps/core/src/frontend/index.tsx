@@ -396,8 +396,9 @@ const Scorecard = ({ onPublished }: { onPublished: () => void }) => {
       )}
       {scorecard?.page?.problem && (
         <Text>
-          This week's page could not be written on its own: {scorecard.page.problem}. Publish it
-          here, or let the app add pages in that space.
+          This week's page could not be written on its own:{" "}
+          {scorecard.page.problem.replace(/\.$/, "")}. Publish it here, or let the app add pages in
+          that space.
         </Text>
       )}
     </Section>

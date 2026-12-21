@@ -23,6 +23,9 @@ modules:
     - key: buyer-digest
       function: on-digest
       interval: day
+    - key: weekly-scorecard
+      function: on-scorecard
+      interval: day
   webtrigger:
     - key: supplier-confirm
       function: on-confirm
@@ -70,6 +73,9 @@ modules:
       timeoutSeconds: 300
     - key: on-digest
       handler: index.onDigest
+      timeoutSeconds: 300
+    - key: on-scorecard
+      handler: index.onScorecard
       timeoutSeconds: 300
     - key: list-at-risk-fn
       handler: index.listAtRiskBuilds

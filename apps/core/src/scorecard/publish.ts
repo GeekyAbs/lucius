@@ -63,7 +63,7 @@ export async function publishScorecard(
   return page;
 }
 
-/** Starts a new week's page where an admin last published one. Cheap to call every hour. */
+/** Starts a new week's page where an admin last published one. */
 export async function publishWeekly(
   deps: ScorecardDeps & { getPage(): Promise<ScorecardPage | undefined> },
 ): Promise<"never published" | "up to date" | "published" | "failed"> {

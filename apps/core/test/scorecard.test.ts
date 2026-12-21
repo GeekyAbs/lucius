@@ -62,7 +62,7 @@ test("a new week gets its page by itself, in the space an admin chose", async ()
     "Supplier scorecard, week of 2026-12-14",
     "Supplier scorecard, week of 2026-12-21",
   ]);
-  expect(saved.at(-1)).toMatchObject({ weekOf: "2026-12-21", problem: null });
+  expect(saved.at(-1)).toMatchObject({ weekOf: "2026-12-21", spaceKey: "OPS", problem: null });
 });
 
 test("a space that refuses the app is told to the admin, and the last page is kept", async () => {
