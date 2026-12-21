@@ -391,14 +391,25 @@ describe("the release behind the work", () => {
     const both = reply([slip("2026-12-29").result.changes[0]!, second]);
     await applyReply(deps, { ...target, lines: [line, other] }, "1", both);
     expect(writes.releases.get("10001")).toBe("2027-01-19");
+
+    const refused = fakePlan(issues);
+    const asked: string[] = [];
+    refused.deps.setReleaseDate = async (_, date) => {
+      asked.push(date);
+      throw new Error("Jira 500");
+    };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await applyReply(refused.deps, { ...target, lines: [line, other] }, "1", both);
+    expect(asked).toEqual(["2027-01-19"]);
+    log.mockRestore();
   });
 
   test("work Lucius could not re-date does not move the release", async () => {
     const { deps, writes } = fakePlan(withRelease());
-    const { setDue } = deps;
+    const plan = { ...deps };
     deps.setDue = async (key, due) => {
       if (key === "K2-20") throw new Error("Jira 403");
-      await setDue(key, due);
+      await plan.setDue(key, due);
     };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await applyReply(deps, target, "1", slip());

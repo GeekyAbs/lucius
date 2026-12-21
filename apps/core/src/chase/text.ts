@@ -7,6 +7,9 @@ import {
 } from "@lucius/domain";
 import { adf, type AdfDoc, type Inline } from "../jira/comment.ts";
 
+/** Never reworded: every email says an AI sent it. */
+export const SIGNATURE = "Sent by Lucius, an automated assistant, on behalf of the buyer.";
+
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** What the buyer wants from one line because the build moved. */
@@ -52,6 +55,6 @@ export function chaseText(input: {
     request ? [requestText(request)] : [],
     why ? [`Reason: ${why}`] : [],
     ["You can also reply to this email with the ship date and the quantity you can commit to."],
-    ["Sent by Lucius, an automated assistant, on behalf of the buyer."],
+    [SIGNATURE],
   ]);
 }

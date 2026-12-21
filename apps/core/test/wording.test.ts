@@ -13,16 +13,16 @@ const supplier = kestrelWorld(IsoDate.parse("2026-12-21")).suppliers.find(
 const email = adf([
   ["Hello Jonas,"],
   [
-    "Line 1: 12 ea LD-360 lidar, promised 2026-12-25. ",
+    "Line 1: 12 ea LD-360 lidar, promised 2026-12-25.",
+    " ",
     { link: "https://x.test/?t=1", text: "Confirm" },
   ],
   ["Sent by Lucius, an automated assistant, on behalf of the buyer."],
 ]);
 const german = [
   "Guten Tag Jonas,",
-  "Position 1: 12 Stk. LD-360 Lidar, zugesagt 2026-12-25. ",
+  "Position 1: 12 Stk. LD-360 Lidar, zugesagt 2026-12-25.",
   "Bestätigen",
-  "Gesendet von Lucius, einem automatischen Assistenten, im Auftrag des Käufers.",
 ];
 const swap = (at: number, text: string) => german.map((old, i) => (i === at ? text : old));
 const answers = (texts: unknown) =>
@@ -34,7 +34,9 @@ const answers = (texts: unknown) =>
 
 test("the words change, the links and their order do not", async () => {
   const out = await reword(email, supplier, answers(german));
-  expect(adfText(out)).toBe(`${german[0]}\n${german[1]}${german[2]}\n${german[3]}`);
+  expect(adfText(out)).toBe(
+    `${german[0]}\n${german[1]} ${german[2]}\nSent by Lucius, an automated assistant, on behalf of the buyer.`,
+  );
   expect(JSON.stringify(out)).toContain('"href":"https://x.test/?t=1"');
 });
 
@@ -45,15 +47,15 @@ test("asks in the supplier's language and with the buyer's tone notes", async ()
   expect(sent).toContain("de-DE");
   expect(sent).toContain(supplier.toneNotes);
   expect(sent).not.toContain("x.test");
+  expect(sent).not.toContain("Sent by Lucius");
 });
 
 test.each([
-  ["a changed date", swap(1, "Position 1: 12 Stk. LD-360 Lidar, zugesagt 2026-12-26. ")],
-  ["a lost part number", swap(1, "Position 1: 12 Stk. Lidar, zugesagt 2026-12-25. ")],
+  ["a changed date", swap(1, "Position 1: 12 Stk. LD-360 Lidar, zugesagt 2026-12-26.")],
+  ["a lost part number", swap(1, "Position 1: 12 Stk. Lidar, zugesagt 2026-12-25.")],
   ["a missing text", german.slice(1)],
   ["an added link", swap(0, "Guten Tag, siehe www.example.com")],
   ["an empty text", swap(2, " ")],
-  ["the AI line without its name", swap(3, "Mit freundlichen Grüßen")],
   ["nothing readable", "hello"],
 ])("%s sends the English email", async (_, texts) => {
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -73,5 +75,8 @@ test("a model that fails or hangs does not stop the email", async () => {
 test("sameFacts compares every token with a digit, whatever the order", () => {
   expect(sameFacts("PO-1042 by 2026-12-25.", "Bis 2026-12-25: PO-1042")).toBe(true);
   expect(sameFacts("40 of 60", "60 von 60")).toBe(false);
+  expect(sameFacts("AB-12 is late", "XAB-12 ist spät")).toBe(false);
+  expect(sameFacts("AB-12 is late", "AB-12-C ist spät")).toBe(false);
+  expect(sameFacts("360 degree lidar", "360-Grad-Lidar")).toBe(true);
   expect(sameFacts("no numbers", "keine 3")).toBe(false);
 });

@@ -76,8 +76,7 @@ export async function applyToLines(
   const moved: string[] = [];
   const failed: string[] = [];
   const cut: string[] = [];
-  /** By version id. Jira's search can still show the old date for a later line of this reply. */
-  const releases = new Map<string, ReleaseMove>();
+  const landed: { due: IsoDate; releases: Release[] }[] = [];
   const at = IsoDateTime.parse(deps.now().toISOString());
   const today = IsoDate.parse(at.slice(0, 10));
   // Predictions are a bonus: without the history the reply still moves the plan.
@@ -169,7 +168,6 @@ export async function applyToLines(
       quote,
       channel,
     };
-    const landed: { due: IsoDate; releases: Release[] }[] = [];
     for (const item of slip.affected) {
       const delay = delays.get(item.key);
       delays.delete(item.key);
@@ -188,17 +186,6 @@ export async function applyToLines(
         logFailure("plan.note_failed", item.key, error);
       });
     }
-    for (const move of releaseMoves(landed)) {
-      const seen = releases.get(move.id);
-      if (seen && daysBetween(seen.to, move.to) <= 0) continue;
-      try {
-        await deps.setReleaseDate(move.id, move.to);
-        releases.set(move.id, { ...move, from: seen?.from ?? move.from });
-      } catch (error) {
-        failed.push(`release ${move.name}`);
-        logFailure("plan.release_failed", move.id, error);
-      }
-    }
     // What is left did not move, but this line now holds it up too.
     for (const [key, delay] of delays) {
       await deps.saveDelay(key, delay).catch((error: unknown) => {
@@ -206,7 +193,18 @@ export async function applyToLines(
       });
     }
   }
-  return { applied, moved, releases: [...releases.values()], failed, cut };
+  // Once, over every line: two lines can push the same release, and the later date has to win.
+  const releases: ReleaseMove[] = [];
+  for (const move of releaseMoves(landed)) {
+    try {
+      await deps.setReleaseDate(move.id, move.to);
+      releases.push(move);
+    } catch (error) {
+      failed.push(`release ${move.name}`);
+      logFailure("plan.release_failed", move.id, error);
+    }
+  }
+  return { applied, moved, releases, failed, cut };
 }
 
 /** The decide step for one checked supplier reply or call: apply what code trusts, card the rest. */

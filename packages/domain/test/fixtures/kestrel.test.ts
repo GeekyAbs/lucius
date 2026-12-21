@@ -63,7 +63,7 @@ describe("kestrelWorld", () => {
   });
 });
 
-test("one late EVT part reaches the release: the milestones follow each other", () => {
+test("the milestones block each other in order, and release 1.0 is two days after PVT", () => {
   const blocks = new Map(world.plan.map((item) => [item.ref, item.blocks]));
   expect(["evt", "dvt", "pvt"].map((ref) => blocks.get(ref))).toEqual([["dvt"], ["pvt"], []]);
   const pvt = world.plan.find(({ ref }) => ref === "pvt")!;
