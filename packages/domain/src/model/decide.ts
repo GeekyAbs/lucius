@@ -70,7 +70,8 @@ export function decide(
 
 /**
  * A line after the changes meant for it. Ship dates move the promise (the due date);
- * quantities, backorders and confirmations set what the supplier commits to. Notes like
+ * quantities, backorders and confirmations set what the supplier commits to. A price or a
+ * substitute part a buyer accepted replaces the old one, without confirming the line. Notes like
  * tracking numbers, lead times and check-back dates leave the line as it is. Received lines never change.
  * `room` is the latest date that still fits the plan, after the build moved out.
  * Status reflects the latest reply: a line confirmed on its new date is confirmed, not delayed.
@@ -84,6 +85,7 @@ export function applyChanges(
   if (line.status === "received") return { line, slipDays: 0 };
 
   let { promised, qtyConfirmed } = line;
+  let terms = line;
   let quantity: number | null = null;
   let held: number | null = null;
   let touched = false;
@@ -101,12 +103,20 @@ export function applyChanges(
       case "confirmation":
         qtyConfirmed = line.qtyOrdered;
         break;
+      case "price":
+        terms = { ...terms, unitPrice: change.value };
+        continue;
+      case "substitution": {
+        const { partNumber, description } = change.value;
+        terms = { ...terms, partNumber, description: description || line.description };
+        continue;
+      }
       default:
         continue;
     }
     touched = true;
   }
-  if (!touched) return { line, slipDays: 0 };
+  if (!touched) return { line: terms, slipDays: 0 };
 
   if (quantity !== null) qtyConfirmed = quantity;
   else if (held !== null) qtyConfirmed = Math.max(0, line.qtyOrdered - held);
@@ -121,5 +131,5 @@ export function applyChanges(
       : qtyConfirmed !== null && qtyConfirmed < line.qtyOrdered
         ? "partial"
         : "confirmed";
-  return { line: { ...line, promised, qtyConfirmed, status }, slipDays };
+  return { line: { ...terms, promised, qtyConfirmed, status }, slipDays };
 }

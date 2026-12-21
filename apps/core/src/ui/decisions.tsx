@@ -71,6 +71,15 @@ function Correction({
   );
 }
 
+/** Lucius does not write to the supplier when a buyer accepts, so say so where they wait for a yes. */
+function accepted(kind: ReviewCard["change"]["kind"]) {
+  if (kind === "price" || kind === "substitution") {
+    return "Accepted, and the line is updated. The supplier has not been told: reply on this order.";
+  }
+  if (kind === "unit" || kind === "payment_terms") return "Accepted. The line stays as it is.";
+  return "Accepted and applied.";
+}
+
 function Card({
   card,
   part,
@@ -118,7 +127,9 @@ function Card({
           <Button
             primary
             busy={busy === "confirmed"}
-            onClick={() => decide({ id: card.id, decision: "confirmed" }, "Accepted and applied.")}
+            onClick={() =>
+              decide({ id: card.id, decision: "confirmed" }, accepted(card.change.kind))
+            }
           >
             Accept
           </Button>
