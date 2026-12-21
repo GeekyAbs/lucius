@@ -47,7 +47,7 @@ test("known issues are read by key, not searched for, and come back in the order
   asApp.mockResolvedValueOnce(
     reply(200, JSON.stringify({ issues: [issue("K2-4"), issue("PRC-2")], issueErrors: [] })),
   );
-  const found = await getIssues(["PRC-2", "K2-9", "K2-4", "PRC-2"], {
+  const found = await getIssues(["PRC-2", "K2-9", "k2-4", "PRC-2"], {
     asApp: true,
     properties: ["lucius.line"],
   });

@@ -168,7 +168,7 @@ export async function getIssues(
   keys: readonly string[],
   { asApp = false, properties }: { asApp?: boolean; properties?: string[] } = {},
 ): Promise<JiraIssue[]> {
-  const wanted = [...new Set(keys)];
+  const wanted = [...new Set(keys.map((key) => key.toUpperCase()))];
   const pages: Promise<{ issues?: JiraIssue[] }>[] = [];
   for (let at = 0; at < wanted.length; at += BULK_KEYS) {
     pages.push(
