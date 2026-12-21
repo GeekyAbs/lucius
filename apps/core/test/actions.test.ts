@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vite-plus/test";
 import {
   BuildAsk,
   Change,
+  ChaseState,
   HistoryEvent,
   IssueKey,
   LineSnapshot,
@@ -1196,6 +1197,20 @@ describe("reportDelivery", () => {
     expect(email!.body).toContain("48 of 60 arrived usable (12 cracked housings)");
     expect(note).toMatchObject({ isPublic: false });
     expect(note!.body).toContain("@acc-buyer");
+  });
+
+  test("an older check-back for the line no longer holds the question back", async () => {
+    const fake = world();
+    await fake.deps.chase.saveState("PRC-1", {
+      ...NEW_CHASE,
+      checkBack: ChaseState.shape.checkBack.parse({
+        "PRC-12": "2026-12-28",
+        "PRC-13": "2026-12-28",
+      }),
+    });
+    await createExpediterActions(fake.deps).reportDelivery(input);
+    const { checkBack } = await fake.deps.chase.getState("PRC-1");
+    expect(checkBack).toEqual({ "PRC-13": "2026-12-28" });
   });
 
   test("already emailed today: the line is still disputed and the watch asks tomorrow", async () => {

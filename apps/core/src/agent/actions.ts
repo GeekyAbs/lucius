@@ -612,6 +612,10 @@ async function reportDelivery(
   const dispute = Dispute.parse({ usable, problem, on });
   const disputed: LineSnapshot = { ...line, status: "disputed", dispute };
   await deps.plan.saveLine(disputed);
+  // "Check back on the 28th" was about the shipment; the missing part is a new question.
+  const state = await deps.chase.getState(poKey);
+  const { [IssueKey.parse(lineKey)]: until, ...checkBack } = state.checkBack;
+  if (until) await deps.chase.saveState(poKey, { ...state, checkBack });
   let asked: DeliveryAsk = "now";
   try {
     const chase = { poKey: IssueKey.parse(poKey), po: loaded.po, lines: [disputed] };

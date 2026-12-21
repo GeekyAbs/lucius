@@ -23,3 +23,13 @@ test("confirmed quantity may be unset or up to the order, never above", () => {
     expect(schema.safeParse({ ...base, qtyConfirmed: 61 }).success).toBe(false);
   }
 });
+
+test("a dispute leaves something owed", () => {
+  const dispute = { problem: "cracked", on: "2026-12-18" };
+  for (const schema of [LineProperty, LineSnapshot]) {
+    const base = schema === LineProperty ? line : snapshot;
+    expect(schema.safeParse({ ...base, dispute: { ...dispute, usable: 59 } }).success).toBe(true);
+    const all = schema.safeParse({ ...base, dispute: { ...dispute, usable: 60 } });
+    expect(all.error?.issues[0]?.message).toContain("nothing owed");
+  }
+});

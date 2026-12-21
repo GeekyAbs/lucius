@@ -13,6 +13,10 @@ interface FormProps {
   onClose: () => void;
 }
 
+/** The chosen line, or the first one when it is no longer waiting to arrive. */
+const pickedLine = (lines: readonly Part[], picked: string) =>
+  (lines.find(({ line }) => line.key === picked) ?? lines[0])?.line;
+
 function LineSelect({
   lines,
   value,
@@ -72,10 +76,11 @@ export function ChangeForm({
   onClose,
 }: FormProps & { poKey: IssueKey }) {
   const [kind, setKind] = useState<SupplierRequest["kind"]>("expedite");
-  const [lineKey, setLineKey] = useState<string>(lines[0]?.line.key ?? "");
+  const [picked, setPicked] = useState<string>("");
   const [askFor, setAskFor] = useState("");
   const [qty, setQty] = useState("");
-  const line = lines.find((part) => part.line.key === lineKey)?.line;
+  const line = pickedLine(lines, picked);
+  const lineKey = line?.key ?? "";
   const dated = kind !== "reduce";
   const counted = kind === "split" || kind === "reduce";
   const send = () =>
@@ -108,7 +113,7 @@ export function ChangeForm({
           </option>
         ))}
       </select>
-      <LineSelect lines={lines} value={lineKey} onChange={setLineKey} />
+      <LineSelect lines={lines} value={lineKey} onChange={setPicked} />
       {counted && (
         <>
           <label htmlFor="request-qty">
@@ -155,10 +160,11 @@ export function ChangeForm({
 
 /** A delivery that came wrong, broken or short. */
 export function DeliveryForm({ lines, supplier, busy, run, onClose }: FormProps) {
-  const [lineKey, setLineKey] = useState<string>(lines[0]?.line.key ?? "");
+  const [picked, setPicked] = useState<string>("");
   const [usable, setUsable] = useState("");
   const [problem, setProblem] = useState("");
-  const line = lines.find((part) => part.line.key === lineKey)?.line;
+  const line = pickedLine(lines, picked);
+  const lineKey = line?.key ?? "";
   const report = () =>
     run(async () => {
       const { asked } = await invoke("reportDelivery", {
@@ -180,7 +186,7 @@ export function DeliveryForm({ lines, supplier, busy, run, onClose }: FormProps)
         report();
       }}
     >
-      <LineSelect lines={lines} value={lineKey} onChange={setLineKey} />
+      <LineSelect lines={lines} value={lineKey} onChange={setPicked} />
       <label htmlFor="delivery-usable">
         How many you can use{line ? ` (${line.qtyOrdered} ordered)` : ""}
       </label>

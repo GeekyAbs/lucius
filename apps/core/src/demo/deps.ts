@@ -134,9 +134,10 @@ export const forgeSeedDeps = (accountId: string): SeedDeps => ({
       },
     }).catch((error: unknown) => {
       // Jira's trash keeps the key, and its own message does not say so.
-      if (!String(error).includes("projectKey")) throw error;
+      if (!String(error).includes("uses this project key")) throw error;
       throw new Error(
         `Jira still holds the key ${key}, most likely for a space in the trash. Delete it there for good (Jira settings > Spaces > Trash), then load again.`,
+        { cause: error },
       );
     });
     return { id: String(id) };

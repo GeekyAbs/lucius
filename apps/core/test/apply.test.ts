@@ -489,5 +489,9 @@ describe("a supplier the plan trusts only past their promise", () => {
     };
     await expect(applyReply(deps, target, "1", slip("2026-12-29"))).rejects.toThrow("storage down");
     expect(writes.due.size + writes.lines.length).toBe(0);
+    expect(writes.comments.length + writes.cards.length + writes.releases.size).toBe(0);
+
+    await applyReply(deps, target, "2", reply([change("quantity", 40, "we can send 40")]));
+    expect(writes.lines).toMatchObject([{ qtyConfirmed: 40 }]);
   });
 });

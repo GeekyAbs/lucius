@@ -90,14 +90,14 @@ export async function applyToLines(
     return [];
   });
   const drift = supplierDrift(history);
-  // Decides how far the plan moves, so a failed read stops the reply before anything is written.
-  const supplier = await deps.getSupplier(po.supplierId);
-  /** Days the plan adds to a promise, for a supplier it is set to trust only past their promise. */
-  const usualDelay = supplier?.planOn === "predicted" ? Math.max(0, drift?.days ?? 0) : 0;
-  // Read before the first write, so a failed read moves nothing.
+  // Everything the new dates need is read before the first write, so a failed read moves nothing.
   const redated = lines.filter(({ key }) =>
     changes.some((c) => c.lineKey === key && c.kind === "ship_date"),
   );
+  // Other changes land without the supplier record.
+  const supplier = redated.length > 0 ? await deps.getSupplier(po.supplierId) : undefined;
+  /** Days the plan adds to a promise, for a supplier it is set to trust only past their promise. */
+  const usualDelay = supplier?.planOn === "predicted" ? Math.max(0, drift?.days ?? 0) : 0;
   const rooms = new Map(
     await Promise.all(
       redated.map(async ({ key }) => [key, await deps.pushOut(poKey, key)] as const),
