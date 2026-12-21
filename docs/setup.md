@@ -59,7 +59,7 @@ Under **Suppliers** on the Lucius page, two settings decide how much Lucius does
 
 Both are on one page, in **Atlassian Administration > Apps > Sites > your site > Connected apps > Lucius > View app details > Connections**:
 
-- **Confluence**: click **Connect** to publish the supplier scorecard
+- **Confluence**: click **Connect**, review the permissions and click **Connect** again. You need this for the supplier scorecard
 - **Lucius supply**: click **Connect** to add orders and suppliers to Teamwork Graph, Atlassian’s index of work across apps, so Search and Rovo can find them
 
 Then publish the scorecard once:
@@ -75,7 +75,7 @@ Open **Jira settings > Marketplace apps > Lucius Connect**, choose the `PRC` pro
 
 The Expediter’s actions are also Model Context Protocol (MCP) tools:
 
-1. In **Atlassian Administration > Apps > Sites > your site > Connected apps > Lucius > View app details**, turn on **Expose tools to MCP-compatible apps**.
+1. In **Atlassian Administration > Apps > Sites > your site > Connected apps > Lucius > View app details**, find **Expose tools to MCP-compatible apps** and click **Enable tools**.
 2. Add this URL to your MCP client as a remote server:
 
    ```text
