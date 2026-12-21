@@ -32,6 +32,14 @@ export const Said = z.object({
 });
 export type Said = z.infer<typeof Said>;
 
+/** Parts that came wrong, broken or short, as the buyer reported it. Kept after the rest is promised. */
+export const Dispute = z.object({
+  usable: z.int().nonnegative(),
+  problem: z.string().min(1).max(200),
+  on: IsoDate,
+});
+export type Dispute = z.infer<typeof Dispute>;
+
 const lineShape = {
   poKey: IssueKey,
   lineNo: z.int().positive(),
@@ -44,19 +52,28 @@ const lineShape = {
   predicted: IsoDate.nullable(),
   status: LineStatus,
   said: Said.nullable().default(null),
+  dispute: Dispute.nullable().default(null),
 };
 
 export const withinOrder = (line: { qtyOrdered: number; qtyConfirmed: number | null }) =>
   line.qtyConfirmed === null || line.qtyConfirmed <= line.qtyOrdered;
+/** A dispute is about parts still owed. */
+const disputeFits = (line: { qtyOrdered: number; dispute: Dispute | null }) =>
+  line.dispute === null || line.dispute.usable < line.qtyOrdered;
+const nothingOwed = { message: "a dispute leaves nothing owed", path: ["dispute"] };
 export const overOrder = { message: "qtyConfirmed exceeds qtyOrdered", path: ["qtyConfirmed"] };
 
 /** `lucius.line` on each line work item. The promised date is the item's due date, not stored here. */
-export const LineProperty = z.object(lineShape).refine(withinOrder, overOrder);
+export const LineProperty = z
+  .object(lineShape)
+  .refine(withinOrder, overOrder)
+  .refine(disputeFits, nothingOwed);
 export type LineProperty = z.infer<typeof LineProperty>;
 
 export const LineSnapshot = z
   .object({ ...lineShape, key: IssueKey, promised: IsoDate.nullable() })
-  .refine(withinOrder, overOrder);
+  .refine(withinOrder, overOrder)
+  .refine(disputeFits, nothingOwed);
 export type LineSnapshot = z.infer<typeof LineSnapshot>;
 
 const CANCELLED = /^(won.?t (do|fix)|cancell?ed|declined|duplicate|rejected)$/i;

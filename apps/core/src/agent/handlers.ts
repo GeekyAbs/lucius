@@ -10,4 +10,6 @@ export const chasePo = actions.chasePo;
 export const confirmReviewCard = actions.confirmReviewCard;
 export const decideBuildAsk = actions.decideBuildAsk;
 export const setChaseAutonomy = actions.setChaseAutonomy;
+export const reportDelivery = actions.reportDelivery;
+export const needsMe = actions.needsMe;
 export const supplierProfile = actions.supplierProfile;

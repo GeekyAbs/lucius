@@ -274,31 +274,43 @@ const AUTONOMY = [
   { value: "off", label: "Nobody" },
 ] as const;
 
+const PLAN_ON = [
+  { value: "promised", label: "Their promise" },
+  { value: "predicted", label: "Promise plus usual delay" },
+] as const;
+
+type Row = ResolverOutput<"listSuppliers">[number];
+
 const Suppliers = ({ version, onChanged }: { version: number; onChanged: () => void }) => {
-  const { data: suppliers, error } = useLoaded("listSuppliers", version);
+  const { data: loaded, error } = useLoaded("listSuppliers", version);
+  // Every save writes the whole record, so the next one has to start from what was just saved.
+  const [edited, setEdited] = useState<Record<string, Row>>({});
+  const suppliers = loaded?.map((supplier) => edited[supplier.id] ?? supplier);
   const saved = useAction();
-  const choose = (supplier: ResolverOutput<"listSuppliers">[number], autonomy: string) =>
+  const save = (supplier: Row) =>
     saved.run(async () => {
-      // One choice for the whole supplier, as the Rovo action does: per-playbook exceptions go.
-      await invoke("saveSupplier", {
-        ...supplier,
-        autonomy: autonomy as typeof supplier.autonomy,
-        playbooks: {},
-      });
+      const stored = await invoke("saveSupplier", supplier);
+      setEdited((before) => ({ ...before, [stored.id]: stored }));
       onChanged();
     });
+  const planOn = (supplier: Row, value: string) =>
+    save({ ...supplier, planOn: value as Row["planOn"] });
+  // One choice for the whole supplier, as the Rovo action does: per-playbook exceptions go.
+  const choose = (supplier: Row, autonomy: string) =>
+    save({ ...supplier, autonomy: autonomy as Row["autonomy"], playbooks: {} });
   return (
     <Section
-      title="Who chases each supplier"
-      intro="Lucius emails a late supplier itself and applies clear answers. A buyer gets the late lines in their daily digest and chases them from the order. Nobody turns chasing off for that supplier."
+      title="Suppliers"
+      intro="Lucius emails a late supplier itself and applies clear answers. A buyer gets the late lines in their daily digest and chases them from the order. Nobody turns chasing off for that supplier. When a supplier slips, the plan can move to the date they promise, or add the days they usually run over."
       error={error ?? saved.error}
     >
       {suppliers ? (
         <DynamicTable
           head={{
             cells: [
-              { key: "name", content: "Supplier", width: 50 },
-              { key: "autonomy", content: "Chased by", width: 50 },
+              { key: "name", content: "Supplier", width: 34 },
+              { key: "autonomy", content: "Chased by", width: 33 },
+              { key: "planOn", content: "Plan moves to", width: 33 },
             ],
           }}
           rows={suppliers.map((supplier) => ({
@@ -314,6 +326,18 @@ const Suppliers = ({ version, onChanged }: { version: number; onChanged: () => v
                     value={AUTONOMY.find(({ value }) => value === supplier.autonomy) ?? null}
                     isDisabled={saved.busy}
                     onChange={(option: { value: string }) => void choose(supplier, option.value)}
+                  />
+                ),
+              },
+              {
+                key: "planOn",
+                content: (
+                  <Select
+                    aria-label={`Which date the plan takes from ${supplier.name}`}
+                    options={[...PLAN_ON]}
+                    value={PLAN_ON.find(({ value }) => value === supplier.planOn) ?? null}
+                    isDisabled={saved.busy}
+                    onChange={(option: { value: string }) => void planOn(supplier, option.value)}
                   />
                 ),
               },

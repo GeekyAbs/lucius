@@ -2,7 +2,9 @@ import { describe, expect, test, vi } from "vite-plus/test";
 import {
   BuildAsk,
   Change,
+  ChaseState,
   HistoryEvent,
+  IssueKey,
   LineSnapshot,
   NEW_CHASE,
   PoProperty,
@@ -130,7 +132,7 @@ function makeWorld(options: WorldOptions = {}) {
   const comments: { key: string; body: string; isPublic: boolean }[] = [];
   const searches: string[] = [];
   const plan = fakePlan(options.issues ?? []);
-  const chase = fakeChase({ now: options.now ?? NOW });
+  const chase = fakeChase({ now: options.now ?? NOW, cards: options.cards ?? [] });
 
   const requireIssue = (key: string): JiraIssue => {
     const found = issues.get(key);
@@ -173,6 +175,12 @@ function makeWorld(options: WorldOptions = {}) {
     blockedBuildKeys: async (lineKey) => blockedIssueKeys(requireIssue(lineKey)),
     canAddComments: async () => options.canAdd ?? true,
     canEditIssue: async () => options.canEdit ?? true,
+    survey: {
+      openPoKeys: async () => [...pos.keys()].map((key) => IssueKey.parse(key)),
+      loadPo: async (key) => pos.get(key) ?? null,
+      owners: async (keys) =>
+        new Map(keys.map((key) => [key, { accountId: "buyer", name: "Priya" }])),
+    },
     store: {
       listSuppliers: async () => [],
       updateHistory: async () => {},
@@ -911,6 +919,7 @@ describe("setChaseAutonomy", () => {
           late: "lead",
           expedite: "assist",
           push_out: "assist",
+          resolve: "assist",
         },
       },
     });
@@ -1099,4 +1108,151 @@ describe("decideBuildAsk", () => {
       error: "No open request for PRC-12.",
     });
   });
+});
+
+describe("asking the supplier to change the order", () => {
+  const world = (over: Partial<WorldOptions> = {}, due = "2027-01-05") =>
+    makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12", { promised: "2026-12-29" })] } },
+      issues: [
+        issue("PRC-1"),
+        issue("PRC-12", { parent: { key: "PRC-1" }, issuelinks: [blocks("K2-7")] }),
+        issue("K2-7", { duedate: due }),
+      ],
+      ...over,
+    });
+  const send = (fake: ReturnType<typeof makeWorld>, input: object) =>
+    createExpediterActions(fake.deps).chasePo({
+      poKey: "PRC-1",
+      confirmPublicComment: true,
+      ...input,
+    });
+
+  test("the email carries the request", async () => {
+    const fake = world();
+    const input = { request: "split", askFor: "2026-12-24", quantity: 20 };
+    expect((await send(fake, input)).ok).toBe(true);
+    expect(fake.comments[0]!.body).toContain("Can you ship 20 of the 60 by 2026-12-24");
+  });
+
+  test("days the buyer offers are the build's to lose, but only up to when it needs the part", async () => {
+    const fake = world();
+    await send(fake, { request: "push_out", askFor: "2027-01-20" });
+    expect(fake.chase.asks.get("PRC-12")).toMatchObject({
+      playbook: "push_out",
+      askFor: "2027-01-05",
+      status: "sent",
+    });
+  });
+
+  test("an offer past a need the promise already misses leaves no room", async () => {
+    const fake = world({}, "2026-12-20");
+    await send(fake, { request: "push_out", askFor: "2027-01-20" });
+    expect(fake.chase.asks.size).toBe(0);
+  });
+
+  test("a request that makes no sense is refused before anything is sent", async () => {
+    const fake = world();
+    for (const input of [
+      { request: "expedite", askFor: "2027-01-20" },
+      { request: "expedite" },
+      { request: "reduce", quantity: "lots" },
+      { request: "refund" },
+    ]) {
+      expect((await send(fake, input)).ok).toBe(false);
+    }
+    expect(fake.comments).toEqual([]);
+  });
+});
+
+describe("reportDelivery", () => {
+  const world = (over: Partial<WorldOptions> = {}) =>
+    makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [issue("PRC-1"), issue("PRC-12", { parent: { key: "PRC-1" } })],
+      ...over,
+    });
+  const input = {
+    lineKey: "PRC-12",
+    usable: 48,
+    problem: "12 cracked housings",
+    confirmPublicComment: true,
+  };
+
+  test("marks the line disputed, asks the supplier for the rest, and records who said so", async () => {
+    const fake = world();
+    const result = await createExpediterActions(fake.deps).reportDelivery(input, {
+      principal: { accountId: "acc-buyer" },
+    });
+    expect(result).toEqual({ ok: true, data: { lineKey: "PRC-12", asked: "now" } });
+    expect(fake.plan.lines).toMatchObject([
+      {
+        key: "PRC-12",
+        status: "disputed",
+        dispute: { usable: 48, problem: "12 cracked housings", on: "2026-12-18" },
+      },
+    ]);
+    const [email, note] = fake.comments;
+    expect(email).toMatchObject({ isPublic: true });
+    expect(email!.body).toContain("48 of 60 arrived usable (12 cracked housings)");
+    expect(note).toMatchObject({ isPublic: false });
+    expect(note!.body).toContain("@acc-buyer");
+  });
+
+  test("an older check-back for the line no longer holds the question back", async () => {
+    const fake = world();
+    await fake.deps.chase.saveState("PRC-1", {
+      ...NEW_CHASE,
+      checkBack: ChaseState.shape.checkBack.parse({
+        "PRC-12": "2026-12-28",
+        "PRC-13": "2026-12-28",
+      }),
+    });
+    await createExpediterActions(fake.deps).reportDelivery(input);
+    const { checkBack } = await fake.deps.chase.getState("PRC-1");
+    expect(checkBack).toEqual({ "PRC-13": "2026-12-28" });
+  });
+
+  test("already emailed today: the line is still disputed and the watch asks tomorrow", async () => {
+    const fake = world();
+    const actions = createExpediterActions(fake.deps);
+    await actions.chasePo({ poKey: "PRC-1", confirmPublicComment: true });
+    const result = await actions.reportDelivery(input);
+    expect(result).toEqual({ ok: true, data: { lineKey: "PRC-12", asked: "later" } });
+    expect(fake.plan.lines).toMatchObject([{ key: "PRC-12", status: "disputed" }]);
+    expect(fake.comments.at(-1)!.body).toContain("asked about the rest later");
+  });
+
+  test("an email Jira does not confirm is not called sent or limited", async () => {
+    const fake = world({ failComment: true });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await createExpediterActions(fake.deps).reportDelivery(input);
+    expect(result).toMatchObject({ ok: true, data: { asked: "unsure" } });
+    log.mockRestore();
+  });
+
+  test("refuses a full delivery, a received line, and people who may not edit", async () => {
+    const report = async (fake: ReturnType<typeof makeWorld>, over = {}) =>
+      createExpediterActions(fake.deps).reportDelivery({ ...input, ...over });
+    expect((await report(world(), { usable: 60 })).ok).toBe(false);
+    expect((await report(world(), { usable: -1 })).ok).toBe(false);
+    expect((await report(world(), { problem: "" })).ok).toBe(false);
+    expect((await report(world(), { confirmPublicComment: false })).ok).toBe(false);
+    expect((await report(world({ canEdit: false }))).ok).toBe(false);
+    const received = { "PRC-1": { po, lines: [line("PRC-12", { status: "received" })] } };
+    expect((await report(world({ pos: received }))).ok).toBe(false);
+  });
+});
+
+test("needsMe needs a person, and answers for them", async () => {
+  const fake = makeWorld({
+    pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+    issues: [issue("PRC-1")],
+    cards: [card()],
+  });
+  const { needsMe } = createExpediterActions(fake.deps);
+  expect((await needsMe({})).ok).toBe(false);
+  const mine = await needsMe({}, { principal: { accountId: "buyer" } });
+  expect(mine).toMatchObject({ ok: true, data: { orders: 1 } });
+  expect(JSON.stringify(mine)).toContain("ship_date on PRC-12");
 });

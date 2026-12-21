@@ -3,6 +3,7 @@ import { normalizePhone, type IssueKey, type Part, type ResolverOutput } from "@
 import { invoke, useAction, useLoad } from "./api.ts";
 import { Button, IssueLink, Loading, Outcome, Status } from "./bits.tsx";
 import { Decisions } from "./decisions.tsx";
+import { ChangeForm, DeliveryForm } from "./requests.tsx";
 import { Legend, Ruler, Track } from "./track.tsx";
 import {
   chaseText,
@@ -57,6 +58,12 @@ function Line({ part, scale }: { part: Part; scale: Scale }) {
           </footer>
         </blockquote>
       )}
+      {line.dispute && line.status !== "received" && (
+        <p className="subtle">
+          {day(line.dispute.on)}: {line.dispute.usable} of {line.qtyOrdered} arrived usable.{" "}
+          {line.dispute.problem}
+        </p>
+      )}
       {chain.length > 0 && (
         <p className="chain subtle">
           Holds up{" "}
@@ -72,12 +79,19 @@ function Line({ part, scale }: { part: Part; scale: Scale }) {
   );
 }
 
+const Requests = ({
+  kind,
+  poKey,
+  ...form
+}: Parameters<typeof ChangeForm>[0] & { kind: "change" | "delivery" }) =>
+  kind === "change" ? <ChangeForm poKey={poKey} {...form} /> : <DeliveryForm {...form} />;
+
 type Panel = ResolverOutput<"getPoPanel">;
 
 /** Contacting the supplier: email always, a call or a quote when Lucius Connect is there. */
 function Contact({ panel, onDone }: { panel: Panel; onDone: () => void }) {
   const { busy, result, run } = useAction(onDone);
-  const [open, setOpen] = useState<"email" | "call" | "quote" | null>(null);
+  const [open, setOpen] = useState<"email" | "call" | "quote" | "change" | "delivery" | null>(null);
   const waiting = panel.parts.filter(({ line }) => line.status !== "received");
   const worth = waiting.filter(
     ({ risk, line }) =>
@@ -137,6 +151,10 @@ function Contact({ panel, onDone }: { panel: Panel; onDone: () => void }) {
         {panel.connect?.includes("quote") && panel.alternates.length > 0 && (
           <Button onClick={() => setOpen("quote")}>Ask {panel.alternates[0]} for a quote</Button>
         )}
+        <Button disabled={!chase.canChase} onClick={() => setOpen("change")}>
+          Ask for a change
+        </Button>
+        <Button onClick={() => setOpen("delivery")}>Report a delivery</Button>
       </div>
       {!chase.canChase && (
         <p className="subtle">One email a day per order, so the supplier is not flooded.</p>
@@ -146,7 +164,25 @@ function Contact({ panel, onDone }: { panel: Panel; onDone: () => void }) {
           Phone calls, tracking checks and risk alerts come with Lucius Connect.
         </p>
       )}
-      {open && (
+      {(open === "change" || open === "delivery") && (
+        <Requests
+          key={open}
+          kind={open}
+          poKey={panel.key}
+          lines={waiting}
+          supplier={contact?.name ?? name}
+          busy={busy !== null}
+          run={(action) =>
+            void run(open, async () => {
+              const text = await action();
+              setOpen(null);
+              return text;
+            })
+          }
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {(open === "email" || open === "call" || open === "quote") && (
         <form
           className="confirm"
           onSubmit={(event) => {

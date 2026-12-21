@@ -14,6 +14,8 @@ export interface SlipCause {
   lineNo: number;
   partNumber: string;
   supplier: string;
+  /** Days the plan adds to this supplier's promises; 0 when it takes them as they are. */
+  usualDelay: number;
   quote: string | null;
   channel: Channel;
 }
@@ -34,6 +36,11 @@ export function ownerNote(item: AffectedItem, slip: SlipResult, cause: SlipCause
       ...who,
       `Lucius moved this from ${item.oldDue} to ${item.newDue} (+${plural(days, "day")}). ${cause.partNumber} on ${cause.poNumber} line ${cause.lineNo} from ${cause.supplier} now ships ${slip.to}, not ${slip.from}.`,
     ],
+    cause.usualDelay > 0
+      ? [
+          `The plan adds ${plural(cause.usualDelay, "day")}, their usual delay, to what ${cause.supplier} promises.`,
+        ]
+      : [],
     cause.quote ? [`${cause.supplier} ${verb(cause.channel)}: ${quoted(cause.quote)}`] : [],
     [
       item.via === slip.lineKey

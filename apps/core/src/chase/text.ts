@@ -1,9 +1,9 @@
 import {
   daysBetween,
-  type BuildAsk,
   type IsoDate,
   type LineSnapshot,
   type PoProperty,
+  type SupplierRequest,
 } from "@lucius/domain";
 import { adf, type AdfDoc, type Inline } from "../jira/comment.ts";
 
@@ -12,13 +12,29 @@ export const SIGNATURE = "Sent by Lucius, an automated assistant, on behalf of t
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** What the buyer wants from one line because the build moved. */
-export type BuildRequest = Pick<BuildAsk, "playbook" | "askFor">;
+const requestText = (request: SupplierRequest, [line]: readonly LineSnapshot[]) => {
+  const ordered = line?.qtyOrdered ?? 0;
+  switch (request.kind) {
+    case "expedite":
+      return `Our build moved up. Can you ship by ${request.askFor} instead? If not the full quantity, how many could ship by then, and when would the rest follow?`;
+    case "push_out":
+      return `Our build moved back, so you may ship as late as ${request.askFor} if that helps you. Please tell us which date you will hold.`;
+    case "split":
+      return `Can you ship ${request.qty} of the ${ordered} by ${request.askFor}, and the other ${ordered - request.qty} later? Please give us a date for each part.`;
+    case "reduce":
+      return `We now need ${request.qty} of this part instead of ${ordered}. Can you change the order to that, and does your ship date still hold?`;
+  }
+};
 
-const requestText = ({ playbook, askFor }: BuildRequest) =>
-  playbook === "expedite"
-    ? `Our build moved up. Can you ship by ${askFor} instead? If not the full quantity, how many could ship by then, and when would the rest follow?`
-    : `Our build moved back, so you may ship as late as ${askFor} if that helps you. Please tell us which date you will hold.`;
+/** One line as the supplier reads it. A dispute replaces the date: that shipment already came. */
+function lineText(line: LineSnapshot, late: boolean): string {
+  const { lineNo, qtyOrdered, uom, partNumber, description, promised, dispute } = line;
+  const part = `Line ${lineNo}: ${qtyOrdered} ${uom} ${partNumber} ${description}`;
+  if (line.status === "disputed" && dispute) {
+    return `${part}: ${dispute.usable} of ${qtyOrdered} arrived usable (${dispute.problem.replace(/`/g, "")}). When will the other ${qtyOrdered - dispute.usable} ship?`;
+  }
+  return `${part}, ${promised ? `promised ${promised}${late ? ", now late" : ""}` : "no ship date yet"}.`;
+}
 
 /** The email the supplier reads: every line asked about, each with its own link. */
 export function chaseText(input: {
@@ -26,25 +42,20 @@ export function chaseText(input: {
   contactName?: string;
   lines: readonly { line: LineSnapshot; url: string }[];
   reason?: string;
-  request?: BuildRequest;
+  request?: SupplierRequest;
   today: IsoDate;
 }): AdfDoc {
   const { po, contactName, lines, reason, request, today } = input;
   const why = oneLine((reason ?? "").replace(/`/g, ""));
   const rows = lines.map(({ line, url }): Inline[] => {
     const late = line.promised !== null && daysBetween(line.promised, today) > 0;
-    const date = line.promised
-      ? `promised ${line.promised}${late ? ", now late" : ""}`
-      : "no ship date yet";
+    const ask = late || !line.promised || request || line.status === "disputed";
     return [
-      oneLine(
-        `Line ${line.lineNo}: ${line.qtyOrdered} ${line.uom} ${line.partNumber} ${line.description}, ${date}.`,
-      ),
+      oneLine(lineText(line, late)),
       " ",
       {
         link: url,
-        text:
-          late || !line.promised || request ? "Give a ship date" : "Confirm or change this date",
+        text: ask ? "Give a ship date" : "Confirm or change this date",
       },
     ];
   });
@@ -52,7 +63,14 @@ export function chaseText(input: {
     [contactName ? `Hello ${contactName},` : "Hello,"],
     [`We need an update on purchase order ${po.poNumber}.`],
     ...rows,
-    request ? [requestText(request)] : [],
+    request
+      ? [
+          requestText(
+            request,
+            lines.map(({ line }) => line),
+          ),
+        ]
+      : [],
     why ? [`Reason: ${why}`] : [],
     ["You can also reply to this email with the ship date and the quantity you can commit to."],
     [SIGNATURE],

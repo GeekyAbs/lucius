@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 
-vi.mock("../src/triggers/schedule.ts", () => ({ surveyDeps: {} }));
+vi.mock("../src/chase/survey-deps.ts", () => ({ surveyDeps: {} }));
 vi.mock("../src/plan/deps.ts", () => ({ forgePlanDeps: {} }));
 const { planMove } = await import("../src/triggers/plan.ts");
 

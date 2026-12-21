@@ -3,7 +3,7 @@ import { kvs } from "@forge/kvs";
 import { ScorecardPage, storageKey } from "@lucius/domain";
 import { expediterStore, read } from "../agent/storage.ts";
 import { inBatches } from "../batch.ts";
-import { surveyDeps } from "../triggers/schedule.ts";
+import { surveyDeps } from "../chase/survey-deps.ts";
 import type { ScorecardDeps } from "./publish.ts";
 
 /** Confluence as the admin who clicked, so a page only goes where they may write. */

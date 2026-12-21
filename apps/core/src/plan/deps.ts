@@ -45,7 +45,6 @@ export const forgePlanDeps: PlanDeps = {
   pushOut,
   getHistory: (supplierId) => expediterStore.getHistory(supplierId),
   updateHistory: (supplierId, change) => expediterStore.updateHistory(supplierId, change),
-  supplierName: async (po) =>
-    (await expediterStore.getSupplier(po.supplierId))?.name ?? po.supplierId,
+  getSupplier: (supplierId) => expediterStore.getSupplier(supplierId),
   now: () => new Date(),
 };

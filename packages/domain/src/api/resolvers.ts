@@ -5,7 +5,8 @@ import { ProjectKey } from "../connect/settings.ts";
 import { IsoDateTime, IssueKey, SupplierId } from "../primitives/ids.ts";
 import { BuildAsk } from "../model/ask.ts";
 import { ReviewCard } from "../model/plan.ts";
-import { PoProperty } from "../model/po.ts";
+import { Dispute, PoProperty } from "../model/po.ts";
+import { SupplierRequest } from "../model/request.ts";
 import { Part, WorkItem } from "../model/risk.ts";
 import { Autonomy, Supplier } from "../model/supplier.ts";
 import { WorkTeam } from "../model/team.ts";
@@ -87,8 +88,14 @@ export const resolvers = {
       poKey: IssueKey,
       lineKeys: z.array(IssueKey).min(1),
       reason: z.string().max(200).optional(),
+      request: SupplierRequest.optional(),
     }),
     output: z.object({ commentId: z.string() }),
+  },
+  /** Marks a line disputed and asks the supplier for the rest, unless the order was emailed today. */
+  reportDelivery: {
+    input: z.object({ lineKey: IssueKey }).extend(Dispute.omit({ on: true }).shape),
+    output: z.object({ asked: z.enum(["now", "later", "unsure"]) }),
   },
   requestConnect: {
     // A tracking check needs the supplier's number, so only a reply asks for one.

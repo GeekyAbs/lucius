@@ -5,7 +5,7 @@ description: Answer what hardware parts are late, why a build or release slipped
 
 # Lucius Expediter (MCP)
 
-Lucius is a Forge app for Jira that chases late hardware suppliers. Its seven MCP tools let you ask what's late, why a build slipped, and chase the supplier, all from an MCP client without opening Jira.
+Lucius is a Forge app for Jira that chases late hardware suppliers. Its nine MCP tools let you ask what's late, why a build slipped, and chase the supplier, all from an MCP client without opening Jira.
 
 ## Connect
 
@@ -25,6 +25,9 @@ Each question maps to one tool:
 - **"Why is PRC-1 late?"**: `explain-slip` with the PO, line or build-task key
 - **"Who is this supplier?"**: `supplier-profile` with the PO key
 - **"Chase them"**: `explain-slip` first so you can name the late lines, then `chase-po`
+- **"What needs me today?"**: `needs-me`, which covers the orders of the person asking
+- **"Ask them for it sooner / later / split / fewer"**: `chase-po` with `request` (`expedite`, `push_out`, `split` or `reduce`), `askFor` as YYYY-MM-DD, `quantity` for split and reduce, and one line key
+- **"It arrived broken / short"**: repeat the line, the usable quantity and the problem back and get a yes, then `report-delivery` with `lineKey`, `usable`, `problem` and `confirmPublicComment: true`
 - **"That change is right / wrong"**: `confirm-review-card` with the card id the user gave you and their decision
 - **"The build moved, what about the parts?"**: `explain-slip` lists drafted requests in `openAsks[]`; `decide-build-ask` with the `lineKey`, `decision` (`send` or `dismiss`) and `confirmDecision: true` settles one
 - **"Let Lucius chase them" or "ask me first"**: name the supplier and the setting back and get a yes, then `set-chase-autonomy` with the PO key, `autonomy` (`lead`, `assist` or `off`), `confirmChange: true`, and `playbook` for just one kind of chase; `lead` lets Lucius email them without asking

@@ -1,7 +1,20 @@
-import type { HistoryEvent, IsoDate, ItemDelay, LineSnapshot, ReviewCard } from "@lucius/domain";
+import {
+  IsoDate,
+  type HistoryEvent,
+  type ItemDelay,
+  type LineSnapshot,
+  type ReviewCard,
+} from "@lucius/domain";
+import { kestrelWorld } from "@lucius/domain/fixtures";
 import type { JiraIssue } from "../src/jira/client.ts";
 import type { AdfDoc } from "../src/jira/comment.ts";
 import type { PlanDeps } from "../src/plan/apply.ts";
+
+const JADECREST = {
+  ...kestrelWorld(IsoDate.parse("2026-12-19")).suppliers[0]!,
+  name: "Jadecrest",
+  planOn: "promised" as const,
+};
 
 /** An in-memory Jira for the plan step: issues by key, and a log of every write. */
 export function fakePlan(
@@ -49,7 +62,7 @@ export function fakePlan(
     updateHistory: async (_supplier, change) => {
       writes.history = change([...writes.history]);
     },
-    supplierName: async () => "Jadecrest",
+    getSupplier: async () => JADECREST,
     now: () => new Date(now),
   };
   return { deps, writes };

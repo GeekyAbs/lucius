@@ -5,6 +5,7 @@
  * comments themselves, so nothing here needs a machine-readable block.
  */
 
+import type { Dispute } from "@lucius/domain";
 import { adf, type AdfDoc, type Inline } from "../jira/comment.ts";
 
 /** Free text for prose: one line, no backticks, so it cannot open a fence. */
@@ -55,6 +56,32 @@ export const askComment = (input: {
       `Request for ${input.lineKeys.join(", ")} ${input.status}`,
       ...by(input.actor),
       ` at ${input.decidedAt}.`,
+    ],
+  ]);
+
+/** Whether the supplier was asked for the rest: now, once the daily limit allows, or Jira gave no clear answer. */
+export type DeliveryAsk = "now" | "later" | "unsure";
+
+/** The internal note that records who reported a wrong or short delivery. */
+export const deliveryComment = (input: {
+  line: string;
+  dispute: Dispute;
+  ordered: number;
+  asked: DeliveryAsk;
+  actor?: string;
+}): AdfDoc =>
+  adf([
+    [
+      `${input.line}: ${input.dispute.usable} of ${input.ordered} arrived usable, reported`,
+      ...by(input.actor),
+      `. Problem: ${oneLine(input.dispute.problem)}.`,
+    ],
+    [
+      input.asked === "now"
+        ? "The supplier was asked when the rest ships."
+        : input.asked === "later"
+          ? "This order was already emailed today, so the supplier is asked about the rest later."
+          : "The email to the supplier could not be confirmed. Check the comments on this order.",
     ],
   ]);
 

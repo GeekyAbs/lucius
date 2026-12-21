@@ -43,7 +43,7 @@ export type ConfirmLink = z.infer<typeof ConfirmLink>;
 
 export interface DueLine {
   line: LineSnapshot;
-  reason: "past_due" | "unconfirmed" | "check_back" | "due_soon";
+  reason: "past_due" | "unconfirmed" | "check_back" | "due_soon" | "disputed";
 }
 
 const PLAYBOOK: Record<DueLine["reason"], Playbook> = {
@@ -51,6 +51,7 @@ const PLAYBOOK: Record<DueLine["reason"], Playbook> = {
   unconfirmed: "confirm",
   check_back: "check_date",
   due_soon: "check_date",
+  disputed: "resolve",
 };
 
 const hoursSince = (from: string, now: Date) => (now.getTime() - Date.parse(from)) / HOUR_MS;
@@ -67,6 +68,7 @@ export function dueLines(
     if (line.status === "received") return [];
     const back = checkBack[line.key];
     if (back) return daysBetween(today, back) > 0 ? [] : [{ line, reason: "check_back" }];
+    if (line.status === "disputed") return [{ line, reason: "disputed" }];
     if (line.promised && daysBetween(line.promised, today) > 0) {
       return [{ line, reason: "past_due" }];
     }

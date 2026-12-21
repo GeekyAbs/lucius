@@ -207,3 +207,34 @@ test("asking for less or sooner needs a buyer unless that playbook is set to lea
 test("chase state saved before lastHeardAt existed still loads", () => {
   expect(ChaseState.parse({ lastChasedAt: null, unanswered: 0, checkBack: {} })).toEqual(NEW_CHASE);
 });
+
+describe("a wrong or short delivery", () => {
+  const disputed = line({
+    status: "disputed",
+    promised: "2026-12-10",
+    dispute: { usable: 48, problem: "12 cracked housings", on: "2026-12-18" },
+  });
+
+  test("is chased for the rest, not as a late line", () => {
+    expect(dueLines([disputed], NEW_CHASE, now)).toMatchObject([{ reason: "disputed" }]);
+  });
+
+  test("follows its own playbook", () => {
+    const decide = (playbooks: object) =>
+      chaseDecision({
+        lines: [disputed],
+        state: NEW_CHASE,
+        supplier: supplier("lead", playbooks),
+        orderedOn,
+        heldLines: new Set(),
+        now,
+      });
+    expect(decide({}).action).toBe("send");
+    expect(decide({ resolve: "assist" }).forBuyer).toHaveLength(1);
+  });
+
+  test("waits when the supplier asked to be left alone", () => {
+    const state = { ...NEW_CHASE, checkBack: { [disputed.key]: IsoDate.parse("2026-12-24") } };
+    expect(dueLines([disputed], state, now)).toEqual([]);
+  });
+});

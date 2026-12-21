@@ -2,12 +2,16 @@ import {
   Autonomy,
   Change,
   IsoDate,
+  IsoDateTime,
   IssueKey,
+  Dispute,
   Playbook,
+  SupplierRequest,
   afterReply,
   autonomyFor,
   changeProblem,
   daysBetween,
+  earliestDue,
   lineSlip,
   supplierDrift,
   type BuildAsk,
@@ -15,16 +19,24 @@ import {
   type ReviewCard,
   type Supplier,
   type SlipResult,
+  requestProblem,
   sentAlongWith,
 } from "@lucius/domain";
 import type { ExpediterDeps } from "./deps.ts";
 import { applyToLines } from "../plan/apply.ts";
 import { loadBlockedItems } from "../plan/graph.ts";
 import { blockingIssueKeys, issuesByKeysJql, openLinesJql } from "../jira/links.ts";
+import { whatNeedsMe, type DigestSection } from "../chase/digest.ts";
 import { sendAsk } from "../chase/reverse.ts";
 import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
 import { logFailure } from "../log.ts";
-import { askComment, autonomyComment, reviewComment } from "./protocol.ts";
+import {
+  askComment,
+  autonomyComment,
+  deliveryComment,
+  reviewComment,
+  type DeliveryAsk,
+} from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
 interface PayloadContext {
@@ -120,6 +132,28 @@ function readKeyList(payload: ActionPayload, name: string): string[] {
     if (!isIssueKey(key)) throw new ActionInputError(`"${name}" contains an invalid key: ${item}`);
     return key;
   });
+}
+
+/** A whole number, which a model may send as text. Undefined when left out or not a number. */
+function readWhole(payload: ActionPayload, name: string): number | undefined {
+  const raw = payload[name];
+  const value = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+  return typeof value === "number" && Number.isInteger(value) ? value : undefined;
+}
+
+/** What the buyer wants changed, or undefined for a plain chase. */
+function readRequest(payload: ActionPayload): SupplierRequest | undefined {
+  const kind = readOptionalString(payload, "request", 20);
+  if (!kind) return undefined;
+  const parsed = SupplierRequest.safeParse({
+    kind,
+    askFor: payload.askFor,
+    qty: readWhole(payload, "quantity"),
+  });
+  if (parsed.success) return parsed.data;
+  throw new ActionInputError(
+    `"request" is expedite or push_out with an askFor date, split with askFor and quantity, or reduce with quantity.`,
+  );
 }
 
 type ReviewDecision = "confirmed" | "corrected" | "dismissed";
@@ -243,6 +277,41 @@ async function explainSlip(
   return { slips, openCards, openAsks, truncated: chainCut || lines.length > MAX_LINES };
 }
 
+/**
+ * After a buyer offered a later date: the days up to when the build needs each part are room in the
+ * plan, so a supplier who takes them does not move the build. Later than that is still a slip.
+ */
+async function rememberPushOut(
+  deps: ExpediterDeps,
+  poKey: IssueKey,
+  askFor: IsoDate,
+  lines: readonly LineSnapshot[],
+): Promise<void> {
+  for (const line of lines) {
+    const { items, truncated } = await loadBlockedItems(
+      await deps.blockedBuildKeys(line.key),
+      async (keys) => (await deps.searchIssues(issuesByKeysJql(keys), keys.length)).issues,
+      MAX_LISTED,
+    );
+    // Without the whole chain the first need is a guess.
+    if (truncated) continue;
+    const due = earliestDue(items.map((item) => item.due));
+    const need = items.find((item) => item.due === due && due !== null);
+    if (!need || !due || !line.promised) continue;
+    const until = daysBetween(due, askFor) > 0 ? due : askFor;
+    if (daysBetween(line.promised, until) <= 0) continue;
+    await deps.chase.saveAsk({
+      poKey,
+      lineKey: line.key,
+      playbook: "push_out",
+      askFor: until,
+      because: { key: IssueKey.parse(need.key), from: due, to: due },
+      status: "sent",
+      createdAt: IsoDateTime.parse(deps.now().toISOString()),
+    });
+  }
+}
+
 async function chasePo(
   deps: ExpediterDeps,
   payload: ActionPayload,
@@ -295,13 +364,25 @@ async function chasePo(
 
   const reason = readOptionalString(payload, "reason", 200);
   const chosen = new Set(lineKeys);
+  const lines = loaded.lines.filter((line) => chosen.has(line.key));
+  const request = readRequest(payload);
+  const today = IsoDate.parse(deps.now().toISOString().slice(0, 10));
+  const problem = request && requestProblem(request, lines, today);
+  if (problem) throw new ActionInputError(problem);
   try {
     const { commentId } = await sendChase(deps.chase, {
       poKey: IssueKey.parse(poKey),
       po: loaded.po,
-      lines: loaded.lines.filter((line) => chosen.has(line.key)),
+      lines,
       ...(reason ? { reason } : {}),
+      ...(request ? { request } : {}),
     });
+    if (request?.kind === "push_out") {
+      // The email is out: a failure here must not read as "not sent".
+      await rememberPushOut(deps, IssueKey.parse(poKey), request.askFor, lines).catch(
+        (error: unknown) => logFailure("expediter.push_out_unsaved", poKey, error),
+      );
+    }
     return { poKey, lineKeys, commentId };
   } catch (error) {
     if (error instanceof ChaseTooSoonError) throw new ActionInputError(error.message);
@@ -497,6 +578,79 @@ async function decideBuildAsk(
   return { ...ask, status, alsoSent };
 }
 
+/** A delivery that came wrong, broken or short: the line stays open and the supplier owes the rest. */
+async function reportDelivery(
+  deps: ExpediterDeps,
+  payload: ActionPayload,
+  actor: string | undefined,
+): Promise<{ lineKey: string; asked: DeliveryAsk }> {
+  readConfirmation(payload, "confirmPublicComment");
+  const lineKey = readIssueKey(payload, "lineKey", true);
+  const problem = readRequiredString(payload, "problem", 200);
+  const usable = readWhole(payload, "usable");
+
+  const poKey = (await deps.getIssue(lineKey)).fields.parent?.key;
+  const loaded = poKey ? await deps.loadPo(poKey) : null;
+  const line = loaded?.lines.find(({ key }) => key === lineKey);
+  if (!poKey || !loaded || !line) {
+    throw new ActionInputError(`${lineKey} is not a line on a Lucius purchase order.`);
+  }
+  if (line.status === "received") {
+    throw new ActionInputError(`${lineKey} is closed as arrived. Reopen it in Jira first.`);
+  }
+  if (usable === undefined || usable < 0 || usable >= line.qtyOrdered) {
+    throw new ActionInputError(
+      `"usable" must be a whole number from 0 to ${line.qtyOrdered - 1}. If everything is fine, close ${lineKey} in Jira.`,
+    );
+  }
+  const poIssue = await deps.getIssue(poKey);
+  if (!(await deps.canEditIssue(poIssue.id)) || !(await deps.canAddComments(poIssue.id))) {
+    throw new ActionInputError("You do not have permission to report this delivery.");
+  }
+
+  const on = IsoDate.parse(deps.now().toISOString().slice(0, 10));
+  const dispute = Dispute.parse({ usable, problem, on });
+  const disputed: LineSnapshot = { ...line, status: "disputed", dispute };
+  await deps.plan.saveLine(disputed);
+  // "Check back on the 28th" was about the shipment; the missing part is a new question.
+  try {
+    const state = await deps.chase.getState(poKey);
+    const { [IssueKey.parse(lineKey)]: until, ...checkBack } = state.checkBack;
+    if (until) await deps.chase.saveState(poKey, { ...state, checkBack });
+  } catch (error) {
+    logFailure("expediter.check_back_kept", poKey, error);
+  }
+  let asked: DeliveryAsk = "now";
+  try {
+    const chase = { poKey: IssueKey.parse(poKey), po: loaded.po, lines: [disputed] };
+    await sendChase(deps.chase, chase);
+  } catch (error) {
+    // The report stands either way; the watch asks once the order may be emailed again.
+    asked = error instanceof ChaseTooSoonError ? "later" : "unsure";
+    if (asked === "unsure") logFailure("expediter.dispute_unsent", poKey, error);
+  }
+  const note = deliveryComment({
+    line: lineKey,
+    dispute,
+    ordered: line.qtyOrdered,
+    asked,
+    actor,
+  });
+  await deps
+    .addComment(poKey, note, false)
+    .catch((error: unknown) => logFailure("expediter.delivery.comment_failed", lineKey, error));
+  return { lineKey, asked };
+}
+
+/** The daily digest on demand, for the orders of the person asking. */
+async function needsMe(
+  deps: ExpediterDeps,
+  actor: string | undefined,
+): Promise<{ orders: number; sections: DigestSection[] }> {
+  if (!actor) throw new ActionInputError("Lucius cannot tell who is asking.");
+  return whatNeedsMe({ ...deps.survey, chase: deps.chase }, actor);
+}
+
 /** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */
 async function setChaseAutonomy(
   deps: ExpediterDeps,
@@ -546,6 +700,7 @@ async function setChaseAutonomy(
       late: of("late"),
       expedite: of("expedite"),
       push_out: of("push_out"),
+      resolve: of("resolve"),
     },
   };
 }
@@ -568,7 +723,7 @@ function action<T>(
   };
 }
 
-/** The seven actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
+/** The nine actions, bound to a dependency set. Forge wires the real one; tests wire a fake. */
 export function createExpediterActions(deps: ExpediterDeps) {
   return {
     listAtRiskBuilds: action((payload) => listAtRiskBuilds(deps, payload)),
@@ -577,6 +732,8 @@ export function createExpediterActions(deps: ExpediterDeps) {
     confirmReviewCard: action((payload, actor) => confirmReviewCard(deps, payload, actor)),
     supplierProfile: action((payload) => supplierProfile(deps, payload)),
     decideBuildAsk: action((payload, actor) => decideBuildAsk(deps, payload, actor)),
+    reportDelivery: action((payload, actor) => reportDelivery(deps, payload, actor)),
+    needsMe: action((_, actor) => needsMe(deps, actor)),
     setChaseAutonomy: action((payload, actor) => setChaseAutonomy(deps, payload, actor)),
   };
 }

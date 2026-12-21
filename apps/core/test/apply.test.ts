@@ -446,3 +446,52 @@ describe("the release behind the work", () => {
     log.mockRestore();
   });
 });
+
+describe("a supplier the plan trusts only past their promise", () => {
+  const past = kestrelWorld(IsoDate.parse("2026-12-19")).history.filter(
+    (event) => event.supplierId === "sup_jadecrest",
+  );
+  const careful = () => {
+    const fake = fakePlan(jira, undefined, past);
+    const jadecrest = kestrelWorld(IsoDate.parse("2026-12-19")).suppliers[0]!;
+    fake.deps.getSupplier = async () => ({ ...jadecrest, planOn: "predicted" });
+    return fake;
+  };
+  const slip = (date: string) => reply([change("ship_date", date, "later")]);
+
+  test("moves the work by the slip plus their usual 4 days, and says so", async () => {
+    const { deps, writes } = careful();
+    await applyReply(deps, target, "1", slip("2026-12-29"));
+    expect(writes.due.get("PRC-2")).toBe("2026-12-29");
+    expect(writes.due.get("K2-7")).toBe("2027-01-16");
+    expect(adfText(writes.comments[0]!.body)).toContain("The plan adds 4 days, their usual delay");
+  });
+
+  test("counts the usual delay once, however often they slip", async () => {
+    const { deps, writes } = careful();
+    await applyReply(deps, target, "1", slip("2026-12-29"));
+    const lines = [writes.lines.at(-1)!];
+    await applyReply(deps, { ...target, lines }, "2", slip("2026-12-31"));
+    expect(writes.due.get("K2-7")).toBe("2027-01-18");
+  });
+
+  test("an overdue promise counts from today, not from a day already gone", async () => {
+    const { deps, writes } = careful();
+    const lines = [LineSnapshot.parse({ ...line, promised: "2026-12-05" })];
+    await applyReply(deps, { ...target, lines }, "1", slip("2026-12-10"));
+    expect(writes.due.get("K2-7")).toBe("2027-01-19");
+  });
+
+  test("a supplier record that cannot be read stops the reply before it writes", async () => {
+    const { deps, writes } = careful();
+    deps.getSupplier = async () => {
+      throw new Error("storage down");
+    };
+    await expect(applyReply(deps, target, "1", slip("2026-12-29"))).rejects.toThrow("storage down");
+    expect(writes.due.size + writes.lines.length).toBe(0);
+    expect(writes.comments.length + writes.cards.length + writes.releases.size).toBe(0);
+
+    await applyReply(deps, target, "2", reply([change("quantity", 40, "we can send 40")]));
+    expect(writes.lines).toMatchObject([{ qtyConfirmed: 40 }]);
+  });
+});

@@ -17,17 +17,17 @@ Judges install the app themselves, so this has to work on a fresh site from real
 3. **Read.** The reply lands as a comment; the reader extracts changes with quotes and confidence.
 4. **Decide.** Code checks each change against the PO. Clear ones apply; unclear ones become a review card for the buyer (confirm, correct, chase again).
 5. **Move the plan.** Re-date the line, walk "blocks" links to tasks, milestones and the release, re-date or flag, comment to each owner. An unreleased version moves only when work in it now ends after its date.
-6. **Reverse.** When a build moves for another reason, offer suppliers a push-out, split or expedite.
+6. **Reverse.** When a build moves for another reason, offer suppliers a push-out or ask them to expedite. A buyer can also ask for a split or a smaller quantity.
 7. **Remember.** Promises and deliveries feed supplier history, which drives predicted dates and chase timing.
 
 ## Features in scope
 
-- Playbooks as chase task types (confirm PO, check date holds, find late shipment, expedite, resolve wrong or short delivery, push out or reduce, verify lead times), each with autonomy: agent leads, agent assists, off. Approval rules and a per-contact cap.
+- Playbooks as chase task types (confirm PO, check date holds, find late shipment, expedite, push out, resolve a wrong or short delivery), each with autonomy: agent leads, agent assists, off. Approval rules and a per-contact cap.
 - "Check back Thursday" becomes a scheduled follow-up on Thursday.
 - Mismatch check: confirmed price, quantity, unit or terms differ from the PO.
-- Promised date and predicted date on every line; plan moves on promised, risk flags on predicted; per-supplier "plan on predicted".
+- Promised date and predicted date on every line; plan moves on promised, risk flags on predicted; a supplier can be set to "Promise plus usual delay", which adds that delay once.
 - Chases written in the supplier's language and usual tone; replies read in any language. Code checks that no date, number or part changed on the way, and sends the English email if one did or the model is slow. The line that says an AI wrote it is never reworded.
-- Daily buyer digest (Rovo chat and email); weekly supplier scorecard page in Confluence.
+- Daily buyer digest (by email, and in Rovo chat with "what needs me today?"); weekly supplier scorecard page in Confluence.
 - Supplier simulator on the admin page for testers.
 - Connect: phone calls, tracking checks, risk radar, quote calls to alternate suppliers.
 - Rovo agent Expediter and the same actions as MCP tools.
