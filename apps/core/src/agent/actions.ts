@@ -152,7 +152,7 @@ function readRequest(payload: ActionPayload): SupplierRequest | undefined {
   });
   if (parsed.success) return parsed.data;
   throw new ActionInputError(
-    `"request" is expedite or push_out with an askFor date, split with askFor and quantity, or reduce with quantity.`,
+    `"request" is expedite or push_out with an askFor date, split with askFor and quantity, reduce with quantity, or lead_time on its own.`,
   );
 }
 

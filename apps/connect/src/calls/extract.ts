@@ -22,7 +22,7 @@ For each change:
 - value: dates as YYYY-MM-DD, resolved against today's date given below; quantities as integers; prices in minor units of the PO currency.
 - confidence: 0 to 1, how sure you are the supplier stated this change.
 
-Kinds: ship_date (new ship or delivery date), quantity (how many will ship), price, substitution (a different part), backorder (quantity held back, and until when), confirmation (the order is confirmed), check_back (supplier asks to be contacted again on a date), tracking_number.
+Kinds: ship_date (new ship or delivery date), quantity (how many will ship), price, substitution (a different part), backorder (quantity held back, and until when), confirmation (the order is confirmed), check_back (supplier asks to be contacted again on a date), tracking_number, lead_time (how long this part takes from order to shipment in general, in calendar days; not a date for this order), unit (sold in another unit than ordered), payment_terms (such as "net 45").
 
 Report only what the supplier states. When something is vague ("next week", "soon") or ambiguous, put a question in unclear instead of guessing. A call that changes nothing returns empty lists. The call may be in any language; keep evidence in that language.`;
 

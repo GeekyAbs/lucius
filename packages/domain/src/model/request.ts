@@ -12,6 +12,8 @@ export const SupplierRequest = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("split"), askFor: IsoDate, qty }),
   /** Only `qty` is needed now. */
   z.object({ kind: z.literal("reduce"), qty }),
+  /** Changes nothing: how long would this part take if ordered today? */
+  z.object({ kind: z.literal("lead_time") }),
 ]);
 export type SupplierRequest = z.infer<typeof SupplierRequest>;
 
@@ -32,6 +34,7 @@ export function requestProblem(
     }
     return null;
   }
+  if (request.kind === "lead_time") return null;
   const sooner = request.kind === "expedite";
   const wrong = lines.find(({ promised }) => {
     const days = promised && daysBetween(promised, request.askFor);

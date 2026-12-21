@@ -21,6 +21,9 @@ export const KINDS = [
   "substitution",
   "check_back",
   "tracking_number",
+  "lead_time",
+  "unit",
+  "payment_terms",
 ] as const satisfies Change["kind"][];
 
 export interface Score {
@@ -38,6 +41,9 @@ export interface Score {
 
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/** Units and terms are free text, so "Net 45" and "45 days net" have to count as the same. */
+const numbers = (text: string) => (text.match(/\d+/g) ?? []).join(",");
+
 /** One string per change, so equal means the same line, kind and value. */
 function fingerprint(line: string, kind: Change["kind"], value: unknown): string {
   const v = value as {
@@ -54,7 +60,9 @@ function fingerprint(line: string, kind: Change["kind"], value: unknown): string
         ? `${squash(v.carrier ?? "")}:${squash(v.number ?? "")}`
         : kind === "backorder"
           ? `${v.qty}|${v.until}`
-          : JSON.stringify(value);
+          : kind === "unit" || kind === "payment_terms"
+            ? numbers(value as string)
+            : JSON.stringify(value);
   return `${line}|${kind}|${what}`;
 }
 

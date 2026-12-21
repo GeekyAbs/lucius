@@ -24,7 +24,8 @@ Judges install the app themselves, so this has to work on a fresh site from real
 
 - Playbooks as chase task types (confirm PO, check date holds, find late shipment, expedite, push out, resolve a wrong or short delivery), each with autonomy: agent leads, agent assists, off. Approval rules and a per-contact cap.
 - "Check back Thursday" becomes a scheduled follow-up on Thursday.
-- Mismatch check: confirmed price, quantity, unit or terms differ from the PO.
+- Mismatch check: a confirmed price, quantity or unit that differs from the PO, or payment terms the supplier states. Price, unit and terms always wait for a buyer.
+- A buyer can ask for a part's current lead time; the answer is noted on the order and changes nothing by itself.
 - Promised date and predicted date on every line; plan moves on promised, risk flags on predicted; a supplier can be set to "Promise plus usual delay", which adds that delay once.
 - Chases written in the supplier's language and usual tone; replies read in any language. Code checks that no date, number or part changed on the way, and sends the English email if one did or the model is slow. The line that says an AI wrote it is never reworded.
 - Daily buyer digest (by email, and in Rovo chat with "what needs me today?"); weekly supplier scorecard page in Confluence, in the space an admin picks by publishing the first one.
@@ -40,7 +41,7 @@ Judges install the app themselves, so this has to work on a fresh site from real
 - **PO line:** one part on a PO, a child work item.
 - **Promised date:** what the supplier committed to (the line's due date).
 - **Predicted date:** when this supplier usually delivers against such a promise.
-- **Change:** one extracted fact from a reply (ship date, quantity, price, substitution, backorder, confirmation, check-back, tracking number).
+- **Change:** one extracted fact from a reply (ship date, quantity, price, substitution, backorder, confirmation, check-back, tracking number, lead time, unit, payment terms).
 - **Evidence:** the exact sentence a change came from.
 - **Slip:** a change that pushes a promised date later or cuts quantity.
 - **Slip chain:** PO line, the work it blocks, on to the release, with days lost at each hop.

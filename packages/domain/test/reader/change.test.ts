@@ -40,11 +40,14 @@ describe("readerJsonSchema", () => {
       "backorder",
       "check_back",
       "confirmation",
+      "lead_time",
+      "payment_terms",
       "price",
       "quantity",
       "ship_date",
       "substitution",
       "tracking_number",
+      "unit",
     ]);
   });
 });
@@ -63,6 +66,9 @@ describe("ReaderOutput", () => {
         { ...change, kind: "substitution", value: { partNumber: "MC-410", description: "" } },
         { ...change, kind: "check_back", value: "2026-12-24" },
         { ...change, kind: "tracking_number", value: { carrier: "UPS", number: "1Z999" } },
+        { ...change, kind: "lead_time", value: 42 },
+        { ...change, kind: "unit", value: "box of 100" },
+        { ...change, kind: "payment_terms", value: "net 45" },
       ],
       unclear: [{ question: "Which week?", evidence: null }],
     });

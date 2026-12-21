@@ -65,3 +65,9 @@ test("a wrong or short delivery says what is missing and asks when the rest ship
   expect(text).toContain("Give a ship date");
   expect(text).not.toContain("now late");
 });
+
+test("asking for a lead time leaves the ship date alone", () => {
+  const text = ask({ kind: "lead_time" });
+  expect(text).toContain("current lead time");
+  expect(text).toContain("Confirm or change this date");
+});

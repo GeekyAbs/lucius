@@ -1243,7 +1243,7 @@ test("needsMe needs a person, and answers for them", async () => {
   expect((await needsMe({})).ok).toBe(false);
   const mine = await needsMe({}, { principal: { accountId: "buyer" } });
   expect(mine).toMatchObject({ ok: true, data: { orders: 1 } });
-  expect(JSON.stringify(mine)).toContain("ship_date on PRC-12");
+  expect(JSON.stringify(mine)).toContain("ship date on PRC-12");
 
   // An order behind issue security: the app reads it, this person may not.
   fake.deps.getIssues = async () => [];

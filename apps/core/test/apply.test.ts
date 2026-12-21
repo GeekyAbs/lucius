@@ -64,6 +64,16 @@ const reply = (changes: Change[], unclear: string[] = []): CheckedReply => ({
 });
 
 describe("applyReply", () => {
+  test("a lead time is noted on the order and moves nothing", async () => {
+    const { deps, writes } = fakePlan(jira);
+    await applyReply(deps, target, "10001", reply([change("lead_time", 42, "6 weeks")]));
+    expect(writes.lines).toEqual([]);
+    expect(writes.due.size).toBe(0);
+    expect(adfText(writes.comments.at(-1)!.body)).toContain(
+      "Lead time for PRC-2: 42 days from order to shipment.",
+    );
+  });
+
   test("a slipped ship date re-dates the line, the task and the milestone, and tells each owner", async () => {
     const { deps, writes } = fakePlan(jira);
     const late = change("ship_date", "2026-12-29", "we can only ship on Dec 29");

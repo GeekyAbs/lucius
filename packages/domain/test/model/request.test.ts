@@ -27,6 +27,7 @@ describe("requestProblem", () => {
     expect(ask({ kind: "push_out", askFor: "2027-01-10" })).toBeNull();
     expect(ask({ kind: "split", askFor: "2026-12-24", qty: 20 })).toBeNull();
     expect(ask({ kind: "reduce", qty: 40 })).toBeNull();
+    expect(ask({ kind: "lead_time" })).toBeNull();
     expect(ask({ kind: "expedite", askFor: "2026-12-24" }, [line({ promised: null })])).toBeNull();
   });
 

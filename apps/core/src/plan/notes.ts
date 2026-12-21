@@ -64,6 +64,8 @@ export interface ReplySummary {
   cut: string[];
   cards: ReviewCard[];
   unclear: string[];
+  /** What the supplier said a part takes, in calendar days. Noted, never applied. */
+  leadTimes: { lineKey: string; days: number }[];
   failed: string[];
 }
 
@@ -88,8 +90,11 @@ export function poNote(summary: ReplySummary, channel: Channel = "reply"): AdfDo
   }
   for (const card of summary.cards) {
     rows.push([
-      `Review card ${card.id}: ${card.change.kind} on ${card.change.lineKey}, ${card.reasons.join("; ")}. Supplier ${verb(channel)}: ${quoted(card.change.evidence)}`,
+      `Review card ${card.id}: ${card.change.kind.replaceAll("_", " ")} on ${card.change.lineKey}, ${card.reasons.join("; ")}. Supplier ${verb(channel)}: ${quoted(card.change.evidence)}`,
     ]);
+  }
+  for (const { lineKey, days } of summary.leadTimes) {
+    rows.push([`Lead time for ${lineKey}: ${plural(days, "day")} from order to shipment.`]);
   }
   for (const question of summary.unclear) rows.push([`Unclear: ${question}`]);
   if (summary.failed.length > 0) rows.push([`Could not re-date: ${summary.failed.join(", ")}.`]);

@@ -188,3 +188,31 @@ describe("a check-back that names no line", () => {
     expect(dropped.map(({ reason }) => reason)).toEqual(["date_in_past"]);
   });
 });
+
+describe("unit and payment terms", () => {
+  const said = "MC-400 is sold per ea now. Payment terms are net 45.";
+  const reading = (...changes: unknown[]) =>
+    checkReaderOutput({
+      output: ReaderOutput.parse({ changes, unclear: [] }),
+      source: said,
+      lines,
+      today,
+    });
+  const terms = { kind: "payment_terms", value: "net 45", evidence: "net 45", confidence: 0.9 };
+
+  test("terms are about the whole order, so one change however many lines are named", () => {
+    const { result, dropped } = reading(
+      { ...terms, lineRef: null },
+      { ...terms, lineRef: "MC-400" },
+      { ...terms, lineRef: "line 2" },
+    );
+    expect(result.changes.map(({ lineKey }) => lineKey)).toEqual(["PRC-12"]);
+    expect(dropped).toEqual([]);
+  });
+
+  test("the unit already on the order is no change", () => {
+    const unit = { lineRef: "MC-400", kind: "unit", evidence: "sold per ea", confidence: 0.9 };
+    expect(reading({ ...unit, value: "EA" }).dropped.map((d) => d.reason)).toEqual(["same_unit"]);
+    expect(reading({ ...unit, value: "box of 10" }).result.changes).toHaveLength(1);
+  });
+});

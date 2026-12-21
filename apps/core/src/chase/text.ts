@@ -23,6 +23,8 @@ const requestText = (request: SupplierRequest, [line]: readonly LineSnapshot[]) 
       return `Can you ship ${request.qty} of the ${ordered} by ${request.askFor}, and the other ${ordered - request.qty} later? Please give us a date for each part.`;
     case "reduce":
       return `We now need ${request.qty} of this part instead of ${ordered}. Can you change the order to that, and does your ship date still hold?`;
+    case "lead_time":
+      return "What is your current lead time for this part, in days or weeks, if we ordered more today? This is only a question, not a change to the order.";
   }
 };
 
@@ -49,7 +51,11 @@ export function chaseText(input: {
   const why = oneLine((reason ?? "").replace(/`/g, ""));
   const rows = lines.map(({ line, url }): Inline[] => {
     const late = line.promised !== null && daysBetween(line.promised, today) > 0;
-    const ask = late || !line.promised || request || line.status === "disputed";
+    const ask =
+      late ||
+      !line.promised ||
+      (request && request.kind !== "lead_time") ||
+      line.status === "disputed";
     return [
       oneLine(lineText(line, late)),
       " ",

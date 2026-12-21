@@ -64,6 +64,7 @@ const KINDS: Record<SupplierRequest["kind"], string> = {
   push_out: "Ship later",
   split: "Ship part of it first",
   reduce: "Order fewer",
+  lead_time: "Check the lead time",
 };
 
 /** Asks the supplier to change one line. What they answer is read like any reply. */
@@ -81,7 +82,7 @@ export function ChangeForm({
   const [qty, setQty] = useState("");
   const line = pickedLine(lines, picked);
   const lineKey = line?.key ?? "";
-  const dated = kind !== "reduce";
+  const dated = kind !== "reduce" && kind !== "lead_time";
   const counted = kind === "split" || kind === "reduce";
   const send = () =>
     run(async () => {
@@ -101,7 +102,7 @@ export function ChangeForm({
         send();
       }}
     >
-      <label htmlFor="request-kind">What should change</label>
+      <label htmlFor="request-kind">What to ask for</label>
       <select
         id="request-kind"
         value={kind}

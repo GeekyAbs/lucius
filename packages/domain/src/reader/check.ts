@@ -11,6 +11,7 @@ export type DropReason =
   | "date_in_past"
   | "qty_over_order"
   | "currency_mismatch"
+  | "same_unit"
   | "conflicting";
 
 export interface CheckedReply {
@@ -25,6 +26,9 @@ const SINGLE_VALUED = new Set<Change["kind"]>([
   "price",
   "check_back",
   "substitution",
+  "lead_time",
+  "unit",
+  "payment_terms",
 ]);
 
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -58,9 +62,13 @@ export function changeProblem(
       return change.value > line.qtyOrdered ? "qty_over_order" : null;
     case "price":
       return change.value.currency === line.unitPrice.currency ? null : "currency_mismatch";
+    case "unit":
+      return squash(change.value) === squash(line.uom) ? "same_unit" : null;
     case "substitution":
     case "confirmation":
     case "tracking_number":
+    case "lead_time":
+    case "payment_terms":
       return null;
   }
 }
@@ -84,7 +92,15 @@ export function checkReaderOutput(input: {
     // "Check back on the 28th" is about every line we asked about; other changes must resolve to one.
     const everyLine = extracted.kind === "check_back" && extracted.lineRef === null;
     const named = findLine(extracted.lineRef, input.lines);
-    const targets = everyLine ? input.lines : named ? [named] : [];
+    // Payment terms are about the whole order, so its first line carries them.
+    const wholeOrder = extracted.kind === "payment_terms";
+    const targets = everyLine
+      ? input.lines
+      : wholeOrder
+        ? input.lines.slice(0, 1)
+        : named
+          ? [named]
+          : [];
     if (targets.length === 0) {
       drop("unknown_line");
       continue;

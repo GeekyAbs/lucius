@@ -142,3 +142,16 @@ describe("the rest ships later", () => {
     expect(review.map((entry) => entry.change)).toEqual([unsure]);
   });
 });
+
+test("a unit or payment terms always go to a buyer, a lead time is only noted", () => {
+  const unit = change("unit", "box of 100", 1);
+  const terms = change("payment_terms", "net 45", 1);
+  const lead = change("lead_time", 42);
+  const result = decide([unit, terms, lead]);
+  expect(result.apply).toEqual([lead]);
+  expect(result.review.map(({ reasons }) => reasons)).toEqual([
+    ["a different unit needs a buyer"],
+    ["payment terms need a buyer"],
+  ]);
+  expect(applyChanges(line(), [lead, unit, terms])).toEqual({ line: line(), slipDays: 0 });
+});

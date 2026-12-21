@@ -72,7 +72,7 @@ export async function applyToLines(
   channel: Channel = "reply",
   /** The day the supplier said it; a buyer approving a card later is not a new statement. */
   saidOn?: IsoDate,
-): Promise<Omit<ReplySummary, "cards" | "unclear">> {
+): Promise<Omit<ReplySummary, "cards" | "unclear" | "leadTimes">> {
   const applied: ReplySummary["applied"] = [];
   const moved: string[] = [];
   const failed: string[] = [];
@@ -247,6 +247,9 @@ export async function applyReply(
     ...(await applyToLines(deps, target, apply, channel)),
     cards,
     unclear: checked.result.unclear.map((entry) => entry.question),
+    leadTimes: apply.flatMap(({ kind, lineKey, value }) =>
+      kind === "lead_time" ? [{ lineKey, days: value }] : [],
+    ),
   };
   const note = poNote(summary, channel);
   if (note) await deps.comment(target.poKey, note, true);
@@ -256,6 +259,6 @@ export async function applyReply(
 /** A supplier's answer on the confirm page. They pressed a button, so nobody is shown a quote. */
 export async function applyLinkAnswer(deps: PlanDeps, target: Po, change: Change): Promise<void> {
   const summary = await applyToLines(deps, target, [change], "link");
-  const note = poNote({ ...summary, cards: [], unclear: [] }, "link");
+  const note = poNote({ ...summary, cards: [], unclear: [], leadTimes: [] }, "link");
   if (note) await deps.comment(target.poKey, note, true);
 }
