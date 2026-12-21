@@ -1,7 +1,7 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import type { ScorecardPage } from "@lucius/domain";
 import { kestrelWorld } from "@lucius/domain/fixtures";
-import { publishScorecard, type ScorecardDeps } from "../src/scorecard/publish.ts";
+import { publishScorecard, publishWeekly, type ScorecardDeps } from "../src/scorecard/publish.ts";
 
 const world = kestrelWorld("2026-12-20" as Parameters<typeof kestrelWorld>[0]);
 
@@ -48,4 +48,32 @@ test("an unknown space is an error, not a page somewhere else", async () => {
   const { deps, pages } = confluence();
   await expect(publishScorecard(deps, "NOPE")).rejects.toThrow("NOPE");
   expect(pages).toEqual([]);
+});
+
+test("a new week gets its page by itself, in the space an admin chose", async () => {
+  const { deps, pages, saved, setNow } = confluence();
+  const getPage = async () => saved.at(-1);
+  expect(await publishWeekly({ ...deps, getPage })).toBe("never published");
+  await publishScorecard(deps, "OPS");
+  expect(await publishWeekly({ ...deps, getPage })).toBe("up to date");
+  setNow("2026-12-21T10:00:00Z");
+  expect(await publishWeekly({ ...deps, getPage })).toBe("published");
+  expect(pages.map(({ title }) => title)).toEqual([
+    "Supplier scorecard, week of 2026-12-14",
+    "Supplier scorecard, week of 2026-12-21",
+  ]);
+  expect(saved.at(-1)).toMatchObject({ weekOf: "2026-12-21", spaceKey: "OPS", problem: null });
+});
+
+test("a space that refuses the app is told to the admin, and the last page is kept", async () => {
+  const { deps, saved, setNow } = confluence();
+  await publishScorecard(deps, "OPS");
+  setNow("2026-12-21T10:00:00Z");
+  deps.writePage = async () => {
+    throw new Error("Confluence 403: no");
+  };
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await publishWeekly({ ...deps, getPage: async () => saved.at(-1) })).toBe("failed");
+  expect(saved.at(-1)).toMatchObject({ weekOf: "2026-12-14", problem: "Confluence 403: no" });
+  log.mockRestore();
 });

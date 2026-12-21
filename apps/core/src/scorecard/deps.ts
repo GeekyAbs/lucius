@@ -6,9 +6,14 @@ import { inBatches } from "../batch.ts";
 import { surveyDeps } from "../chase/survey-deps.ts";
 import type { ScorecardDeps } from "./publish.ts";
 
-/** Confluence as the admin who clicked, so a page only goes where they may write. */
-async function confluence<T>(path: string, init?: { method: string; body: unknown }): Promise<T> {
-  const response = await api.asUser().requestConfluence(assumeTrustedRoute(path), {
+type Confluence = <T>(path: string, init?: { method: string; body: unknown }) => Promise<T>;
+
+async function send<T>(
+  client: Pick<ReturnType<typeof api.asUser>, "requestConfluence">,
+  path: string,
+  init?: { method: string; body: unknown },
+): Promise<T> {
+  const response = await client.requestConfluence(assumeTrustedRoute(path), {
     method: init?.method ?? "GET",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     ...(init && { body: JSON.stringify(init.body) }),
@@ -23,6 +28,11 @@ async function confluence<T>(path: string, init?: { method: string; body: unknow
   return response.json() as Promise<T>;
 }
 
+/** The admin who clicked, so a page only goes where they may write. */
+const asAdmin: Confluence = (path, init) => send(api.asUser(), path, init);
+/** The weekly run has no person behind it. It writes only where an admin has published before. */
+const asApp: Confluence = (path, init) => send(api.asApp(), path, init);
+
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString();
 
 export async function listSpaces(): Promise<{ key: string; name: string }[]> {
@@ -31,7 +41,7 @@ export async function listSpaces(): Promise<{ key: string; name: string }[]> {
     `/wiki/api/v2/spaces?${query({ type: "global", status: "current", limit: "250" })}`;
   while (next) {
     const page: { results: { key: string; name: string }[]; _links?: { next?: string } } =
-      await confluence(next);
+      await asAdmin(next);
     spaces.push(...page.results.map(({ key, name }) => ({ key, name })));
     next = page._links?.next;
   }
@@ -40,7 +50,7 @@ export async function listSpaces(): Promise<{ key: string; name: string }[]> {
 
 export const getScorecardPage = () => read(ScorecardPage, storageKey.scorecardPage());
 
-export const forgeScorecardDeps: ScorecardDeps = {
+const scorecardDeps = (confluence: Confluence): ScorecardDeps => ({
   now: () => new Date(),
   suppliers: () => expediterStore.listSuppliers(),
   history: (supplierId) => expediterStore.getHistory(supplierId),
@@ -85,4 +95,7 @@ export const forgeScorecardDeps: ScorecardDeps = {
     return _links.base + _links.webui;
   },
   savePage: (page) => kvs.set(storageKey.scorecardPage(), page),
-};
+});
+
+export const forgeScorecardDeps = scorecardDeps(asAdmin);
+export const weeklyScorecardDeps = { ...scorecardDeps(asApp), getPage: getScorecardPage };

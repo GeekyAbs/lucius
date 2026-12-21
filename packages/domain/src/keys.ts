@@ -51,6 +51,8 @@ export const storageKey = {
   seedState: () => "seed:state",
   seedLock: () => "seed:lock",
   scorecardPage: () => "scorecard:page",
+  /** Held while the weekly run writes its page, so two runs cannot both create one. */
+  scorecardRun: () => "scorecard:run",
   /** The Teamwork Graph connection an admin made, which every push has to name. */
   graphConnection: () => "graph:connection",
 } as const;

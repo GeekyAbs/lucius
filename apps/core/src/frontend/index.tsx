@@ -372,7 +372,7 @@ const Scorecard = ({ onPublished }: { onPublished: () => void }) => {
   return (
     <Section
       title="Supplier scorecard"
-      intro="A Confluence page with each supplier's late lines, on-time rate and reply time. Each week gets its own page; publishing again updates it."
+      intro="A Confluence page with each supplier's late lines, on-time rate and reply time. Publish once to pick the space; after that Lucius adds each new week's page itself, and publishing again updates this week's."
       error={error}
     >
       <Stack space="space.050">
@@ -392,6 +392,13 @@ const Scorecard = ({ onPublished }: { onPublished: () => void }) => {
       {scorecard?.page && (
         <Text>
           Latest: <Link href={scorecard.page.url}>week of {scorecard.page.weekOf}</Link>
+        </Text>
+      )}
+      {scorecard?.page?.problem && (
+        <Text>
+          This week's page could not be written on its own:{" "}
+          {scorecard.page.problem.replace(/\.$/, "")}. Publish it here, or let the app add pages in
+          that space.
         </Text>
       )}
     </Section>
