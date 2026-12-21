@@ -77,7 +77,8 @@ export async function applyToLines(
   const failed: string[] = [];
   const cut: string[] = [];
   const releases = new Map<string, ReleaseMove>();
-  const stuck = new Set<string>();
+  /** Release dates Jira refused, by version id: two projects can both have a 1.0. */
+  const stuck = new Map<string, ReleaseMove>();
   /** Work re-dated so far, over every line: two lines can push one release, and the later date wins. */
   const landed: { due: IsoDate; releases: Release[] }[] = [];
   const at = IsoDateTime.parse(deps.now().toISOString());
@@ -190,14 +191,13 @@ export async function applyToLines(
       });
     }
     for (const move of releaseMoves(landed)) {
-      if (releases.get(move.id)?.to === move.to) continue;
-      const name = `release ${move.name}`;
+      if ([releases, stuck].some((tried) => tried.get(move.id)?.to === move.to)) continue;
       try {
         await deps.setReleaseDate(move.id, move.to);
         releases.set(move.id, move);
-        stuck.delete(name);
+        stuck.delete(move.id);
       } catch (error) {
-        stuck.add(name);
+        stuck.set(move.id, move);
         logFailure("plan.release_failed", move.id, error);
       }
     }
@@ -208,7 +208,7 @@ export async function applyToLines(
       });
     }
   }
-  failed.push(...stuck);
+  failed.push(...[...stuck.values()].map(({ name }) => `release ${name}`));
   return { applied, moved, releases: [...releases.values()], failed, cut };
 }
 

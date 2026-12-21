@@ -56,7 +56,9 @@ test.each([
   ["a missing text", german.slice(1)],
   ["an added link", swap(0, "Guten Tag, siehe www.example.com")],
   ["a sentence of its own", swap(0, "Guten Tag Jonas, rufen Sie uns sonst gerne an. Vielen Dank.")],
-  ["a question of its own", swap(1, `${german[1]} Wann passt es?`)],
+  ["a question of its own", swap(2, "Bestätigen Sie?")],
+  ["an added sentence after a short word", swap(1, `Bitte Info an PO. DHL holt ab. ${german[1]}`)],
+  ["an added Japanese sentence", swap(1, `${german[1]}お電話ください。至急です。`)],
   ["an empty text", swap(2, " ")],
   ["nothing readable", "hello"],
 ])("%s sends the English email", async (_, texts) => {
@@ -75,8 +77,12 @@ test("a model that fails or hangs does not stop the email", async () => {
 });
 
 test("short forms are not counted as extra sentences", async () => {
-  expect(german[1]).toContain("12 Stk. LD-360");
-  expect(await reword(email, supplier, answers(german))).not.toBe(email);
+  for (const line of [
+    german[1]!,
+    "Pos. 1: ca. 12 Stk. LD-360 Lidar bzw. z. B. zugesagt 2026-12-25.",
+  ]) {
+    expect(await reword(email, supplier, answers(swap(1, line)))).not.toBe(email);
+  }
 });
 
 test("sameFacts compares every token with a digit, whatever the order", () => {

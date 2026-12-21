@@ -33,11 +33,15 @@ export const sameFacts = (original: string, reworded: string) =>
   numbers(original) === numbers(reworded) &&
   codes(original).every((code) => hasCode(reworded, code));
 
-/** Sentences a text ends. The stop in "12 Stk. LD-360" belongs to a short form: a code follows it. */
+/**
+ * The stop of a short form such as "12 Stk. LD-360", "ca. 40" or "z. B.": what follows is a code,
+ * a number, a lower-case word or one more letter, none of which starts a sentence.
+ */
+const SHORT_FORM = /(?<![\p{L}\d])\p{L}{1,4}\.\s+(?=[A-Z0-9-]{2,}(?![\p{Ll}])|\d|\p{Ll}|\p{L}\.)/gu;
+/** Sentences a text ends, in any script the suppliers write. */
 const sentences = (text: string) =>
-  (text.replace(/\p{L}{1,4}\.\s+(?=[A-Z0-9-]{2,}(?![a-z]))/gu, "").match(/[.!?](?=\s|$)/g) ?? [])
-    .length;
-const questions = (text: string) => (text.match(/[?？]/g) ?? []).length;
+  (text.replace(SHORT_FORM, "").match(/[.!?؟](?=\s|$)|[。！？।]/gu) ?? []).length;
+const questions = (text: string) => (text.match(/[?？؟]/gu) ?? []).length;
 
 function problem(originals: readonly string[], texts: unknown): string | null {
   if (!Array.isArray(texts) || texts.length !== originals.length) return "wrong number of texts";

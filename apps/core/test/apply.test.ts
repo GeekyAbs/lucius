@@ -400,7 +400,7 @@ describe("the release behind the work", () => {
     };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await applyReply(refused.deps, { ...target, lines: [line, other] }, "1", both);
-    expect(new Set(asked)).toEqual(new Set(["2027-01-19"]));
+    expect(asked).toEqual(["2027-01-19"]);
     log.mockRestore();
   });
 
