@@ -474,4 +474,20 @@ describe("a supplier the plan trusts only past their promise", () => {
     await applyReply(deps, { ...target, lines }, "2", slip("2026-12-31"));
     expect(writes.due.get("K2-7")).toBe("2027-01-18");
   });
+
+  test("an overdue promise counts from today, not from a day already gone", async () => {
+    const { deps, writes } = careful();
+    const lines = [LineSnapshot.parse({ ...line, promised: "2026-12-05" })];
+    await applyReply(deps, { ...target, lines }, "1", slip("2026-12-10"));
+    expect(writes.due.get("K2-7")).toBe("2027-01-19");
+  });
+
+  test("a supplier record that cannot be read stops the reply before it writes", async () => {
+    const { deps, writes } = careful();
+    deps.getSupplier = async () => {
+      throw new Error("storage down");
+    };
+    await expect(applyReply(deps, target, "1", slip("2026-12-29"))).rejects.toThrow("storage down");
+    expect(writes.due.size + writes.lines.length).toBe(0);
+  });
 });

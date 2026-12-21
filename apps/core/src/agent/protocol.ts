@@ -59,12 +59,15 @@ export const askComment = (input: {
     ],
   ]);
 
+/** Whether the supplier was asked for the rest: now, once the daily limit allows, or Jira gave no clear answer. */
+export type DeliveryAsk = "now" | "later" | "unsure";
+
 /** The internal note that records who reported a wrong or short delivery. */
 export const deliveryComment = (input: {
   line: string;
   dispute: Dispute;
   ordered: number;
-  emailed: boolean;
+  asked: DeliveryAsk;
   actor?: string;
 }): AdfDoc =>
   adf([
@@ -74,9 +77,11 @@ export const deliveryComment = (input: {
       `. Problem: ${oneLine(input.dispute.problem)}.`,
     ],
     [
-      input.emailed
+      input.asked === "now"
         ? "The supplier was asked when the rest ships."
-        : "The supplier has not been asked yet. That happens once this order may be emailed again.",
+        : input.asked === "later"
+          ? "This order was already emailed today, so the supplier is asked about the rest later."
+          : "The email to the supplier could not be confirmed. Check the comments on this order.",
     ],
   ]);
 

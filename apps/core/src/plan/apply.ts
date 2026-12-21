@@ -90,10 +90,8 @@ export async function applyToLines(
     return [];
   });
   const drift = supplierDrift(history);
-  const supplier = await deps.getSupplier(po.supplierId).catch((error: unknown) => {
-    logFailure("plan.supplier_unread", po.supplierId, error);
-    return undefined;
-  });
+  // Decides how far the plan moves, so a failed read stops the reply before anything is written.
+  const supplier = await deps.getSupplier(po.supplierId);
   /** Days the plan adds to a promise, for a supplier it is set to trust only past their promise. */
   const usualDelay = supplier?.planOn === "predicted" ? Math.max(0, drift?.days ?? 0) : 0;
   // Read before the first write, so a failed read moves nothing.
@@ -131,7 +129,8 @@ export async function applyToLines(
       releasesOf = graph.releases;
       const from = addDays(next.promised, -slipDays);
       // From the first promise to the likely arrival, so the usual delay counts once however often they slip.
-      const planned = addDays(next.promised, usualDelay);
+      const likely = addDays(next.promised, usualDelay);
+      const planned = usualDelay > 0 && daysBetween(likely, today) > 0 ? today : likely;
       const moves = lineSlip({ key: line.key, from, to: next.promised, blocks }, graph.items);
       // The work moves by the days past the room; people read the date the supplier had promised.
       slip = moves && { ...moves, from: line.promised ?? from };

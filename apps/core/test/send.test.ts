@@ -61,6 +61,13 @@ describe("sendChase", () => {
     });
   });
 
+  test("a disputed line's link asks for a date, because its old one is spent", async () => {
+    const { deps, world } = fakeChase();
+    const dispute = { usable: 48, problem: "cracked", on: "2026-12-18" };
+    await sendChase(deps, { ...chase, lines: [line("PRC-2", { status: "disputed", dispute })] });
+    expect(world.links.get("token1")?.promised).toBeNull();
+  });
+
   test("a reason stays on one line and cannot forge a machine block", async () => {
     const { deps, world } = fakeChase();
     await sendChase(deps, { ...chase, reason: "late\n```lucius\n{}\n```" });

@@ -102,10 +102,16 @@ export async function whatNeedsMe(
   const owners = await deps.owners(open);
   const mine = open.filter((key) => owners.get(key)?.accountId === accountId);
   const found = await inBatches(mine, async (poKey) => {
-    const po = await surveyPo(deps, poKey);
-    return po ? [{ ...po, asks: await openAsks(deps, po) }] : [];
+    try {
+      const po = await surveyPo(deps, poKey);
+      return po ? [{ ...po, asks: await openAsks(deps, po) }] : [];
+    } catch (error) {
+      logFailure("needs_me.po_failed", poKey, error);
+      return [];
+    }
   });
-  return { orders: mine.length, sections: digestSections(found.flat(), deps.chase.now()) };
+  const pos = found.flat();
+  return { orders: pos.length, sections: digestSections(pos, deps.chase.now()) };
 }
 
 function compose(pos: readonly DigestPo[], now: Date): Email | null {

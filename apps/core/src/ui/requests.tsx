@@ -28,7 +28,7 @@ function LineSelect({
       <select id="request-line" value={value} onChange={(event) => onChange(event.target.value)}>
         {lines.map(({ line }) => (
           <option key={line.key} value={line.key}>
-            {line.partNumber} {line.description}
+            Line {line.lineNo}: {line.partNumber} {line.description}
           </option>
         ))}
       </select>
@@ -161,14 +161,16 @@ export function DeliveryForm({ lines, supplier, busy, run, onClose }: FormProps)
   const line = lines.find((part) => part.line.key === lineKey)?.line;
   const report = () =>
     run(async () => {
-      const { emailed } = await invoke("reportDelivery", {
+      const { asked } = await invoke("reportDelivery", {
         lineKey: lineKey as IssueKey,
         usable: Number(usable),
         problem: problem.trim(),
       });
-      return emailed
-        ? `Reported. ${supplier} was asked when the rest ships.`
-        : `Reported. ${supplier} already got an email today, so the question about the rest waits.`;
+      return {
+        now: `Reported. ${supplier} was asked when the rest ships.`,
+        later: `Reported. ${supplier} already got an email today, so the question about the rest waits.`,
+        unsure: `Reported, but Jira did not confirm the email. Check the comments on this order.`,
+      }[asked];
     });
   return (
     <form

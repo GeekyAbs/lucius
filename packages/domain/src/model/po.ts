@@ -57,15 +57,23 @@ const lineShape = {
 
 export const withinOrder = (line: { qtyOrdered: number; qtyConfirmed: number | null }) =>
   line.qtyConfirmed === null || line.qtyConfirmed <= line.qtyOrdered;
+/** A dispute is about parts still owed. */
+const disputeFits = (line: { qtyOrdered: number; dispute: Dispute | null }) =>
+  line.dispute === null || line.dispute.usable < line.qtyOrdered;
+const nothingOwed = { message: "a dispute leaves nothing owed", path: ["dispute"] };
 export const overOrder = { message: "qtyConfirmed exceeds qtyOrdered", path: ["qtyConfirmed"] };
 
 /** `lucius.line` on each line work item. The promised date is the item's due date, not stored here. */
-export const LineProperty = z.object(lineShape).refine(withinOrder, overOrder);
+export const LineProperty = z
+  .object(lineShape)
+  .refine(withinOrder, overOrder)
+  .refine(disputeFits, nothingOwed);
 export type LineProperty = z.infer<typeof LineProperty>;
 
 export const LineSnapshot = z
   .object({ ...lineShape, key: IssueKey, promised: IsoDate.nullable() })
-  .refine(withinOrder, overOrder);
+  .refine(withinOrder, overOrder)
+  .refine(disputeFits, nothingOwed);
 export type LineSnapshot = z.infer<typeof LineSnapshot>;
 
 const CANCELLED = /^(won.?t (do|fix)|cancell?ed|declined|duplicate|rejected)$/i;

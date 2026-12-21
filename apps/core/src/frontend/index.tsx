@@ -279,25 +279,25 @@ const PLAN_ON = [
   { value: "predicted", label: "Promise plus usual delay" },
 ] as const;
 
+type Row = ResolverOutput<"listSuppliers">[number];
+
 const Suppliers = ({ version, onChanged }: { version: number; onChanged: () => void }) => {
-  const { data: suppliers, error } = useLoaded("listSuppliers", version);
+  const { data: loaded, error } = useLoaded("listSuppliers", version);
+  // Every save writes the whole record, so the next one has to start from what was just saved.
+  const [edited, setEdited] = useState<Record<string, Row>>({});
+  const suppliers = loaded?.map((supplier) => edited[supplier.id] ?? supplier);
   const saved = useAction();
-  type Row = ResolverOutput<"listSuppliers">[number];
+  const save = (supplier: Row) =>
+    saved.run(async () => {
+      const stored = await invoke("saveSupplier", supplier);
+      setEdited((before) => ({ ...before, [stored.id]: stored }));
+      onChanged();
+    });
   const planOn = (supplier: Row, value: string) =>
-    saved.run(async () => {
-      await invoke("saveSupplier", { ...supplier, planOn: value as Row["planOn"] });
-      onChanged();
-    });
+    save({ ...supplier, planOn: value as Row["planOn"] });
+  // One choice for the whole supplier, as the Rovo action does: per-playbook exceptions go.
   const choose = (supplier: Row, autonomy: string) =>
-    saved.run(async () => {
-      // One choice for the whole supplier, as the Rovo action does: per-playbook exceptions go.
-      await invoke("saveSupplier", {
-        ...supplier,
-        autonomy: autonomy as typeof supplier.autonomy,
-        playbooks: {},
-      });
-      onChanged();
-    });
+    save({ ...supplier, autonomy: autonomy as Row["autonomy"], playbooks: {} });
   return (
     <Section
       title="Suppliers"

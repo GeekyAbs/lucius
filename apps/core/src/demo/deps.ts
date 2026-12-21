@@ -132,6 +132,12 @@ export const forgeSeedDeps = (accountId: string): SeedDeps => ({
         // Company-managed: due dates, releases and links are on its screens from the start.
         projectTemplateKey: "com.pyxis.greenhopper.jira:gh-simplified-kanban-classic",
       },
+    }).catch((error: unknown) => {
+      // Jira's trash keeps the key, and its own message does not say so.
+      if (!String(error).includes("projectKey")) throw error;
+      throw new Error(
+        `Jira still holds the key ${key}, most likely for a space in the trash. Delete it there for good (Jira settings > Spaces > Trash), then load again.`,
+      );
     });
     return { id: String(id) };
   },

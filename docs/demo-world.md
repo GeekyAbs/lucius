@@ -2,7 +2,7 @@
 
 Everything here is fictional. **Load demo data** on the Lucius admin page builds it; every area tests against it. The Procurement space has to exist first (`dev-setup.md`).
 
-Loading takes about a minute. It works in slices that each fit a Forge resolver's 25 seconds, and remembers what it made, so clicking again after a failure carries on. Delete the K2 space to start over with fresh dates; the old POs stay until you delete them too.
+Loading takes about a minute. It works in slices that each fit a Forge resolver's 25 seconds, and remembers what it made, so clicking again after a failure carries on. To start over with fresh dates, delete the K2 space, then delete it from the trash too, because the trash keeps its key; the old POs stay until you delete them too.
 
 ## Company and plan
 

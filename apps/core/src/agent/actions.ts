@@ -30,7 +30,13 @@ import { whatNeedsMe, type DigestSection } from "../chase/digest.ts";
 import { sendAsk } from "../chase/reverse.ts";
 import { ChaseTooSoonError, sendChase } from "../chase/send.ts";
 import { logFailure } from "../log.ts";
-import { askComment, autonomyComment, deliveryComment, reviewComment } from "./protocol.ts";
+import {
+  askComment,
+  autonomyComment,
+  deliveryComment,
+  reviewComment,
+  type DeliveryAsk,
+} from "./protocol.ts";
 
 /** Product context Rovo adds to the payload; it only ever supplies a default issue key. */
 interface PayloadContext {
@@ -282,11 +288,13 @@ async function rememberPushOut(
   lines: readonly LineSnapshot[],
 ): Promise<void> {
   for (const line of lines) {
-    const { items } = await loadBlockedItems(
+    const { items, truncated } = await loadBlockedItems(
       await deps.blockedBuildKeys(line.key),
       async (keys) => (await deps.searchIssues(issuesByKeysJql(keys), keys.length)).issues,
       MAX_LISTED,
     );
+    // Without the whole chain the first need is a guess.
+    if (truncated) continue;
     const due = earliestDue(items.map((item) => item.due));
     const need = items.find((item) => item.due === due && due !== null);
     if (!need || !due || !line.promised) continue;
@@ -575,7 +583,7 @@ async function reportDelivery(
   deps: ExpediterDeps,
   payload: ActionPayload,
   actor: string | undefined,
-): Promise<{ lineKey: string; emailed: boolean }> {
+): Promise<{ lineKey: string; asked: DeliveryAsk }> {
   readConfirmation(payload, "confirmPublicComment");
   const lineKey = readIssueKey(payload, "lineKey", true);
   const problem = readRequiredString(payload, "problem", 200);
@@ -604,26 +612,26 @@ async function reportDelivery(
   const dispute = Dispute.parse({ usable, problem, on });
   const disputed: LineSnapshot = { ...line, status: "disputed", dispute };
   await deps.plan.saveLine(disputed);
-  let emailed = true;
+  let asked: DeliveryAsk = "now";
   try {
     const chase = { poKey: IssueKey.parse(poKey), po: loaded.po, lines: [disputed] };
     await sendChase(deps.chase, chase);
   } catch (error) {
     // The report stands either way; the watch asks once the order may be emailed again.
-    if (!(error instanceof ChaseTooSoonError)) logFailure("expediter.dispute_unsent", poKey, error);
-    emailed = false;
+    asked = error instanceof ChaseTooSoonError ? "later" : "unsure";
+    if (asked === "unsure") logFailure("expediter.dispute_unsent", poKey, error);
   }
   const note = deliveryComment({
     line: lineKey,
     dispute,
     ordered: line.qtyOrdered,
-    emailed,
+    asked,
     actor,
   });
   await deps
     .addComment(poKey, note, false)
     .catch((error: unknown) => logFailure("expediter.delivery.comment_failed", lineKey, error));
-  return { lineKey, emailed };
+  return { lineKey, asked };
 }
 
 /** The daily digest on demand, for the orders of the person asking. */
@@ -632,7 +640,7 @@ async function needsMe(
   actor: string | undefined,
 ): Promise<{ orders: number; sections: DigestSection[] }> {
   if (!actor) throw new ActionInputError("Lucius cannot tell who is asking.");
-  return whatNeedsMe({ ...deps.survey, chase: deps.chase, loadPo: deps.loadPo }, actor);
+  return whatNeedsMe({ ...deps.survey, chase: deps.chase }, actor);
 }
 
 /** Who chases this PO's supplier: Lucius, a buyer, or nobody; for one playbook or all of them. */

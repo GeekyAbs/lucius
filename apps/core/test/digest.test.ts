@@ -211,6 +211,25 @@ describe("whatNeedsMe", () => {
     expect(sent).toEqual([]);
   });
 
+  test("an order that cannot be read does not hide the others", async () => {
+    const { deps } = setup({
+      "PRC-1": [line("PRC-1", "PRC-91")],
+      "PRC-2": [line("PRC-2", "PRC-92")],
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = {
+      ...deps,
+      loadPo: async (key: string) => {
+        if (key === "PRC-1") throw new Error("Jira 500");
+        return deps.loadPo(key);
+      },
+    };
+    const { orders, sections } = await whatNeedsMe(broken, "buyer");
+    expect(orders).toBe(1);
+    expect(JSON.stringify(sections)).toContain("PRC-2");
+    log.mockRestore();
+  });
+
   test("a buyer with no orders gets no sections", async () => {
     const { deps } = setup({ "PRC-1": [line("PRC-1", "PRC-91")] });
     expect(await whatNeedsMe(deps, "nobody")).toEqual({ orders: 0, sections: [] });

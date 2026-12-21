@@ -12,7 +12,7 @@ import {
 } from "../jira/client.ts";
 import { forgeChaseDeps, type ChaseDeps } from "../chase/deps.ts";
 import type { SurveyDeps } from "../chase/survey.ts";
-import { surveyDeps } from "../triggers/schedule.ts";
+import { surveyDeps } from "../chase/survey-deps.ts";
 import type { AdfDoc } from "../jira/comment.ts";
 import type { PlanDeps } from "../plan/apply.ts";
 import { forgePlanDeps } from "../plan/deps.ts";
@@ -33,8 +33,8 @@ export interface ExpediterDeps {
   canAddComments(issueId: string): Promise<boolean>;
   canEditIssue(issueId: string): Promise<boolean>;
   store: ExpediterStore;
-  /** Which orders are open and whose they are, read as the app. */
-  survey: Pick<SurveyDeps, "openPoKeys" | "owners">;
+  /** Which orders are open, whose they are and where they stand, read as the app. Writes nothing. */
+  survey: Omit<SurveyDeps, "chase">;
   /** Applies a confirmed card as the app, after the user's edit permission is checked. */
   plan: PlanDeps;
   chase: ChaseDeps;
@@ -61,7 +61,22 @@ export const forgeDeps: ExpediterDeps = {
   canAddComments,
   canEditIssue,
   store: expediterStore,
-  survey: surveyDeps,
+  survey: {
+    openPoKeys: () => surveyDeps.openPoKeys(),
+    owners: (poKeys) => surveyDeps.owners(poKeys),
+    // A line closed in Jira has arrived; the hourly watch is what records it.
+    async loadPo(poKey) {
+      const loaded = await loadPo(poKey);
+      return (
+        loaded && {
+          po: loaded.po,
+          lines: loaded.lines.map((line) =>
+            loaded.closedOn.has(line.key) ? { ...line, status: "received" as const } : line,
+          ),
+        }
+      );
+    },
+  },
   plan: forgePlanDeps,
   chase: forgeChaseDeps,
   now: () => new Date(),

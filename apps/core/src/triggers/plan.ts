@@ -1,7 +1,7 @@
 import { IsoDate, IssueKey } from "@lucius/domain";
 import { planMoved, type PlanMove } from "../chase/reverse.ts";
 import { forgePlanDeps } from "../plan/deps.ts";
-import { surveyDeps } from "./schedule.ts";
+import { surveyDeps } from "../chase/survey-deps.ts";
 
 /** https://developer.atlassian.com/platform/forge/events-reference/jira/#issue-updated */
 export interface IssueUpdatedEvent {

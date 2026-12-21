@@ -176,6 +176,7 @@ function makeWorld(options: WorldOptions = {}) {
     canEditIssue: async () => options.canEdit ?? true,
     survey: {
       openPoKeys: async () => [...pos.keys()].map((key) => IssueKey.parse(key)),
+      loadPo: async (key) => pos.get(key) ?? null,
       owners: async (keys) =>
         new Map(keys.map((key) => [key, { accountId: "buyer", name: "Priya" }])),
     },
@@ -1182,7 +1183,7 @@ describe("reportDelivery", () => {
     const result = await createExpediterActions(fake.deps).reportDelivery(input, {
       principal: { accountId: "acc-buyer" },
     });
-    expect(result).toEqual({ ok: true, data: { lineKey: "PRC-12", emailed: true } });
+    expect(result).toEqual({ ok: true, data: { lineKey: "PRC-12", asked: "now" } });
     expect(fake.plan.lines).toMatchObject([
       {
         key: "PRC-12",
@@ -1202,8 +1203,17 @@ describe("reportDelivery", () => {
     const actions = createExpediterActions(fake.deps);
     await actions.chasePo({ poKey: "PRC-1", confirmPublicComment: true });
     const result = await actions.reportDelivery(input);
-    expect(result).toEqual({ ok: true, data: { lineKey: "PRC-12", emailed: false } });
-    expect(fake.plan.lines).toHaveLength(1);
+    expect(result).toEqual({ ok: true, data: { lineKey: "PRC-12", asked: "later" } });
+    expect(fake.plan.lines).toMatchObject([{ key: "PRC-12", status: "disputed" }]);
+    expect(fake.comments.at(-1)!.body).toContain("asked about the rest later");
+  });
+
+  test("an email Jira does not confirm is not called sent or limited", async () => {
+    const fake = world({ failComment: true });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await createExpediterActions(fake.deps).reportDelivery(input);
+    expect(result).toMatchObject({ ok: true, data: { asked: "unsure" } });
+    log.mockRestore();
   });
 
   test("refuses a full delivery, a received line, and people who may not edit", async () => {

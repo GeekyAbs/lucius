@@ -25,7 +25,7 @@ Judges install the app themselves, so this has to work on a fresh site from real
 - Playbooks as chase task types (confirm PO, check date holds, find late shipment, expedite, push out, resolve a wrong or short delivery), each with autonomy: agent leads, agent assists, off. Approval rules and a per-contact cap.
 - "Check back Thursday" becomes a scheduled follow-up on Thursday.
 - Mismatch check: confirmed price, quantity, unit or terms differ from the PO.
-- Promised date and predicted date on every line; plan moves on promised, risk flags on predicted; per-supplier "plan on predicted", which adds the usual delay once.
+- Promised date and predicted date on every line; plan moves on promised, risk flags on predicted; a supplier can be set to "Promise plus usual delay", which adds that delay once.
 - Chases written in the supplier's language and usual tone; replies read in any language. Code checks that no date, number or part changed on the way, and sends the English email if one did or the model is slow. The line that says an AI wrote it is never reworded.
 - Daily buyer digest (by email, and in Rovo chat with "what needs me today?"); weekly supplier scorecard page in Confluence.
 - Supplier simulator on the admin page for testers.

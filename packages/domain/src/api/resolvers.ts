@@ -95,7 +95,7 @@ export const resolvers = {
   /** Marks a line disputed and asks the supplier for the rest, unless the order was emailed today. */
   reportDelivery: {
     input: z.object({ lineKey: IssueKey }).extend(Dispute.omit({ on: true }).shape),
-    output: z.object({ emailed: z.boolean() }),
+    output: z.object({ asked: z.enum(["now", "later", "unsure"]) }),
   },
   requestConnect: {
     // A tracking check needs the supplier's number, so only a reply asks for one.
