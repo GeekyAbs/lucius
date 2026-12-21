@@ -1,7 +1,6 @@
 import { PROPERTY } from "@lucius/domain";
 import { expediterStore } from "../agent/storage.ts";
 import { request } from "../jira/client.ts";
-import { owners } from "../jira/owners.ts";
 import { connectMarker } from "../jira/po.ts";
 import type { ConnectDeps } from "./request.ts";
 
@@ -14,6 +13,5 @@ export const forgeConnectDeps: ConnectDeps = {
       asApp: true,
     }),
   getSupplier: (id) => expediterStore.getSupplier(id),
-  owners,
   now: () => new Date(),
 };

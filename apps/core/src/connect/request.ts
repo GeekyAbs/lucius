@@ -11,7 +11,6 @@ import {
   type Supplier,
   type SupplierId,
 } from "@lucius/domain";
-import type { Owner } from "../jira/owners.ts";
 
 export interface ConnectDeps {
   /** What Connect wrote on the Procurement project, or null when it is not installed. */
@@ -19,7 +18,6 @@ export interface ConnectDeps {
   /** Writes `lucius.request`. A PO holds one request, so this replaces an unanswered one. */
   save(poKey: IssueKey, request: ConnectRequest): Promise<void>;
   getSupplier(id: SupplierId): Promise<Supplier | undefined>;
-  owners(poKeys: readonly string[]): Promise<Map<string, Owner>>;
   now(): Date;
 }
 
@@ -79,14 +77,12 @@ export async function askConnect(
     about.tracking = tracking;
   }
 
-  const buyer = (await deps.owners([poKey])).get(poKey)?.name;
   const request = ConnectRequest.parse({
     id,
     kind,
     lineKeys,
     reason,
     createdAt: deps.now().toISOString(),
-    ...(buyer ? { buyer: { name: buyer } } : {}),
     ...about,
   });
   await deps.save(poKey, request);

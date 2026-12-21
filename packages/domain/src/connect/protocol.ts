@@ -18,7 +18,7 @@ export const ConnectRequest = z.object({
   lineKeys: z.array(IssueKey).min(1),
   reason: z.string().min(1),
   createdAt: IsoDateTime,
-  /** Who the call is for, when core knows. The assistant introduces itself on their behalf. */
+  /** The company or team the assistant calls for. Never a person: this is stored on the PO. */
   buyer: z.object({ name: z.string().min(1) }).optional(),
   /** Who to call, when core knows it. Optional so requests written before this field still parse. */
   supplier: z

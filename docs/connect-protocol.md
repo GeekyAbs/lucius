@@ -50,7 +50,7 @@ With `source: "quote"` the changes are what an alternate supplier offered, not a
 
 Beyond the common fields, each kind carries what Connect cannot read from Jira (Forge storage is per app):
 
-- **call**: `supplier: { name, timezone, contactName, phone }`, optionally `buyer: { name }` so the assistant can say who it calls for.
+- **call**: `supplier: { name, timezone, contactName, phone }`, optionally `buyer: { name }`, the company or team it calls for. Never a person’s name, because the request is stored on the PO. Core leaves it out, and the assistant says “the procurement team”.
 - **track**: `tracking: [{ lineKey, carrier, number }]` (`carrier` may be null; Connect guesses from the number).
 - **quote**: `alternates: [{ name, timezone, contactName, phone }]`; Connect calls the first one.
 

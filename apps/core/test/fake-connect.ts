@@ -17,8 +17,6 @@ export function fakeConnect(
       }),
     save: async (poKey, request) => void requests.push({ poKey, request }),
     getSupplier: async (id) => options.suppliers?.find((supplier) => supplier.id === id),
-    owners: async (keys) =>
-      new Map(keys.map((key) => [key, { accountId: "buyer", name: "Priya" }])),
     now: () => new Date(options.now ?? "2026-12-19T10:00:00.000Z"),
   };
   return { deps, requests };

@@ -24,7 +24,7 @@ const call = {
 };
 
 describe("askConnect", () => {
-  test("a call names the buyer and the contact with a phone", async () => {
+  test("a call names the contact with a phone, and no Jira user", async () => {
     const { deps, requests } = fakeConnect({ suppliers });
     const asked = await askConnect(deps, call);
     expect(asked).toEqual({ request: requests[0]!.request });
@@ -34,7 +34,6 @@ describe("askConnect", () => {
       lineKeys: ["PRC-2"],
       reason: "no reply after 3 chases",
       createdAt: "2026-12-19T10:00:00.000Z",
-      buyer: { name: "Priya" },
       supplier: {
         name: "Quillbridge Components",
         timezone: "America/New_York",
