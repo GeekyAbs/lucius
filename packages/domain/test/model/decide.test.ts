@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { Change, IsoDate, LineSnapshot, applyChanges, decide } from "../../src/index.ts";
 
 const line = (overrides: Record<string, unknown> = {}) =>
@@ -86,5 +86,32 @@ test("changes for other lines, notes and received lines leave it alone", () => {
   expect(applyChanges(received, [change("ship_date", "2026-12-29")])).toEqual({
     line: received,
     slipDays: 0,
+  });
+});
+
+describe("the rest ships later", () => {
+  const rest = change("backorder", { qty: 14, until: "2027-01-05" });
+
+  test("the quantity applies, and a buyer decides whether the plan waits for the rest", () => {
+    const { apply, review } = decide([rest]);
+    expect(apply).toEqual([rest]);
+    expect(review).toEqual([
+      {
+        change: { ...rest, kind: "ship_date", value: "2027-01-05" },
+        reasons: ["the other 14 ship on 2027-01-05; accept if the build has to wait for them"],
+      },
+    ]);
+  });
+
+  test("no question when there is no date, or the line already moves that far", () => {
+    expect(decide([change("backorder", { qty: 14, until: null })]).review).toEqual([]);
+    expect(decide([rest, change("ship_date", "2027-01-05")]).review).toEqual([]);
+  });
+
+  test("an unsure backorder is one question, not two", () => {
+    const unsure = { ...rest, confidence: 0.6 };
+    const { apply, review } = decide([unsure]);
+    expect(apply).toEqual([]);
+    expect(review.map((entry) => entry.change)).toEqual([unsure]);
   });
 });

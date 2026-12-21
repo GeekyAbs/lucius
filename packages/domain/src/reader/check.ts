@@ -81,22 +81,28 @@ export function checkReaderOutput(input: {
       drop("evidence_not_in_source");
       continue;
     }
-    const line = findLine(extracted.lineRef, input.lines);
-    if (!line) {
+    // "Check back on the 28th" is about the whole order; anything else must name its line.
+    const wholeOrder = extracted.kind === "check_back" && extracted.lineRef === null;
+    const named = findLine(extracted.lineRef, input.lines);
+    const targets = wholeOrder ? input.lines : named ? [named] : [];
+    if (targets.length === 0) {
       drop("unknown_line");
       continue;
     }
     const { lineRef: _, ...rest } = extracted;
-    const change = Change.parse({ ...rest, lineKey: line.key });
-    const reason = changeProblem(change, line, input.today);
-    if (reason) {
-      drop(reason);
-      continue;
+    for (const line of targets) {
+      const change = Change.parse({ ...rest, lineKey: line.key });
+      const reason = changeProblem(change, line, input.today);
+      if (reason) {
+        drop(reason);
+        // Only its date can be wrong with a check-back, and that is the same on every line.
+        break;
+      }
+      const id = `${change.lineKey}|${change.kind}|${JSON.stringify(change.value)}`;
+      const seen = kept.get(id);
+      if (!seen || seen.change.confidence < change.confidence)
+        kept.set(id, { change, extracted, line });
     }
-    const id = `${change.lineKey}|${change.kind}|${JSON.stringify(change.value)}`;
-    const seen = kept.get(id);
-    if (!seen || seen.change.confidence < change.confidence)
-      kept.set(id, { change, extracted, line });
   }
 
   const entries = [...kept.values()];

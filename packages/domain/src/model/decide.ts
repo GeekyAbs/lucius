@@ -10,6 +10,23 @@ const BUYER_ONLY: Partial<Record<Change["kind"], string>> = {
   substitution: "substitutions need a buyer",
 };
 
+/** Part of a line ships later. Only a person knows whether the build can start without it. */
+function restShipsLater(change: Change, changes: readonly Change[]) {
+  if (change.kind !== "backorder" || !change.value.until) return null;
+  const { qty, until } = change.value;
+  const covered = changes.some(
+    (other) =>
+      other.kind === "ship_date" &&
+      other.lineKey === change.lineKey &&
+      daysBetween(until, other.value) >= 0,
+  );
+  if (covered) return null;
+  return {
+    change: { ...change, kind: "ship_date" as const, value: until },
+    reasons: [`the other ${qty} ship on ${until}; accept if the build has to wait for them`],
+  };
+}
+
 /** The code's call on a checked reply: what applies on its own, what waits for a buyer. */
 export function decide(changes: readonly Change[]): {
   apply: Change[];
@@ -25,7 +42,11 @@ export function decide(changes: readonly Change[]): {
         : undefined,
     ].filter((reason) => reason !== undefined);
     if (reasons.length > 0) review.push({ change, reasons });
-    else apply.push(change);
+    else {
+      apply.push(change);
+      const rest = restShipsLater(change, changes);
+      if (rest) review.push(rest);
+    }
   }
   return { apply, review };
 }

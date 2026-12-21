@@ -159,3 +159,32 @@ test("a backorder without a date or a parcel without a carrier may leave the fie
     { carrier: null, number: "7489" },
   ]);
 });
+
+describe("a check-back that names no line", () => {
+  const said = "Can you check back on December twenty eight?";
+  const back = (value: string) =>
+    checkReaderOutput({
+      output: ReaderOutput.parse({
+        changes: [{ lineRef: null, kind: "check_back", value, evidence: said, confidence: 0.9 }],
+        unclear: [],
+      }),
+      source: said,
+      lines,
+      today,
+    });
+
+  test("is about the whole order", () => {
+    const { result, dropped } = back("2026-12-28");
+    expect(result.changes.map(({ lineKey, value }) => [lineKey, value])).toEqual([
+      ["PRC-12", "2026-12-28"],
+      ["PRC-13", "2026-12-28"],
+    ]);
+    expect(dropped).toEqual([]);
+  });
+
+  test("is left out once when the day has passed", () => {
+    const { result, dropped } = back("2026-12-01");
+    expect(result.changes).toEqual([]);
+    expect(dropped.map(({ reason }) => reason)).toEqual(["date_in_past"]);
+  });
+});
