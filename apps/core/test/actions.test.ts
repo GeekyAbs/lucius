@@ -257,6 +257,23 @@ describe("listAtRiskBuilds", () => {
     });
   });
 
+  test("a project key finds the slips that hit its build work, or its own lines", async () => {
+    const world = makeWorld({
+      pos: { "PRC-1": { po, lines: [line("PRC-12")] } },
+      issues: [poIssue, lineIssue, build],
+    });
+    const actions = createExpediterActions(world.deps);
+    const found = async (projectKey: string) => {
+      const result = await actions.listAtRiskBuilds({ projectKey });
+      return result.ok ? result.data.slips.map(({ lineKey }) => lineKey) : result;
+    };
+    expect(await found("K2")).toEqual(["PRC-12"]);
+    expect(await found("PRC")).toEqual(["PRC-12"]);
+    expect(await found("OTHER")).toEqual([]);
+    // The build work sits in another project than the lines, so Jira cannot do the filtering.
+    expect(world.searches.join()).not.toContain("project");
+  });
+
   test("skips on-time, undated and received lines, and issues that are not Lucius POs", async () => {
     const child = (key: string, parent = "PRC-1") => issue(key, { parent: { key: parent } });
     const world = makeWorld({

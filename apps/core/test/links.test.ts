@@ -17,7 +17,6 @@ describe("JQL building", () => {
   test("open lines are dated and not received, optionally scoped to a project", () => {
     const open = 'luciusLineStatus != "received" AND duedate is not EMPTY ORDER BY duedate ASC';
     expect(openLinesJql()).toBe(open);
-    expect(openLinesJql("PRC")).toBe(`project = "PRC" AND ${open}`);
   });
 });
 

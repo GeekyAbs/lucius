@@ -14,11 +14,8 @@ import type { JiraIssue } from "./client.ts";
  * Dated PO lines not yet received. `luciusLineStatus` is `lucius.line` status, indexed
  * by the `jira:entityProperty` module; `!=` also skips issues without the property.
  */
-export function openLinesJql(projectKey?: string): string {
-  const clauses = ['luciusLineStatus != "received"', "duedate is not EMPTY"];
-  if (projectKey) clauses.unshift(`project = "${projectKey}"`);
-  return `${clauses.join(" AND ")} ORDER BY duedate ASC`;
-}
+export const openLinesJql = () =>
+  'luciusLineStatus != "received" AND duedate is not EMPTY ORDER BY duedate ASC';
 
 /** Every PO line still to arrive, dated or not. */
 export const unreceivedLinesJql = () => 'luciusLineStatus != "received" ORDER BY duedate ASC';
