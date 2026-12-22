@@ -109,16 +109,53 @@ describe("checkReaderOutput", () => {
     ]);
   });
 
-  test("a null line ref only resolves on a single-line PO", () => {
-    const nullRef = { ...shipDate, lineRef: null };
-    expect(read([nullRef]).dropped.map((d) => d.reason)).toEqual(["unknown_line"]);
-    const single = checkReaderOutput({
-      output: ReaderOutput.parse({ changes: [nullRef], unclear: [] }),
+  const unnamed = { ...shipDate, lineRef: null };
+
+  test("a null line ref is the only line of a one-line order", () => {
+    const { result } = checkReaderOutput({
+      output: ReaderOutput.parse({ changes: [unnamed], unclear: [] }),
       source,
       lines: lines.slice(0, 1),
       today,
     });
-    expect(single.result.changes.map((c) => c.lineKey)).toEqual(["PRC-12"]);
+    expect(result.changes).toMatchObject([{ lineKey: "PRC-12" }]);
+    expect(result.changes[0]).not.toHaveProperty("orLines");
+  });
+
+  test.each([
+    ["ship_date", "2026-12-30", "Earliest ship is 30 December"],
+    ["quantity", 8, "we can only send 40 of the 60"],
+    ["backorder", { qty: 5, until: null }, "we can only send 40 of the 60"],
+  ])("a %s that names no line keeps every line it could be about", (kind, value, evidence) => {
+    const checked = read([{ ...unnamed, kind, value, evidence }]);
+    expect(checked.dropped).toEqual([]);
+    expect(checked.result.changes).toMatchObject([
+      { kind, value, lineKey: "PRC-12", orLines: ["PRC-13"] },
+    ]);
+    expect(failedCheck(checked)).toBe(true);
+  });
+
+  test("lines the change cannot be about are left out", () => {
+    const forty = { ...unnamed, kind: "quantity", value: 40, evidence: "40 of the 60" };
+    expect(read([forty]).result.changes).toMatchObject([{ lineKey: "PRC-12", orLines: [] }]);
+    const received = checkReaderOutput({
+      output: ReaderOutput.parse({ changes: [unnamed], unclear: [] }),
+      source,
+      lines: [{ ...lines[0]!, status: "received" }, lines[1]!],
+      today,
+    });
+    expect(received.result.changes).toMatchObject([{ lineKey: "PRC-13", orLines: [] }]);
+  });
+
+  test("a change that names no line and fits none is dropped", () => {
+    const past = { ...unnamed, value: "2026-12-01" };
+    expect(read([past]).dropped.map((d) => d.reason)).toEqual(["date_in_past"]);
+  });
+
+  test("a change that names no line does not contradict one that does", () => {
+    const { result, dropped } = read([shipDate, { ...unnamed, value: "2027-01-08" }]);
+    expect(dropped).toEqual([]);
+    expect(result.changes.map((c) => c.value)).toEqual(["2026-12-30", "2027-01-08"]);
   });
 
   test("collapses duplicates and keeps the most confident one", () => {

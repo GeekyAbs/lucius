@@ -57,6 +57,7 @@ export function decide(
   const review: { change: Change; reasons: string[] }[] = [];
   for (const change of changes) {
     const reasons = [
+      change.orLines ? "the supplier did not say which line" : undefined,
       BUYER_ONLY[change.kind],
       change.confidence < CONFIDENT
         ? `confidence ${change.confidence} is below ${CONFIDENT}`

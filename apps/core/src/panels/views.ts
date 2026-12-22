@@ -5,6 +5,7 @@ import {
   PoProperty,
   normalizePhone,
   supplierDrift,
+  linesOf,
   type BuildAsk,
   type ConnectMarker,
   type HistoryEvent,
@@ -144,6 +145,11 @@ export async function getBoard(
       mine(line.key) || chain.some(({ key }) => mine(key)) || (risk.need && mine(risk.need.key)),
   );
   const orders = [...new Set(parts.map(({ poKey }) => poKey))];
+  // The buyer picks among a card's lines, so a board has to list every one that is still open.
+  const listsAll = ({ change }: ReviewCard) => {
+    const open = linesOf(change).filter((key) => found.parts.some(({ line }) => line.key === key));
+    return open.length > 0 && open.every((key) => parts.some(({ line }) => line.key === key));
+  };
   const [cards, asks, rows] = await Promise.all([
     Promise.all(orders.map((key) => deps.openCards(key))),
     Promise.all(orders.map((key) => openAsks(deps, key, parts))),
@@ -170,12 +176,7 @@ export async function getBoard(
   return {
     parts,
     // Other boards show only cards about lines they list; the procurement board shows them all.
-    cards: cards
-      .flat()
-      .filter(
-        ({ change }) =>
-          projectKey === PROCUREMENT_KEY || parts.some(({ line }) => line.key === change.lineKey),
-      ),
+    cards: cards.flat().filter((card) => projectKey === PROCUREMENT_KEY || listsAll(card)),
     asks: asks.flat(),
     suppliers: rows.sort((a, b) => b.lateLines - a.lateLines || a.name.localeCompare(b.name)),
     truncated,

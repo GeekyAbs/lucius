@@ -64,6 +64,20 @@ const reply = (changes: Change[], unclear: string[] = []): CheckedReply => ({
 });
 
 describe("applyReply", () => {
+  test("a date that names no line waits on a card and moves nothing", async () => {
+    const { deps, writes } = fakePlan(jira);
+    const date = Change.parse({
+      ...change("ship_date", "2027-01-02", "we'll ship on 2 January"),
+      orLines: ["PRC-3"],
+    });
+    await applyReply(deps, target, "10001", reply([date]));
+    expect(writes.lines).toEqual([]);
+    expect(writes.cards).toMatchObject([
+      { status: "open", change: date, reasons: ["the supplier did not say which line"] },
+    ]);
+    expect(adfText(writes.comments.at(-1)!.body)).toContain("ship date on PRC-2 or PRC-3");
+  });
+
   test("a lead time is noted on the order and moves nothing", async () => {
     const { deps, writes } = fakePlan(jira);
     await applyReply(deps, target, "10001", reply([change("lead_time", 42, "6 weeks")]));

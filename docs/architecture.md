@@ -52,7 +52,7 @@ Connect has no screens of its own except an admin page. It posts every result as
 
 1. One Forge LLM call with a fixed schema and no tools. Supplier emails are untrusted input.
 2. Each change must quote the reply exactly; code checks the quote and drops it if it is not there.
-3. Code checks each change against the PO: right line, quantity within the order, price drift, date not in the past.
+3. Code checks each change against the PO: right line, quantity within the order, same currency, date not in the past. On an order with several lines, a date, quantity or other line change that names none goes to the buyer, who picks the lines.
 4. Low confidence or a failed check reruns on a larger model, then goes to the buyer if still unclear.
 5. `eval/` holds 69 fictional supplier emails with expected changes and reports accuracy per change type: see `eval.md`.
 

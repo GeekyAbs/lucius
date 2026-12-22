@@ -35,6 +35,14 @@ test("confident dates and quantities apply; price, swaps and unsure reads go to 
   ]);
 });
 
+test("a change that names no line goes to a buyer, however sure the reader is", () => {
+  const date = Change.parse({ ...change("ship_date", "2026-12-29", 1), orLines: ["PRC-3"] });
+  expect(decide([date])).toEqual({
+    apply: [],
+    review: [{ change: date, reasons: ["the supplier did not say which line"] }],
+  });
+});
+
 test("a date inside the push-out we offered is no slip, beyond it only the extra days are", () => {
   const agreed = IsoDate.parse("2026-12-29");
   const on = applyChanges(line(), [change("ship_date", "2026-12-29")], agreed);

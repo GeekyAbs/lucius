@@ -34,7 +34,7 @@ The model that reads supplier replies can’t act on them. These checks sit betw
 - **Code decides**: dates, slips and limits are tested TypeScript, not model output
 - **No quote, no change**: Lucius drops a change if its quote isn’t word for word in the email
 - **No tools for the reader**: the model call that reads supplier text can’t write to Jira
-- **Measured results**: it read 67 of 69 test emails fully right, and applied no wrong change by itself. We wrote those emails, so read [what the number leaves out](docs/eval.md#what-the-number-leaves-out)
+- **Measured results**: it read 69 of 69 test emails fully right in the latest run and 67 in the one before, and applied no wrong change by itself in either. We wrote those emails, so read [what the number leaves out](docs/eval.md#what-the-number-leaves-out)
 
 ## The two apps
 
