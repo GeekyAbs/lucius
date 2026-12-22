@@ -20,6 +20,8 @@ Run on 2026-12-22, Claude Haiku 5.5 first and Sonnet 5.5 when Haiku is unsure or
 | `unit`            | 2 of 2   | 0              |
 | `payment_terms`   | 2 of 2   | 0              |
 
+![Every one of the 69 test emails read fully right, with a bar for each kind of change](images/eval.png)
+
 - **Replies read fully right:** 69 of 69
 - **Vague replies turned into a question:** 6 of 6
 - **Wrong changes applied without a buyer:** 0
