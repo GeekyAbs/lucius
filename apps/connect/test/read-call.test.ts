@@ -116,3 +116,14 @@ describe("readCall", () => {
     expect(result?.dropped[0]?.reason).toBe("evidence_not_in_source");
   });
 });
+
+test("a date said without naming a line keeps every line on the call", async () => {
+  const lines = [...(LINES as object[]), { ...(LINES as object[])[0], key: "PRC-13", lineNo: 2 }];
+  const ask = vi.fn().mockResolvedValue(reply(0.95));
+  const checked = await readCall({ ...CALL, lines: lines as never }, ask as never);
+  expect(checked?.dropped).toEqual([]);
+  expect(checked?.result.changes).toMatchObject([
+    { kind: "ship_date", value: "2027-01-05", lineKey: "PRC-12", orLines: ["PRC-13"] },
+  ]);
+  expect(ask).toHaveBeenCalledTimes(2);
+});

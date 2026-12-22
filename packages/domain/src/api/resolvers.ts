@@ -31,6 +31,8 @@ export type SupplierRow = z.infer<typeof SupplierRow>;
 /** What a buyer still has to settle. */
 const decisions = { cards: z.array(ReviewCard), asks: z.array(BuildAsk) };
 const cardId = { id: z.string().min(1) };
+/** The lines a buyer picked, when the supplier named none. */
+const pickedLines = { lineKeys: z.array(IssueKey).optional() };
 
 /** UI `invoke` names, each with the payload it takes and what it returns. */
 export const resolvers = {
@@ -72,9 +74,9 @@ export const resolvers = {
   },
   decideReviewCard: {
     input: z.discriminatedUnion("decision", [
-      z.object({ ...cardId, decision: z.literal("confirmed") }),
+      z.object({ ...cardId, decision: z.literal("confirmed"), ...pickedLines }),
       z.object({ ...cardId, decision: z.literal("dismissed") }),
-      z.object({ ...cardId, decision: z.literal("corrected"), change: Change }),
+      z.object({ ...cardId, decision: z.literal("corrected"), change: Change, ...pickedLines }),
     ]),
     output: ReviewCard,
   },

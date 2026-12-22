@@ -67,6 +67,10 @@ function fingerprint(line: string, kind: Change["kind"], value: unknown): string
   return `${line}|${kind}|${what}`;
 }
 
+/** Without a line it cannot be right yet: a buyer still has to pick one. */
+const fingerprintOf = ({ lineKey, orLines, kind, value }: Change) =>
+  fingerprint(orLines ? "no line" : lineKey, kind, value);
+
 export function score(cases: readonly Case[], runs: readonly Run[]): Score {
   const result: Score = {
     replies: { total: cases.length, right: 0 },
@@ -83,7 +87,7 @@ export function score(cases: readonly Case[], runs: readonly Run[]): Score {
     if (!run?.model) result.unanswered.push(id);
     const print = ([line, kind, value]: Expected) =>
       fingerprint(orders[order][line - 1]?.key ?? "", kind, value);
-    const got = new Set(run?.changes.map((c) => fingerprint(c.lineKey, c.kind, c.value)));
+    const got = new Set(run?.changes.map((c) => fingerprintOf(c)));
     const wanted = new Set(expect.map(print));
     const allowed = new Set([...wanted, ...fair.map(print)]);
 
@@ -91,9 +95,7 @@ export function score(cases: readonly Case[], runs: readonly Run[]): Score {
       result.kinds[entry[1]].expected += 1;
       if (got.has(print(entry))) result.kinds[entry[1]].right += 1;
     }
-    const extras = (run?.changes ?? []).filter(
-      (c) => !allowed.has(fingerprint(c.lineKey, c.kind, c.value)),
-    );
+    const extras = (run?.changes ?? []).filter((c) => !allowed.has(fingerprintOf(c)));
     for (const { kind } of extras) result.kinds[kind].extra += 1;
     for (const { kind } of decide(extras).apply) result.wrongAndApplied.push(`${id}: ${kind}`);
 

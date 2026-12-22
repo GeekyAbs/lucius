@@ -41,6 +41,14 @@ describe("score", () => {
     expect(result.replies).toEqual({ total: 1, right: 0 });
   });
 
+  test("a change that still needs a buyer to pick its line is not right", () => {
+    const unnamed = { ...change("PRC-11", "quantity", 40), orLines: [] };
+    const held = change("PRC-11", "backorder", { qty: 20, until: null });
+    const result = score([split], [run("split", [unnamed, held])]);
+    expect(result.kinds.quantity).toEqual({ expected: 1, right: 0, extra: 1 });
+    expect(result.wrongAndApplied).toEqual([]);
+  });
+
   test("a fair extra costs nothing, any other extra does", () => {
     const right = [
       change("PRC-11", "quantity", 40),

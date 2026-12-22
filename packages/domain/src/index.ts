@@ -1,7 +1,14 @@
 export { adfToText } from "./reader/adf.ts";
 export { SupplierRow, resolvers } from "./api/resolvers.ts";
 export type { ResolverInput, ResolverName, ResolverOutput } from "./api/resolvers.ts";
-export { Change, ReaderOutput, ReaderResult, Unclear, readerJsonSchema } from "./reader/change.ts";
+export {
+  Change,
+  ReaderOutput,
+  ReaderResult,
+  Unclear,
+  linesOf,
+  readerJsonSchema,
+} from "./reader/change.ts";
 export type { ChangeKind } from "./reader/change.ts";
 export {
   ConnectCapability,

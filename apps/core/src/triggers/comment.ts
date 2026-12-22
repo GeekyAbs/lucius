@@ -4,6 +4,8 @@ import {
   afterReply,
   changeProblem,
   decide,
+  linesOf,
+  type Change,
   parseLuciusBlock,
   storageKey,
   type Channel,
@@ -73,9 +75,14 @@ async function onConnectResult(
   if (block?.source !== "call") return;
   const today = todayUtc();
   // Connect checked these against the order as it was then; it may have changed since.
-  const changes = block.changes.filter((change) => {
-    const line = loaded.lines.find(({ key }) => key === change.lineKey);
-    return line && !changeProblem(change, line, today);
+  const changes = block.changes.flatMap((change): Change[] => {
+    const [lineKey, ...orLines] = linesOf(change).filter((key) => {
+      const line = loaded.lines.find((entry) => entry.key === key);
+      if (!line || (change.orLines && line.status === "received")) return false;
+      return !changeProblem(change, line, today);
+    });
+    if (!lineKey) return [];
+    return [change.orLines ? { ...change, lineKey, orLines } : change];
   });
   if (changes.length < block.changes.length) {
     const left = block.changes.length - changes.length;

@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { Change, sentAlongWith, type BuildAsk, type Part, type ReviewCard } from "@lucius/domain";
+import {
+  Change,
+  linesOf,
+  sentAlongWith,
+  type BuildAsk,
+  type Part,
+  type ReviewCard,
+} from "@lucius/domain";
 import { invoke, useAction } from "./api.ts";
 import { Button, IssueLink, Outcome } from "./bits.tsx";
 import { askText, describeChange, how, minorPerUnit, reason } from "./words.ts";
@@ -82,17 +89,27 @@ function accepted(kind: ReviewCard["change"]["kind"]) {
 
 function Card({
   card,
-  part,
+  parts,
   canEdit,
   onDone,
 }: {
   card: ReviewCard;
-  part: Part | undefined;
+  parts: readonly Part[];
   canEdit: boolean;
   onDone: (text: string) => void;
 }) {
   const { busy, result, run } = useAction(onDone);
   const [correcting, setCorrecting] = useState(false);
+  const { orLines } = card.change;
+  const about = parts.filter(
+    ({ line }) =>
+      linesOf(card.change).includes(line.key) && !(orLines && line.status === "received"),
+  );
+  const could = orLines ? about.map(({ line }) => line.key) : [card.change.lineKey];
+  const [picked, setPicked] = useState(orLines ? [] : could);
+  // With no line named, "instead of Dec 24" would be a guess.
+  const part = orLines ? undefined : about[0];
+  const lineKeys = orLines && could.filter((key) => picked.includes(key));
   const decide = (input: Parameters<typeof invoke<"decideReviewCard">>[1], done: string) =>
     run(input.decision, async () => {
       await invoke("decideReviewCard", input);
@@ -100,11 +117,10 @@ function Card({
     });
   const again = () =>
     run("again", async () => {
-      if (!part) throw new Error("This line is no longer on the order.");
       await invoke("chaseSupplier", {
         poKey: card.poKey,
-        lineKeys: [card.change.lineKey],
-        reason: `Please confirm: ${describeChange(card.change, part)}`,
+        lineKeys: about.map(({ line }) => line.key),
+        reason: `Please confirm${orLines ? " which line this is about" : ""}: ${describeChange(card.change, part)}`,
       });
       await invoke("decideReviewCard", { id: card.id, decision: "dismissed" });
       return "Emailed the supplier. The card is closed; their answer comes back as a new reply.";
@@ -112,31 +128,63 @@ function Card({
   return (
     <div className="card">
       <p className="card-title">
-        {describeChange(card.change, part)}{" "}
-        <span className="subtle">on {part?.line.partNumber ?? card.change.lineKey}</span>
+        {describeChange(card.change, part)}
+        {!orLines && (
+          <span className="subtle"> on {part?.line.partNumber ?? card.change.lineKey}</span>
+        )}
       </p>
       <blockquote>
         “{card.change.evidence}”
         <footer>
-          {part?.supplier ?? "The supplier"}, {how(card.channel)}
+          {about[0]?.supplier ?? "The supplier"}, {how(card.channel)}
         </footer>
       </blockquote>
       <p className="subtle">{card.reasons.map(reason).join(". ")}.</p>
+      {canEdit && orLines && (
+        <fieldset className="pick">
+          <legend>Which lines is this about?</legend>
+          {about.map(({ line: { key, partNumber, description } }) => (
+            <label key={key} className="check">
+              <input
+                type="checkbox"
+                checked={picked.includes(key)}
+                onChange={({ target }) =>
+                  setPicked(target.checked ? [...picked, key] : picked.filter((k) => k !== key))
+                }
+              />
+              {partNumber}, {description}
+            </label>
+          ))}
+          {could.length > 1 && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={picked.length === could.length}
+                onChange={({ target }) => setPicked(target.checked ? could : [])}
+              />
+              All {could.length} lines
+            </label>
+          )}
+        </fieldset>
+      )}
       {canEdit && !correcting && (
         <div className="actions">
           <Button
             primary
             busy={busy === "confirmed"}
+            disabled={picked.length === 0}
             onClick={() =>
-              decide({ id: card.id, decision: "confirmed" }, accepted(card.change.kind))
+              decide({ id: card.id, decision: "confirmed", lineKeys }, accepted(card.change.kind))
             }
           >
             Accept
           </Button>
           {EDITABLE.has(card.change.kind) && (
-            <Button onClick={() => setCorrecting(true)}>Correct</Button>
+            <Button disabled={picked.length === 0} onClick={() => setCorrecting(true)}>
+              Correct
+            </Button>
           )}
-          {part && (
+          {about.length > 0 && (
             <Button busy={busy === "again"} onClick={again}>
               Ask the supplier again
             </Button>
@@ -155,7 +203,10 @@ function Card({
         <Correction
           card={card}
           onSave={(change) =>
-            void decide({ id: card.id, decision: "corrected", change }, "Corrected and applied.")
+            void decide(
+              { id: card.id, decision: "corrected", change, lineKeys },
+              "Corrected and applied.",
+            )
           }
           onCancel={() => setCorrecting(false)}
         />
@@ -250,7 +301,7 @@ export function Decisions({
                 <IssueLink issueKey={card.poKey} />
               </p>
             )}
-            <Card card={card} part={partOf(card.change.lineKey)} canEdit={canEdit} onDone={done} />
+            <Card card={card} parts={parts} canEdit={canEdit} onDone={done} />
           </li>
         ))}
         {asks.map((ask) => (

@@ -45,6 +45,7 @@ export const panelResolver = makeResolver({
           decision: input.decision,
           confirmDecision: true,
           ...(input.decision === "corrected" ? { value: JSON.stringify(input.change.value) } : {}),
+          ...(input.decision === "dismissed" ? {} : { lineKeys: input.lineKeys }),
         },
         by(accountId),
       ),

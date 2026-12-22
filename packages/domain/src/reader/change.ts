@@ -36,8 +36,15 @@ function changeUnion<Target extends z.ZodRawShape>(target: Target) {
   ]);
 }
 
-export const Change = changeUnion({ lineKey: IssueKey });
+export const Change = changeUnion({
+  lineKey: IssueKey,
+  /** Set when the supplier named no line: the other lines it could be about. Only a buyer can say which. */
+  orLines: z.array(IssueKey).optional(),
+});
 export type Change = z.infer<typeof Change>;
+
+/** Every line a change is about, or could be when the supplier did not say. */
+export const linesOf = ({ lineKey, orLines = [] }: Change): IssueKey[] => [lineKey, ...orLines];
 export type ChangeKind = Change["kind"];
 
 export const Unclear = z.object({
