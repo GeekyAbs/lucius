@@ -191,10 +191,14 @@ async function listAtRiskBuilds(
   payload: ActionPayload,
 ): Promise<{ slips: SlipResult[]; truncated: boolean }> {
   const projectKey = readOptionalProjectKey(payload, "projectKey");
-  const search = await deps.searchIssues(openLinesJql(projectKey), MAX_LISTED);
+  const search = await deps.searchIssues(openLinesJql(), MAX_LISTED);
 
   const poKeys = [...new Set(search.issues.flatMap((line) => line.fields.parent?.key ?? []))];
   const lineKeys = new Set(search.issues.map((line) => line.key));
+  // The build work a part holds up is usually in another project than the order.
+  const inProject = ({ lineKey, affected }: SlipResult) =>
+    !projectKey ||
+    [lineKey, ...affected.map(({ key }) => key)].some((key) => key.startsWith(`${projectKey}-`));
 
   const slips: SlipResult[] = [];
   let chainCut = false;
@@ -203,7 +207,7 @@ async function listAtRiskBuilds(
     for (const line of loaded?.lines ?? []) {
       if (!lineKeys.has(line.key)) continue;
       const found = await slipForLine(deps, line);
-      if (found) slips.push(found.slip);
+      if (found && inProject(found.slip)) slips.push(found.slip);
       chainCut ||= found?.truncated ?? false;
     }
   }

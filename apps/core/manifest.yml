@@ -115,7 +115,7 @@ modules:
           title: Project key
           type: string
           required: false
-          description: Limit the search to one Jira project, for example K2.
+          description: Only slips of PO lines in this Jira project, or that hit work in it, for example K2.
     - key: explain-slip
       name: Explain a slip
       function: explain-slip-fn
