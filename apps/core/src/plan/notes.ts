@@ -1,5 +1,6 @@
 import {
   daysBetween,
+  linesOf,
   type AffectedItem,
   type Channel,
   type ReleaseMove,
@@ -93,7 +94,7 @@ export function poNote(summary: ReplySummary, channel: Channel = "reply"): AdfDo
   }
   for (const card of summary.cards) {
     rows.push([
-      `Review card ${card.id}: ${card.change.kind.replaceAll("_", " ")} on ${card.change.lineKey}, ${card.reasons.join("; ")}. Supplier ${verb(channel)}: ${quoted(card.change.evidence)}`,
+      `Review card ${card.id}: ${card.change.kind.replaceAll("_", " ")} on ${linesOf(card.change).join(" or ")}, ${card.reasons.join("; ")}. Supplier ${verb(channel)}: ${quoted(card.change.evidence)}`,
     ]);
   }
   for (const { lineKey, days } of summary.leadTimes) {

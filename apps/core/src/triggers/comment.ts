@@ -4,6 +4,7 @@ import {
   afterReply,
   changeProblem,
   decide,
+  linesOf,
   parseLuciusBlock,
   storageKey,
   type Channel,
@@ -74,8 +75,10 @@ async function onConnectResult(
   const today = todayUtc();
   // Connect checked these against the order as it was then; it may have changed since.
   const changes = block.changes.filter((change) => {
-    const line = loaded.lines.find(({ key }) => key === change.lineKey);
-    return line && !changeProblem(change, line, today);
+    const keys = linesOf(change);
+    return loaded.lines.some(
+      (line) => keys.includes(line.key) && !changeProblem(change, line, today),
+    );
   });
   if (changes.length < block.changes.length) {
     const left = block.changes.length - changes.length;

@@ -19,9 +19,13 @@ export interface CheckedReply {
   dropped: { change: Extracted; reason: DropReason }[];
 }
 
-/** Whether a check failed in a way a better model might not. Naming the unit already ordered is no mistake. */
-export const failedCheck = ({ dropped }: CheckedReply) =>
-  dropped.some(({ reason }) => reason !== "same_unit");
+/**
+ * Whether a better model might do better: a check failed, or a change has no line. Naming the unit
+ * already ordered is no mistake.
+ */
+export const failedCheck = ({ dropped, result }: CheckedReply) =>
+  dropped.some(({ reason }) => reason !== "same_unit") ||
+  result.changes.some(({ orLines }) => orLines);
 
 /** Kinds where two different values for one line contradict each other. */
 const SINGLE_VALUED = new Set<Change["kind"]>([
@@ -86,6 +90,8 @@ export function checkReaderOutput(input: {
 }): CheckedReply {
   const dropped: CheckedReply["dropped"] = [];
   const kept = new Map<string, { change: Change; extracted: Extracted; line: LineSnapshot }>();
+  /** Kept apart: without a line, a change contradicts nothing. */
+  const unnamed = new Map<string, Change>();
 
   for (const extracted of input.output.changes) {
     const drop = (reason: DropReason) => dropped.push({ change: extracted, reason });
@@ -108,11 +114,21 @@ export function checkReaderOutput(input: {
         : named
           ? [named]
           : [];
+    const { lineRef, ...rest } = extracted;
     if (targets.length === 0) {
-      drop("unknown_line");
+      const open = lineRef === null ? input.lines.filter((l) => l.status !== "received") : [];
+      const problems = open.map((line) =>
+        changeProblem(Change.parse({ ...rest, lineKey: line.key }), line, input.today),
+      );
+      const [lineKey, ...orLines] = open.filter((_, n) => !problems[n]).map((line) => line.key);
+      if (lineKey) {
+        const change = Change.parse({ ...rest, lineKey, orLines });
+        const id = `${change.kind}|${JSON.stringify(change.value)}`;
+        const seen = unnamed.get(id);
+        if (!seen || seen.confidence < change.confidence) unnamed.set(id, change);
+      } else drop(problems[0] ?? "unknown_line");
       continue;
     }
-    const { lineRef: _, ...rest } = extracted;
     for (const line of targets) {
       const change = Change.parse({ ...rest, lineKey: line.key });
       const reason = changeProblem(change, line, input.today);
@@ -152,6 +168,9 @@ export function checkReaderOutput(input: {
   }
 
   for (const [entry, reason] of rejected) dropped.push({ change: entry.extracted, reason });
-  const changes = entries.filter((e) => !rejected.has(e)).map((e) => e.change);
+  const changes = [
+    ...entries.filter((e) => !rejected.has(e)).map((e) => e.change),
+    ...unnamed.values(),
+  ];
   return { result: { changes, unclear: input.output.unclear }, dropped };
 }

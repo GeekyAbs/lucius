@@ -1,5 +1,6 @@
 import {
   chaseDecision,
+  linesOf,
   type ChaseDecision,
   type ChaseState,
   type IssueKey,
@@ -43,7 +44,7 @@ export async function surveyPo(deps: SurveyDeps, poKey: IssueKey): Promise<Surve
     state,
     supplier,
     orderedOn: po.orderedOn,
-    heldLines: new Set(cards.map(({ change }) => change.lineKey)),
+    heldLines: new Set(cards.flatMap(({ change }) => linesOf(change))),
     now: deps.chase.now(),
   });
   return {

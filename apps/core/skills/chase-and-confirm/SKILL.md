@@ -36,6 +36,8 @@ When the buyer decides on a review card, call `confirm-review-card` with `confir
 - **`corrected`**: set `value` to the right value, for example `2027-01-08` for a ship date or `40` for a quantity
 - **`dismissed`**: the change should not be applied
 
+When the `change` has `orLines`, the supplier named no line: ask which of `lineKey` and `orLines` it is about, and send the ones the buyer picks as `lineKeys`.
+
 ## Errors
 
 Each error tells you what to ask the buyer next:

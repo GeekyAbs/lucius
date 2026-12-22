@@ -1,4 +1,11 @@
-import { storageKey, tooSoon, type IssueKey, type DueLine, type BuildAsk } from "@lucius/domain";
+import {
+  linesOf,
+  storageKey,
+  tooSoon,
+  type IssueKey,
+  type DueLine,
+  type BuildAsk,
+} from "@lucius/domain";
 import { inBatches } from "../batch.ts";
 import { logFailure } from "../log.ts";
 import { verb } from "../plan/notes.ts";
@@ -53,7 +60,7 @@ function digestSections(pos: readonly DigestPo[], now: Date): DigestSection[] {
       pos.flatMap((found) =>
         found.cards.map(
           ({ change, reasons, channel }) =>
-            `${name(found)}: ${change.kind.replaceAll("_", " ")} on ${change.lineKey}, ${reasons.join("; ")}. Supplier ${verb(channel)}: "${oneLine(change.evidence)}"`,
+            `${name(found)}: ${change.kind.replaceAll("_", " ")} on ${linesOf(change).join(" or ")}, ${reasons.join("; ")}. Supplier ${verb(channel)}: "${oneLine(change.evidence)}"`,
         ),
       ),
     ],

@@ -13,6 +13,7 @@ import {
   daysBetween,
   earliestDue,
   lineSlip,
+  linesOf,
   supplierDrift,
   type BuildAsk,
   type LineSnapshot,
@@ -404,6 +405,7 @@ async function confirmReviewCard(
   const decision = readDecision(payload);
   const note = readOptionalString(payload, "note", 500);
   const value = decision === "corrected" ? readRequiredString(payload, "value", 500) : undefined;
+  const picked = readKeyList(payload, "lineKeys");
 
   const card = await deps.store.getReviewCard(cardId);
   if (!card) throw new ActionInputError(`No review card ${cardId}.`);
@@ -419,6 +421,7 @@ async function confirmReviewCard(
   // Apply before the card is saved, so a failed write leaves the card open to retry.
   let change = card.change;
   let moved: string[] = [];
+  let lineKeys: IssueKey[] = [card.change.lineKey];
   if (decision !== "dismissed") {
     const loaded = await deps.loadPo(card.poKey);
     if (!loaded) throw new ActionInputError(`${card.poKey} is no longer a Lucius purchase order.`);
@@ -429,25 +432,38 @@ async function confirmReviewCard(
       }
       change = parsed.data;
     }
-    const line = loaded.lines.find((entry) => entry.key === change.lineKey);
-    if (!line) throw new ActionInputError(`${change.lineKey} is not a line on ${card.poKey}.`);
+    if (change.orLines) {
+      const could = linesOf(change);
+      lineKeys = could.filter((key) => picked.includes(key));
+      if (lineKeys.length === 0 || lineKeys.length < new Set(picked).size) {
+        throw new ActionInputError(
+          `The supplier did not say which line. Set lineKeys to one or more of ${could.join(", ")}.`,
+        );
+      }
+    }
     // Re-checked on confirm too: a date can fall into the past while the card waits.
     const today = IsoDate.parse(deps.now().toISOString().slice(0, 10));
-    const problem = changeProblem(change, line, today);
-    if (problem) {
-      const what = value === undefined ? "change" : "corrected value";
-      throw new ActionInputError(`The ${what} is rejected: ${problem}.`);
+    for (const key of lineKeys) {
+      const line = loaded.lines.find((entry) => entry.key === key);
+      if (!line) throw new ActionInputError(`${key} is not a line on ${card.poKey}.`);
+      const problem = changeProblem(change, line, today);
+      if (problem) {
+        const what = value === undefined ? "change" : "corrected value";
+        throw new ActionInputError(`The ${what} is rejected: ${problem}.`);
+      }
     }
+    const { orLines: _, ...settled } = change;
+    const changes = lineKeys.map((lineKey): Change => ({ ...settled, lineKey }));
     ({ moved } = await applyToLines(
       deps.plan,
       { poKey: card.poKey, ...loaded },
-      [change],
+      changes,
       card.channel,
       IsoDate.parse(card.createdAt.slice(0, 10)),
     ));
     const chase = await deps.chase.getState(card.poKey);
     // Only the check-backs: the buyer decided, the supplier did not write.
-    const { checkBack } = afterReply(chase, [change], deps.now());
+    const { checkBack } = afterReply(chase, changes, deps.now());
     await deps.chase.saveState(card.poKey, { ...chase, checkBack });
   }
 
@@ -465,9 +481,13 @@ async function confirmReviewCard(
         actor,
         decidedAt: deps.now().toISOString(),
         fact:
-          decision !== "dismissed" && change.kind === "lead_time"
-            ? leadTimeText(change.lineKey, change.value)
-            : undefined,
+          decision === "dismissed"
+            ? undefined
+            : change.kind === "lead_time"
+              ? leadTimeText(lineKeys.join(" and "), change.value)
+              : change.orLines
+                ? `Applied to ${lineKeys.join(" and ")}.`
+                : undefined,
       }),
       false,
     )

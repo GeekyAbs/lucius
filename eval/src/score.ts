@@ -1,4 +1,4 @@
-import { decide, type Change, type Unclear } from "@lucius/domain";
+import { decide, linesOf, type Change, type Unclear } from "@lucius/domain";
 import type { Case, Expected } from "./cases.ts";
 import { orders } from "./orders.ts";
 
@@ -83,7 +83,9 @@ export function score(cases: readonly Case[], runs: readonly Run[]): Score {
     if (!run?.model) result.unanswered.push(id);
     const print = ([line, kind, value]: Expected) =>
       fingerprint(orders[order][line - 1]?.key ?? "", kind, value);
-    const got = new Set(run?.changes.map((c) => fingerprint(c.lineKey, c.kind, c.value)));
+    const got = new Set(
+      run?.changes.map((c) => fingerprint(linesOf(c).join("/"), c.kind, c.value)),
+    );
     const wanted = new Set(expect.map(print));
     const allowed = new Set([...wanted, ...fair.map(print)]);
 
@@ -92,7 +94,7 @@ export function score(cases: readonly Case[], runs: readonly Run[]): Score {
       if (got.has(print(entry))) result.kinds[entry[1]].right += 1;
     }
     const extras = (run?.changes ?? []).filter(
-      (c) => !allowed.has(fingerprint(c.lineKey, c.kind, c.value)),
+      (c) => !allowed.has(fingerprint(linesOf(c).join("/"), c.kind, c.value)),
     );
     for (const { kind } of extras) result.kinds[kind].extra += 1;
     for (const { kind } of decide(extras).apply) result.wrongAndApplied.push(`${id}: ${kind}`);

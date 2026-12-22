@@ -571,6 +571,69 @@ describe("chasePo", () => {
 });
 
 describe("confirmReviewCard", () => {
+  describe("a card that names no line", () => {
+    const world = () =>
+      makeWorld({
+        pos: { "PRC-1": { po, lines: [line("PRC-12"), line("PRC-13", { lineNo: 2 })] } },
+        issues: [
+          issue("PRC-1"),
+          issue("PRC-12", { parent: { key: "PRC-1" }, issuelinks: [blocks("K2-7")] }),
+          issue("PRC-13", { parent: { key: "PRC-1" }, issuelinks: [blocks("K2-8")] }),
+          issue("K2-7", { duedate: "2027-01-05" }),
+          issue("K2-8", { duedate: "2027-01-06" }),
+        ],
+        cards: [card({ change: { ...change, orLines: ["PRC-13"] } })],
+      });
+    const confirm = { cardId: "card_1", decision: "confirmed", confirmDecision: true };
+
+    test("applies to every line the buyer picks and moves the work behind each", async () => {
+      const fake = world();
+      const result = await createExpediterActions(fake.deps).confirmReviewCard({
+        ...confirm,
+        lineKeys: "PRC-12, PRC-13",
+      });
+      expect(result).toMatchObject({ ok: true, data: { status: "confirmed" } });
+      expect(fake.plan.lines.map(({ key, promised }) => [key, promised])).toEqual([
+        ["PRC-12", "2026-12-30"],
+        ["PRC-13", "2026-12-30"],
+      ]);
+      expect([...fake.plan.due.keys()]).toEqual(["PRC-12", "K2-7", "PRC-13", "K2-8"]);
+      expect(fake.comments.at(-1)?.body).toContain("PRC-12 and PRC-13");
+    });
+
+    test("leaves the other line alone", async () => {
+      const fake = world();
+      await createExpediterActions(fake.deps).confirmReviewCard({
+        ...confirm,
+        lineKeys: "PRC-13",
+      });
+      expect(fake.plan.lines.map(({ key }) => key)).toEqual(["PRC-13"]);
+    });
+
+    test("asks which line when none is picked, and refuses one it is not about", async () => {
+      const fake = world();
+      const actions = createExpediterActions(fake.deps);
+      expect(await actions.confirmReviewCard(confirm)).toMatchObject({
+        ok: false,
+        error: expect.stringContaining("PRC-12, PRC-13"),
+      });
+      expect(await actions.confirmReviewCard({ ...confirm, lineKeys: "PRC-99" })).toMatchObject({
+        ok: false,
+      });
+      expect(fake.plan.lines).toEqual([]);
+      expect(fake.cards.get("card_1")?.status).toBe("open");
+    });
+
+    test("can be dismissed without picking a line", async () => {
+      const fake = world();
+      const result = await createExpediterActions(fake.deps).confirmReviewCard({
+        ...confirm,
+        decision: "dismissed",
+      });
+      expect(result).toMatchObject({ ok: true, data: { status: "dismissed", moved: [] } });
+    });
+  });
+
   test("a confirmed lead time is written down with its days", async () => {
     const fake = makeWorld({
       pos: { "PRC-1": { po, lines: [line("PRC-12")] } },

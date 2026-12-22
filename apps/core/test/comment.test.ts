@@ -186,6 +186,14 @@ describe("onComment, a result from Connect", () => {
     expect(applyReply).not.toHaveBeenCalled();
   });
 
+  test("a date said without naming a line reaches the buyer if any line it could be about fits", async () => {
+    jira.lines = [{ key: "PRC-3", qtyOrdered: 60, unitPrice: { currency: "USD" } }];
+    const unnamed = { ...shipDate, orLines: ["PRC-3"] };
+    result("call", [unnamed]);
+    await onComment(fromApp);
+    expect(applyReply.mock.calls[0]?.[3]).toMatchObject({ result: { changes: [unnamed] } });
+  });
+
   test("a call nobody answered leaves the silence as it was", async () => {
     result("call", []);
     await onComment(fromApp);

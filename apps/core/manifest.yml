@@ -199,6 +199,11 @@ modules:
           type: string
           required: false
           description: Required when decision is corrected. The right value for the card's change, for example 2027-01-08 for a ship date or 40 for a quantity.
+        lineKeys:
+          title: Line keys
+          type: string
+          required: false
+          description: Only for a card whose change has orLines, because the supplier named no line. The keys the buyer chose, separated by commas.
         note:
           title: Note
           type: string

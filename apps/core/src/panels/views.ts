@@ -5,6 +5,7 @@ import {
   PoProperty,
   normalizePhone,
   supplierDrift,
+  linesOf,
   type BuildAsk,
   type ConnectMarker,
   type HistoryEvent,
@@ -174,7 +175,8 @@ export async function getBoard(
       .flat()
       .filter(
         ({ change }) =>
-          projectKey === PROCUREMENT_KEY || parts.some(({ line }) => line.key === change.lineKey),
+          projectKey === PROCUREMENT_KEY ||
+          parts.some(({ line }) => linesOf(change).includes(line.key)),
       ),
     asks: asks.flat(),
     suppliers: rows.sort((a, b) => b.lateLines - a.lateLines || a.name.localeCompare(b.name)),
