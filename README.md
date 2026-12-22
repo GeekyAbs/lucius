@@ -2,6 +2,9 @@
 
 Lucius is the parts expediter for Jira. It chases late hardware suppliers from Jira Service Management, reads their replies, and moves the dated build tasks and releases that depended on the part, telling each owner why. We built it for [Codegeist 2026](https://codegeist2026.devpost.com/).
 
+![One supplier email moved six dates in Jira: the order line, motor bring-up, the EVT, DVT and PVT builds, and release 1.0](docs/images/six-dates.png)
+
+- [Watch the four-minute demo](https://youtu.be/vlTR6Dt0fsE)
 - [Set it up on your site](docs/setup.md)
 - [Watch a late part move a build plan](docs/tour.md)
 - [See how accurately it reads supplier emails](docs/eval.md)
@@ -26,6 +29,8 @@ Buyers work from a panel on the order, a supply board and a daily digest. They c
 
 The model that reads supplier replies can’t act on them. These checks sit between its answer and your Jira data:
 
+![The model reports facts from an email, code checks each one, then it applies the change, asks the buyer or drops it](docs/images/reader.png)
+
 - **Code decides**: dates, slips and limits are tested TypeScript, not model output
 - **No quote, no change**: Lucius drops a change if its quote isn’t word for word in the email
 - **No tools for the reader**: the model call that reads supplier text can’t write to Jira
@@ -39,6 +44,8 @@ Lucius calls no outside services. Anything that does is in a second, optional ap
 | -------------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
 | Lucius         | Atlassian only; eligible for Runs on Atlassian | Everything listed above                                                     |
 | Lucius Connect | Atlassian, plus the services you switch on     | Phone calls to quiet suppliers, tracking checks, news alerts near suppliers |
+
+![Five things wake the core app, which stays inside Atlassian; only Lucius Connect reaches outside](docs/images/architecture.png)
 
 [Architecture](docs/architecture.md) covers how they’re built.
 

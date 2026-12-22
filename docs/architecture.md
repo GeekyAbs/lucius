@@ -2,6 +2,8 @@
 
 Lucius is two Forge apps. Everything that leaves Atlassian lives in the second one, so the main app keeps the Runs on Atlassian badge.
 
+![Five things wake the core app, which stays inside Atlassian; only Lucius Connect reaches outside](images/architecture.png)
+
 ## Lucius (core)
 
 | Piece             | Forge module                          | Does                                                                                      |
@@ -37,12 +39,16 @@ Connect has no screens of its own except an admin page. It posts every result as
 
 ## Teamwork Graph
 
+![Lucius writes suppliers and orders into Teamwork Graph, then asks it which teams work on the late build and where else they work](images/teamwork-graph.png)
+
 - **Pushed:** one document per PO and per supplier, each linked to its Jira work items and the build work it holds up; a PO’s parent is its supplier. Documents, because the graph does not link work-item objects to Jira issues ([relationship types](https://developer.atlassian.com/platform/teamwork-graph/create-relationships/)).
 - **Permissions:** everyone on the site can find these documents, so they leave out prices and contact details.
 - **Sync:** when an admin connects it, after the demo data loads, and every hour. Each sync is a full one. A PO deleted in Jira stays in the graph until the admin disconnects.
 - **Queried:** `atlassianTeamsBySpace` and `spacesByAtlassianTeam`, as the current user. Forge apps cannot create Atlassian teams, so demo build tasks name their team in a label, and the query adds the linked Atlassian team with the same name.
 
 ## The reader
+
+![The model reports facts from an email, code checks each one, then it applies the change, asks the buyer or drops it](images/reader.png)
 
 1. One Forge LLM call with a fixed schema and no tools. Supplier emails are untrusted input.
 2. Each change must quote the reply exactly; code checks the quote and drops it if it is not there.
