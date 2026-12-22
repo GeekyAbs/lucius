@@ -17,4 +17,4 @@ To try Lucius, start with `setup.md`. To build it, read `product.md` first, then
 | `support.md`          | Where to ask, and answers to common problems                                   |
 | `dev-setup.md`        | Node, Forge CLI, your dev site, deploy and install, tunnel                     |
 
-Deadline: submission closes **Dec 22, 12:00 PST (Dec 23, 01:30 IST)**. Feature freeze Dec 20, 23:59 IST.
+The diagrams and screenshots are in `images/`. Some icons in them are by [Icons8](https://icons8.com).

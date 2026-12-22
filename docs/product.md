@@ -20,6 +20,10 @@ An order that runs late can go through all seven steps:
 6. **Reverse**: when a build moves for another reason, offer suppliers a push-out or ask them to expedite. A buyer can also ask for a split or a smaller quantity.
 7. **Remember**: promises and deliveries feed supplier history, which drives predicted dates and chase timing.
 
+When several parts are late, the longest delay wins. Parts arrive side by side, so Lucius never adds the delays up:
+
+![Two parts, nine and four days late, block the EVT build, so it moves nine days](images/slip.png)
+
 ## Features
 
 These features work after the steps in `setup.md`. The scorecard, Rovo, Teamwork Graph and Connect each need the extra app or connection described there:

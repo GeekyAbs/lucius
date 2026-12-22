@@ -2,6 +2,8 @@
 
 Lucius Connect and the core app are separate Forge apps and never call each other. They share a Jira site and talk through it. The schemas live in [`packages/domain/src/connect/protocol.ts`](../packages/domain/src/connect/protocol.ts) (`ConnectRequest`, `ConnectResult`, `ConnectMarker`, `parseLuciusBlock`); this page is the shape.
 
+![Core puts a request on the order, Connect claims it, calls the supplier and answers with an internal comment that core checks like an email](images/connect-protocol.png)
+
 ## Core asks: a flag on the PO
 
 Core sets an entity property on the PO request:

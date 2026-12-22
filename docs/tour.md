@@ -10,7 +10,11 @@ In this tour you play both sides: the supplier who slips and the buyer who has t
 
 The supplier wrote that the motor controllers are held at customs, that they ship on a later day, and that only 40 of 60 will come. The internal note on the order lists what Lucius did with that: the line has a new date, the build work behind it moved, and so did release 1.0.
 
-Open any of the moved work items in `K2`. Its comment names the part, the supplier and both dates, and quotes the sentence it came from.
+![The order panel: 40 of 60 confirmed, promised Jan 2, with the supplier’s sentence under the date](images/order-panel.png)
+
+Open any of the moved work items in `K2`. Its comment names the part, the supplier and both dates, and quotes the sentence it came from:
+
+![The comment on Drive motor bring-up: moved by nine days, which part, which supplier, and the quote](images/owner-comment.png)
 
 ## Find what needs you
 
@@ -21,6 +25,8 @@ Open **Supply board** from the sidebar of `PRC`. It lists open parts by mileston
 1. On the Lucius page, send the “substitution” reply.
 2. Open its order, KR-PO-2047. The supplier offers a different part, which always needs a person, so Lucius made a card instead of changing the line.
 3. Read the supplier’s own words on the card, then choose **Accept**, **Ask the supplier again** or **Dismiss**. **Accept** puts the new part on the line. Reply on the order to tell the supplier.
+
+![A card asking the buyer to accept a substitute part, with the supplier’s sentence](images/review-card.png)
 
 ## Ask a supplier for a change
 

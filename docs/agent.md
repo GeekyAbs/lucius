@@ -4,6 +4,8 @@ Expediter is the Rovo agent in Lucius core. It answers “what’s late and why�
 
 ## How the agent and MCP share one set of actions
 
+![Nine actions, four that read and five that write, called from a Rovo agent, a Rovo skill or any MCP client](images/nine-actions.png)
+
 Both the `rovo:agent` and the `rovo:mcp` module list the same nine `action` entries, and each action points at one Forge function. A change to an action shows up in Rovo chat and in every MCP client at once.
 
 | Manifest module | Key                    | What it holds                                              |
