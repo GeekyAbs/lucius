@@ -1,20 +1,24 @@
 # Lucius docs
 
-To try Lucius, start with `setup.md`. To build it, read `product.md` first, then the page for your area.
+New here? [Set up Lucius](setup.md) on your site, then take [the tour](tour.md).
 
-| Doc                   | What                                                                           |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `setup.md`            | Install links and setup, for anyone trying Lucius                              |
-| `tour.md`             | Watch a late part move a build plan                                            |
-| `automation.md`       | React to a late line with Jira Automation                                      |
-| `product.md`          | What we’re building, the loop, the words we use                                |
-| `architecture.md`     | The two apps, their Forge modules, data model, reader pipeline, repo layout    |
-| `agent.md`            | The Expediter Rovo agent and its MCP tools: actions, data, access, setup       |
-| `eval.md`             | How well the reader reads: cases, scoring, the measured result, how to rerun   |
-| `connect-protocol.md` | How Lucius Connect and the core app talk (PO comments, the installed marker)   |
-| `demo-world.md`       | Kestrel Robotics: the fictional company, build plan, suppliers and POs we seed |
-| `privacy.md`          | What each app reads, stores and sends                                          |
-| `support.md`          | Where to ask, and answers to common problems                                   |
-| `dev-setup.md`        | Node, Forge CLI, your dev site, deploy and install, tunnel                     |
+## Use Lucius
 
-The diagrams and screenshots are in `images/`. Some icons in them are by [Icons8](https://icons8.com).
+- [Set up Lucius on your site](setup.md): install it, load the demo company and connect the optional parts
+- [Watch a late part move a build plan](tour.md): play the supplier and the buyer
+- [React to a late part with Jira Automation](automation.md): post to chat, create tasks or email someone
+- [How accurately Lucius reads supplier emails](eval.md): the results, their limits and how to run the test yourself
+- [What Lucius reads, stores and sends](privacy.md): the privacy policy for both apps
+- [Get help with Lucius](support.md): common problems and where to ask
+
+## Build Lucius
+
+- [What Lucius does and why](product.md): how an order moves through it, and the words we use
+- [Architecture](architecture.md): the two apps, their data and the reader
+- [Set up your machine](dev-setup.md): tools, test site and daily commands
+- [The demo company](demo-world.md): Kestrel Robotics, its build plan and its suppliers
+- [Expediter agent and MCP tools](agent.md): the nine actions, who chases and who the agent acts as
+- [Connect protocol](connect-protocol.md): how Lucius Connect and the main app talk through the order
+- [Retell agent](retell-agent.md): the phone assistant’s prompt and settings
+
+Some icons in the diagrams are by [Icons8](https://icons8.com).

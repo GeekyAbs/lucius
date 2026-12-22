@@ -10,6 +10,8 @@ You need site admin rights and an Atlassian Cloud site with these apps:
 - **Confluence**: for the weekly supplier scorecard
 - **Rovo**: for the Expediter chat agent. Free developer sites have no Rovo chat; paid plans and Forge demo sites do
 
+If you have no site to test on, [create a free developer site](https://go.atlassian.com/cloud-dev).
+
 ## Install the apps
 
 Lucius works on its own. Lucius Connect is an optional add-on that reaches outside Atlassian for tracking checks, news alerts and phone calls, and comes with its service keys built in.
@@ -62,10 +64,16 @@ Both are on one page, in **Atlassian Administration > Apps > Sites > your site >
 - **Confluence**: click **Connect**, review the permissions and click **Connect** again. You need this for the supplier scorecard
 - **Lucius supply**: click **Connect** to add orders and suppliers to Teamwork Graph, Atlassian’s index of work across apps, so Search and Rovo can find them
 
-Then publish the scorecard once:
+To publish the scorecard the first time:
 
 1. On the Lucius page, find **Supplier scorecard** and pick a Confluence space. A new Confluence site has none, so create one first.
 2. Click **Publish scorecard**. After that, Lucius adds a page for each new week.
+
+Teamwork Graph can also show which team is behind the work an order holds up. An app can’t create Atlassian teams, so you link one by hand:
+
+1. In **Teams**, create a team named `Electrical`. The demo tasks use the names `Electrical`, `Mechanical` and `Supply`.
+2. Open the `K2` space, select the team icon next to its name, search for the team and select **Add**.
+3. On the Lucius page, find **Teams behind a purchase order**, enter the work item key of an order, such as `PRC-1` (not its KR-PO number), and click **Show teams**.
 
 ## Turn on Lucius Connect
 
@@ -88,6 +96,7 @@ The Expediter’s actions are also Model Context Protocol (MCP) tools:
 
 - Orders and suppliers come from the demo data. Lucius can’t import them from an ERP system or a spreadsheet yet.
 - Lucius reads the text of an email, not its attachments.
+- Atlassian limits the AI model to $1 of use an hour for an app that isn’t paid, and every site with Lucius shares it. When it runs out, Lucius stops reading replies until the next hour. See [support](support.md#email-problems).
 - Jira keeps the key of a deleted space until you delete it from the trash too. To load the demo data again with fresh dates, do that and delete the old orders in `PRC` first.
 
 If something doesn’t work, see [support](support.md).

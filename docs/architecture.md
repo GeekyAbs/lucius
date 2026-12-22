@@ -1,6 +1,6 @@
 # Architecture
 
-Lucius is two Forge apps. Everything that leaves Atlassian lives in the second one, so the main app keeps the Runs on Atlassian badge.
+Lucius is two Forge apps. Everything that leaves Atlassian lives in the second one, so the main app stays eligible for Runs on Atlassian.
 
 ![Five things wake the core app, which stays inside Atlassian; only Lucius Connect reaches outside](images/architecture.png)
 
@@ -28,7 +28,7 @@ Lucius is two Forge apps. Everything that leaves Atlassian lives in the second o
 | Tracking   | Looks up a tracking number from a reply; flags “supplier says shipped, carrier says label created”             |
 | Risk radar | Searches news and port notices near each supplier on a schedule; raises alerts with the affected POs           |
 
-Connect has no screens of its own except an admin page. It posts every result as a comment on the PO in the format in `connect-protocol.md`; the core panels show it.
+Connect has no screens of its own except an admin page. It posts every result as a comment on the PO in the format in [Connect protocol](connect-protocol.md); the core panels show it.
 
 ## Data
 
@@ -54,7 +54,7 @@ Connect has no screens of its own except an admin page. It posts every result as
 2. Each change must quote the reply exactly; code checks the quote and drops it if it is not there.
 3. Code checks each change against the PO: right line, quantity within the order, same currency, date not in the past. On an order with several lines, a date, quantity or other line change that names none goes to the buyer, who picks the lines.
 4. Low confidence or a failed check reruns on a larger model, then goes to the buyer if still unclear.
-5. `eval/` holds 69 fictional supplier emails with expected changes and reports accuracy per change type: see `eval.md`.
+5. `eval/` holds 69 fictional supplier emails with expected changes and reports accuracy per change type: see [the results](eval.md).
 
 ## Repo layout
 
