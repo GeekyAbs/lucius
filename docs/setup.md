@@ -73,7 +73,7 @@ Teamwork Graph can also show which team is behind the work an order holds up. An
 
 1. In **Teams**, create a team named `Electrical`. The demo tasks use the names `Electrical`, `Mechanical` and `Supply`.
 2. Open the `K2` space, select the team icon next to its name, search for the team and select **Add**.
-3. On the Lucius page, find **Teams behind a purchase order**, enter the key of KR-PO-2041, such as `PRC-1`, and click **Show teams**.
+3. On the Lucius page, find **Teams behind a purchase order**, enter the work item key of an order, such as `PRC-1` (not its KR-PO number), and click **Show teams**.
 
 ## Turn on Lucius Connect
 

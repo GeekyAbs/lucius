@@ -16,7 +16,7 @@ Do this once:
 
 ## Try it on your site
 
-1. Install core on your site: `just install-app core`.
+1. Deploy core and install it on your site: `just deploy core`, then `just install-app core`.
 2. Open **Jira settings > Marketplace apps > Lucius** and click **Load demo data**. Jira asks you to allow access the first time; allow it and click again.
 3. For the scorecard and Teamwork Graph, [connect both in Atlassian Administration](setup.md#connect-confluence-and-teamwork-graph).
 
