@@ -78,11 +78,6 @@ function Correction({
   );
 }
 
-const lineName = (key: string, parts: readonly Part[]) => {
-  const line = parts.find((part) => part.line.key === key)?.line;
-  return line ? `${line.partNumber}, ${line.description}` : key;
-};
-
 /** Lucius does not write to the supplier when a buyer accepts, so say so where they wait for a yes. */
 function accepted(kind: ReviewCard["change"]["kind"]) {
   if (kind === "price" || kind === "substitution") {
@@ -106,9 +101,12 @@ function Card({
   const { busy, result, run } = useAction(onDone);
   const [correcting, setCorrecting] = useState(false);
   const { orLines } = card.change;
-  const could = linesOf(card.change);
+  const about = parts.filter(
+    ({ line }) =>
+      linesOf(card.change).includes(line.key) && !(orLines && line.status === "received"),
+  );
+  const could = orLines ? about.map(({ line }) => line.key) : [card.change.lineKey];
   const [picked, setPicked] = useState(orLines ? [] : could);
-  const about = parts.filter(({ line }) => could.includes(line.key));
   // With no line named, "instead of Dec 24" would be a guess.
   const part = orLines ? undefined : about[0];
   const lineKeys = orLines && could.filter((key) => picked.includes(key));
@@ -145,7 +143,7 @@ function Card({
       {canEdit && orLines && (
         <fieldset className="pick">
           <legend>Which lines is this about?</legend>
-          {could.map((key) => (
+          {about.map(({ line: { key, partNumber, description } }) => (
             <label key={key} className="check">
               <input
                 type="checkbox"
@@ -154,7 +152,7 @@ function Card({
                   setPicked(target.checked ? [...picked, key] : picked.filter((k) => k !== key))
                 }
               />
-              {lineName(key, about)}
+              {partNumber}, {description}
             </label>
           ))}
           {could.length > 1 && (

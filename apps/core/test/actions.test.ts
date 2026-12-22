@@ -624,6 +624,22 @@ describe("confirmReviewCard", () => {
       expect(fake.cards.get("card_1")?.status).toBe("open");
     });
 
+    test("does not offer or accept a line that arrived while the card waited", async () => {
+      const fake = makeWorld({
+        pos: {
+          "PRC-1": { po, lines: [line("PRC-12", { status: "received" }), line("PRC-13")] },
+        },
+        issues: [issue("PRC-1"), issue("PRC-12"), issue("PRC-13")],
+        cards: [card({ change: { ...change, orLines: ["PRC-13"] } })],
+      });
+      const result = await createExpediterActions(fake.deps).confirmReviewCard({
+        ...confirm,
+        lineKeys: "PRC-12, PRC-13",
+      });
+      expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/of PRC-13\.$/) });
+      expect(fake.plan.lines).toEqual([]);
+    });
+
     test("can be dismissed without picking a line", async () => {
       const fake = world();
       const result = await createExpediterActions(fake.deps).confirmReviewCard({

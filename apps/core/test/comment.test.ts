@@ -186,12 +186,18 @@ describe("onComment, a result from Connect", () => {
     expect(applyReply).not.toHaveBeenCalled();
   });
 
-  test("a date said without naming a line reaches the buyer if any line it could be about fits", async () => {
-    jira.lines = [{ key: "PRC-3", qtyOrdered: 60, unitPrice: { currency: "USD" } }];
-    const unnamed = { ...shipDate, orLines: ["PRC-3"] };
-    result("call", [unnamed]);
+  test("a date said without naming a line keeps only the lines still open on the order", async () => {
+    const open = { qtyOrdered: 60, unitPrice: { currency: "USD" }, status: "pending" };
+    jira.lines = [
+      { ...open, key: "PRC-2", status: "received" },
+      { ...open, key: "PRC-3" },
+      { ...open, key: "PRC-4" },
+    ];
+    result("call", [{ ...shipDate, orLines: ["PRC-3", "PRC-4", "PRC-9"] }]);
     await onComment(fromApp);
-    expect(applyReply.mock.calls[0]?.[3]).toMatchObject({ result: { changes: [unnamed] } });
+    expect(applyReply.mock.calls[0]?.[3]).toMatchObject({
+      result: { changes: [{ ...shipDate, lineKey: "PRC-3", orLines: ["PRC-4"] }] },
+    });
   });
 
   test("a call nobody answered leaves the silence as it was", async () => {

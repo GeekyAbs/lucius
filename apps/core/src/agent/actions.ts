@@ -433,7 +433,11 @@ async function confirmReviewCard(
       change = parsed.data;
     }
     if (change.orLines) {
-      const could = linesOf(change);
+      const open = loaded.lines.filter(({ status }) => status !== "received");
+      const could = linesOf(change).filter((key) => open.some((line) => line.key === key));
+      if (could.length === 0) {
+        throw new ActionInputError("Every line this could be about has arrived. Dismiss the card.");
+      }
       lineKeys = could.filter((key) => picked.includes(key));
       if (lineKeys.length === 0 || lineKeys.length < new Set(picked).size) {
         throw new ActionInputError(

@@ -187,3 +187,24 @@ test("getBoard lists every open part, what waits for a buyer, and each supplier"
     expect.objectContaining({ id: "sup_jadecrest", openLines: 2, lateLines: 1, drift: null }),
   ]);
 });
+
+test("a card that names no line shows only where every line it could be about is listed", async () => {
+  const { deps, card } = world();
+  const unnamed = { ...card, change: { ...card.change, orLines: ["PRC-4"] } } as ReviewCard;
+  // PRC-5 holds up nothing in K2, so K2's board does not list it.
+  const apart: PanelDeps = {
+    ...deps,
+    search: async (...args) => {
+      const page = await deps.search(...args);
+      const issues = page.issues.map((issue) =>
+        issue.key === "PRC-5" ? { ...issue, fields: { ...issue.fields, issuelinks: [] } } : issue,
+      );
+      return { ...page, issues };
+    },
+  };
+  const cardsOn = async (projectKey: string, from: PanelDeps) =>
+    (await getBoard({ ...from, openCards: async () => [unnamed] }, { projectKey })).cards;
+  expect(await cardsOn("K2", deps)).toEqual([unnamed]);
+  expect(await cardsOn("K2", apart)).toEqual([]);
+  expect(await cardsOn("PRC", apart)).toEqual([unnamed]);
+});
