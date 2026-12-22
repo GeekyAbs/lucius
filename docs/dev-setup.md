@@ -16,9 +16,9 @@ Do this once:
 
 ## Try it on your site
 
-1. Install core in Jira, then in Confluence too if you want the supplier scorecard: `forge install -p Confluence` in `apps/core`.
+1. Install core on your site: `just install-app core`.
 2. Open **Jira settings > Marketplace apps > Lucius** and click **Load demo data**. Jira asks you to allow access the first time; allow it and click again.
-3. For Teamwork Graph: **Atlassian Administration > Connectors > Add connector**, pick **Lucius supply** and give it any name.
+3. For the scorecard and Teamwork Graph, [connect both in Atlassian Administration](setup.md#connect-confluence-and-teamwork-graph).
 
 ## Commands for every day
 

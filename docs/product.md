@@ -1,12 +1,10 @@
 # What Lucius does and why
 
-Hardware teams plan prototype builds (engineering, design and production validation tests: EVT, DVT and PVT) in Jira. The parts come from suppliers who promise dates by email and slip. Lucius chases those suppliers from Jira Service Management, reads their replies, and moves every build task and release that depended on the part, telling each owner why. It’s our entry for Codegeist 2026, in Apps for Specialized Industries.
+Hardware teams plan prototype builds (engineering, design and production validation tests: EVT, DVT and PVT) in Jira. The parts come from suppliers who promise dates by email and slip. Lucius chases those suppliers from Jira Service Management, reads their replies, and moves every build task and release that depended on the part, telling each owner why.
 
-## The supplier reply that everything serves
+## One reply, start to finish
 
 For example, a supplier replies: _“Apologies, the motor controllers are held at customs, earliest ship is Friday the 29th, and we can only send 40 of the 60 this week.”_ Within seconds the PO line reads “40/60, ship 29 Jan” with that sentence beside it, two build tasks turn red, the EVT milestone slides four days on the timeline, and the build lead gets one comment naming the part, the supplier and the new date.
-
-Judges install the app themselves, so this has to work on a fresh site from real data paths, not a scripted demo.
 
 ## How a purchase order moves through Lucius
 
@@ -26,7 +24,7 @@ When several parts are late, the longest delay wins. Parts arrive side by side, 
 
 ## Features
 
-These features work after the steps in `setup.md`. The scorecard, Rovo, Teamwork Graph and Connect each need the extra app or connection described there:
+These features work after [setup](setup.md). The scorecard, Rovo, Teamwork Graph and Connect each need the extra app or connection described there:
 
 - Playbooks as chase task types (confirm PO, check date holds, find late shipment, expedite, push out, resolve a wrong or short delivery), each with autonomy: agent leads, agent assists, off. Approval rules and a per-contact cap.
 - “Check back Thursday” becomes a scheduled follow-up on Thursday.
@@ -39,7 +37,7 @@ These features work after the steps in `setup.md`. The scorecard, Rovo, Teamwork
 - Connect: phone calls, tracking checks, risk radar, quote calls to alternate suppliers.
 - Rovo agent Expediter and the same actions as MCP tools.
 - Teamwork Graph: POs and suppliers pushed in; teams behind affected work read out.
-- “PO slipped” usable from Jira Automation, through the due date and `luciusLineStatus` (steps in `automation.md`).
+- “PO slipped” usable from Jira Automation, through the due date and `luciusLineStatus` ([how to set it up](automation.md)).
 
 ## Words we use
 

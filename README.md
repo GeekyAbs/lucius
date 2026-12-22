@@ -1,14 +1,22 @@
+<div align="center">
+
+<img src="docs/images/logo.png" alt="Lucius logo: Janus, the Roman god with two faces, holding a key" width="160">
+
 # Lucius
 
-Lucius is the parts expediter for Jira. It chases late hardware suppliers from Jira Service Management, reads their replies, and moves the dated build tasks and releases that depended on the part, telling each owner why. We built it for [Codegeist 2026](https://codegeist2026.devpost.com/).
+**The parts expediter that lives in Jira**
+
+[Install](https://dub.sh/lucius-jira) · [Watch the demo](https://youtu.be/vlTR6Dt0fsE) · [Set it up](docs/setup.md) · [Docs](docs/README.md)
+
+[![CI](https://github.com/Itz-Agasta/lucius/actions/workflows/ci.yml/badge.svg)](https://github.com/Itz-Agasta/lucius/actions/workflows/ci.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Codegeist 2026](https://img.shields.io/badge/Codegeist-2026-0c66e4)](https://devpost.com/software/lucius-the-parts-expediter-that-lives-in-jira)
+
+</div>
+
+Lucius chases late hardware suppliers from Jira Service Management, reads their replies, and moves the build tasks and releases that depended on the part, telling each owner why.
 
 ![One supplier email moved six dates in Jira: the order line, motor bring-up, the EVT, DVT and PVT builds, and release 1.0](docs/images/six-dates.png)
-
-- [Watch the four-minute demo](https://youtu.be/vlTR6Dt0fsE)
-- [Set it up on your site](docs/setup.md)
-- [Watch a late part move a build plan](docs/tour.md)
-- [See how accurately it reads supplier emails](docs/eval.md)
-- [Read what it stores and sends](docs/privacy.md)
 
 ## The problem it solves
 
@@ -49,6 +57,12 @@ Lucius calls no outside services. Anything that does is in a second, optional ap
 
 [Architecture](docs/architecture.md) covers how they’re built.
 
+## Try it
+
+You need site admin rights on an Atlassian Cloud site with Jira and Jira Service Management. [Setup](docs/setup.md) takes about ten minutes and ends with a fictional robot company loaded into your site. [The tour](docs/tour.md) then lets you play the supplier who slips.
+
+Before you use it with real suppliers, read [what it stores and sends](docs/privacy.md).
+
 ## Work on Lucius
 
 [Dev setup](docs/dev-setup.md) gets your machine and site ready, and [`AGENTS.md`](AGENTS.md) has the rules for coding agents. These commands install the dependencies and run every check:
@@ -58,4 +72,4 @@ just install
 just check-ci && just test && just build && just knip
 ```
 
-Lucius is available under the [MIT license](LICENSE).
+We built Lucius for [Codegeist 2026](https://codegeist2026.devpost.com/). It’s available under the [MIT license](LICENSE).

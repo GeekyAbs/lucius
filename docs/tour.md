@@ -5,7 +5,7 @@ In this tour you play both sides: the supplier who slips and the buyer who has t
 ## Send a supplier’s bad news
 
 1. Open **Jira settings > Marketplace apps > Lucius** and find **Supplier replies to try**.
-2. Next to “customs partial”, click **Send as supplier**.
+2. Next to “customs partial”, click **Send as supplier**. Reading it can take up to a minute.
 3. When the page shows what Lucius read, open the order KR-PO-2041 in your `PRC` space.
 
 The supplier wrote that the motor controllers are held at customs, that they ship on a later day, and that only 40 of 60 will come. The internal note on the order lists what Lucius did with that: the line has a new date, the build work behind it moved, and so did release 1.0.

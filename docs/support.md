@@ -15,6 +15,7 @@ The space’s **Email logs** page shows what Jira couldn’t send and what came 
 
 - **The supplier got no email**: check that mail is enabled in **Jira settings > System > Outgoing mail**, and that the supplier confirmed their address.
 - **The supplier’s reply is missing**: look under **Incoming emails**. “Customer doesn’t have the required permissions” means portal-only customers aren’t allowed yet. [Let suppliers reply by email](setup.md#let-suppliers-reply-by-email) has the setting.
+- **“Forge LLM is over its hourly limit”**: every site with Lucius shares $1 of AI use an hour. Wait an hour, then send the test reply again. Lucius doesn’t go back to an email that arrived in the meantime, so ask the supplier to send it again.
 - **“Already chased in the last 24 hours”**: Lucius emails each order at most once a day, so the supplier isn’t flooded. Try again tomorrow.
 
 ## Stop Lucius from emailing a supplier
