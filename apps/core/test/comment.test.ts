@@ -113,10 +113,12 @@ describe("onComment", () => {
 /** Everything logged while `run` ran. */
 const loggedBy = async (run: () => Promise<unknown>) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
-  await run();
-  const lines = log.mock.calls.flat().join("\n");
-  log.mockRestore();
-  return lines;
+  try {
+    await run();
+    return log.mock.calls.flat().join("\n");
+  } finally {
+    log.mockRestore();
+  }
 };
 
 test("the log says how a reply was read, not what the supplier wrote", async () => {

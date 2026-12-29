@@ -20,7 +20,7 @@ Jira Service Management sends Lucius’s emails to the people on an order. They 
 
 ## What we can see
 
-We use the apps’ logs, which Atlassian hosts, to fix problems. A log entry can include work item keys, tracking numbers and error messages. Lucius leaves out what suppliers write or say. Your site admin can turn off our access to the logs in Atlassian Administration.
+We use the apps’ logs, which Atlassian hosts, to fix problems. A log entry can include work item keys, tracking numbers and error messages. It never includes the text of supplier replies or call transcripts. Your site admin can turn off our access to the logs in Atlassian Administration.
 
 ## What the AI model sees
 
