@@ -28,6 +28,11 @@ interface CommentEvent {
   selfGenerated?: boolean;
 }
 
+/** What a log line may say about changes: their kinds, never the supplier's words or values. */
+const kinds = ({ changes }: { changes: readonly Change[] }) => ({
+  changes: changes.map(({ kind }) => kind),
+});
+
 const todayUtc = () => IsoDate.parse(new Date().toISOString().slice(0, 10));
 
 /** Runs `work` once per comment: the same event can arrive twice, even at once. It may ask to be let back in. */
@@ -128,7 +133,13 @@ export async function onComment(event: CommentEvent): Promise<void> {
   if (authorType === "app") {
     const marker = await connectMarker(key.split("-")[0] ?? "");
     if (!marker || event.comment.author?.accountId !== marker.accountId) return;
-    console.log(JSON.stringify({ issue: key, connect: parseLuciusBlock(text) }));
+    const block = parseLuciusBlock(text);
+    console.log(
+      JSON.stringify({
+        issue: key,
+        connect: block && { request: block.requestId, source: block.source, ...kinds(block) },
+      }),
+    );
     return onConnectResult(key, loaded, id, text);
   }
 
@@ -141,7 +152,19 @@ export async function onComment(event: CommentEvent): Promise<void> {
       console.warn(JSON.stringify({ issue: key, comment: id, error: "llm quota exceeded" }));
       return "later";
     }
-    console.log(JSON.stringify({ issue: key, comment: id, ...read }));
+    const { model, checked } = read;
+    console.log(
+      JSON.stringify({
+        issue: key,
+        comment: id,
+        model,
+        read: checked && {
+          ...kinds(checked.result),
+          unclear: checked.result.unclear.length,
+          dropped: checked.dropped.map(({ reason }) => reason),
+        },
+      }),
+    );
     await supplierSaid(key, loaded, id, read.checked, "reply");
     return "done";
   });

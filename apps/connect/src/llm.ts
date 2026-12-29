@@ -47,8 +47,9 @@ export async function extract<T>(
     JSON.stringify({
       model: input.model,
       tool: name,
-      unparsed: JSON.stringify(response.choices[0]?.message ?? null).slice(0, 1500),
-      issues: parsed.error.issues.slice(0, 5),
+      // Never the answer itself: it quotes the supplier.
+      finish: response.choices[0]?.finish_reason,
+      issues: parsed.error.issues.slice(0, 5).map(({ path, code }) => `${path.join(".")}: ${code}`),
     }),
   );
   return null;

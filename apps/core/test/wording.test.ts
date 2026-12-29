@@ -76,6 +76,17 @@ test("a model that fails or hangs does not stop the email", async () => {
   log.mockRestore();
 });
 
+test("a broken answer is not quoted in the log", async () => {
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const broken = vi.fn(async () => ({
+    choices: [{ message: { tool_calls: [{ function: { arguments: "Jonas, hallo" } }] } }],
+  }));
+  expect(await reword(email, supplier, broken as never)).toBe(email);
+  expect(log.mock.calls.flat().join()).toContain("chase.sent_in_english");
+  expect(log.mock.calls.flat().join()).not.toContain("Jonas");
+  log.mockRestore();
+});
+
 test("short forms are not counted as extra sentences", async () => {
   for (const line of [
     german[1]!,

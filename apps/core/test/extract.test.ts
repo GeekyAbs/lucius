@@ -96,3 +96,15 @@ describe("readReply", () => {
     expect(checked?.result.changes[0]?.confidence).toBe(0.5);
   });
 });
+
+test("an answer that does not parse is logged without its text", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const bad = { changes: [{ ...change("Mei ships on the 30th", 0.9), kind: "Mei" }], unclear: [] };
+  const { ask } = fakeChat({ [FIRST_MODEL]: bad, [SECOND_MODEL]: bad });
+  expect((await readReply(email, lines, today, ask)).checked).toBeNull();
+  const logged = warn.mock.calls.flat().join("\n");
+  warn.mockRestore();
+  expect(logged).toContain("tool_use");
+  expect(logged).toContain("changes.0.kind");
+  expect(logged).not.toContain("Mei");
+});

@@ -71,15 +71,18 @@ async function extract(
     console.warn(
       JSON.stringify({
         model,
-        unparsed: JSON.stringify(response.choices[0]?.message ?? null).slice(0, 1500),
-        issues: parsed.error.issues.slice(0, 5),
+        // Never the answer itself: it quotes the supplier.
+        finish: response.choices[0]?.finish_reason,
+        issues: parsed.error.issues
+          .slice(0, 5)
+          .map(({ path, code }) => `${path.join(".")}: ${code}`),
       }),
     );
   }
   return parsed.success ? parsed.data : null;
 }
 
-function safeJson(text: string): unknown {
+export function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {

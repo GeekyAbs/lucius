@@ -110,6 +110,37 @@ describe("onComment", () => {
   });
 });
 
+/** Everything logged while `run` ran. */
+const loggedBy = async (run: () => Promise<unknown>) => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  await run();
+  const lines = log.mock.calls.flat().join("\n");
+  log.mockRestore();
+  return lines;
+};
+
+test("the log says how a reply was read, not what the supplier wrote", async () => {
+  const said = {
+    lineKey: "PRC-2",
+    kind: "ship_date",
+    value: "2026-12-29",
+    evidence: "Mei will ship on the 29th",
+    confidence: 0.9,
+  };
+  const wrong = { ...said, evidence: "call Jonas instead" };
+  readReply.mockResolvedValue({
+    checked: {
+      result: { changes: [said], unclear: ["Ana is on leave"] },
+      dropped: [{ change: wrong, reason: "evidence_not_in_source" }],
+    },
+    model: "m",
+  });
+  const lines = await loggedBy(() => onComment(event));
+  expect(lines).toContain("evidence_not_in_source");
+  expect(lines).toContain('"changes":["ship_date"]');
+  expect(lines).not.toMatch(/Mei|Jonas|Ana|2026-12-29/);
+});
+
 describe("onComment, a reply with a tracking number", () => {
   const tracking = {
     lineKey: "PRC-2",
@@ -175,6 +206,13 @@ describe("onComment, a result from Connect", () => {
     ]);
     expect(store.get("chase:PRC-1")).toMatchObject({ unanswered: 0 });
     expect(readReply).not.toHaveBeenCalled();
+  });
+
+  test("the log leaves out what was said on the call", async () => {
+    result("call", [shipDate]);
+    const lines = await loggedBy(() => onComment(fromApp));
+    expect(lines).toContain("req_1");
+    expect(lines).not.toMatch(/fifth of January|2099-01-05/);
   });
 
   test("changes that do not fit the order are left out", async () => {

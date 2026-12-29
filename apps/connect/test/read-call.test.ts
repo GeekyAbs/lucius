@@ -127,3 +127,22 @@ test("a date said without naming a line keeps every line on the call", async () 
   ]);
   expect(ask).toHaveBeenCalledTimes(2);
 });
+
+test("an answer that does not parse is logged without its text", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const args = JSON.stringify({ changes: [{ kind: "Mei", evidence: "Mei said so" }] });
+  const ask = vi.fn().mockResolvedValue({
+    choices: [
+      {
+        finish_reason: "tool_use",
+        message: { tool_calls: [{ function: { arguments: args } }] },
+      },
+    ],
+  });
+  await readCall(CALL, ask as never);
+  const logged = warn.mock.calls.flat().join("\n");
+  warn.mockRestore();
+  expect(logged).toContain("tool_use");
+  expect(logged).toContain("changes.0.kind");
+  expect(logged).not.toContain("Mei");
+});
