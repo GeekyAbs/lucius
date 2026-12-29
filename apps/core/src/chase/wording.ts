@@ -2,7 +2,7 @@ import { chat } from "@forge/llm";
 import type { Supplier } from "@lucius/domain";
 import type { AdfDoc } from "../jira/comment.ts";
 import { SIGNATURE } from "./text.ts";
-import { FIRST_MODEL } from "../reader/extract.ts";
+import { FIRST_MODEL, safeJson } from "../reader/extract.ts";
 
 const TOOL = "write_email";
 /** Sending from a panel has 25 seconds in all, so a slow model must not use them up. */
@@ -85,7 +85,7 @@ async function askForTexts(ask: Ask, supplier: Supplier, originals: string[]): P
     tool_choice: { type: "function", function: { name: TOOL } },
   });
   const args: unknown = response.choices[0]?.message.tool_calls?.[0]?.function.arguments;
-  const parsed: unknown = typeof args === "string" ? JSON.parse(args) : args;
+  const parsed: unknown = typeof args === "string" ? safeJson(args) : args;
   return (parsed as { texts?: unknown } | undefined)?.texts;
 }
 

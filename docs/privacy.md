@@ -1,6 +1,6 @@
 # What Lucius reads, stores and sends
 
-This privacy policy covers two Forge apps, Lucius and Lucius Connect. Lucius stores its data inside Atlassian and, through Jira, emails the suppliers you choose. Lucius Connect sends the data listed below to three services, and only for features you switch on. We run no servers, sell no data and use no analytics. Last updated: 21 December 2026.
+This privacy policy covers two Forge apps, Lucius and Lucius Connect. Lucius stores its data inside Atlassian and, through Jira, emails the suppliers you choose. Lucius Connect sends the data listed below to three services, and only for features you switch on. We run no servers, sell no data and use no analytics. Last updated: 30 December 2026.
 
 ## What Lucius reads and stores
 
@@ -20,7 +20,7 @@ Jira Service Management sends Lucius’s emails to the people on an order. They 
 
 ## What we can see
 
-We use the apps’ logs, which Atlassian hosts, to fix problems. A log entry can include work item keys and short quotes from supplier replies. Your site admin can turn off our access to the logs in Atlassian Administration.
+We use the apps’ logs, which Atlassian hosts, to fix problems. A log entry can include work item keys, tracking numbers and error messages. It never includes the text of supplier replies or call transcripts. Your site admin can turn off our access to the logs in Atlassian Administration.
 
 ## What the AI model sees
 

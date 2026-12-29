@@ -10,7 +10,8 @@ export const SECOND_MODEL = "claude-sonnet-5-5";
 export const isQuotaError = (err: unknown) =>
   typeof err === "object" && err !== null && "status" in err && err.status === 429;
 
-function safeJson(text: string): unknown {
+/** Undefined when it does not parse: the parser's own error quotes the text. */
+export function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
@@ -47,8 +48,9 @@ export async function extract<T>(
     JSON.stringify({
       model: input.model,
       tool: name,
-      unparsed: JSON.stringify(response.choices[0]?.message ?? null).slice(0, 1500),
-      issues: parsed.error.issues.slice(0, 5),
+      // Never the answer itself: it quotes the supplier.
+      finish: response.choices[0]?.finish_reason,
+      issues: parsed.error.issues.slice(0, 5).map(({ path, code }) => `${path.join(".")}: ${code}`),
     }),
   );
   return null;
