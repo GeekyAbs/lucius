@@ -10,7 +10,8 @@ export const SECOND_MODEL = "claude-sonnet-5-5";
 export const isQuotaError = (err: unknown) =>
   typeof err === "object" && err !== null && "status" in err && err.status === 429;
 
-function safeJson(text: string): unknown {
+/** Undefined when it does not parse: the parser's own error quotes the text. */
+export function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {

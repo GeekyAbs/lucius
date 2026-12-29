@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ConnectResult, IsoDate, IssueKey, connectComment } from "@lucius/domain";
 import { addComment } from "../jira/comment.ts";
 import { loadPo } from "../jira/po.ts";
-import { isQuotaError } from "../llm.ts";
+import { isQuotaError, safeJson } from "../llm.ts";
 import { isDone, markRequestDone } from "../requests.ts";
 import { readCall } from "./extract.ts";
 
@@ -34,7 +34,8 @@ const queue = new Queue<FinishedCall>({ key: "call-results" });
 
 /** Queues a verified `call_analyzed` event. Test calls and other events carry nothing to answer. */
 export async function queueCallResult(rawBody: string): Promise<void> {
-  const payload = JSON.parse(rawBody) as { event?: string; call?: unknown };
+  const payload = safeJson(rawBody) as { event?: string; call?: unknown } | undefined;
+  if (!payload) throw new Error("the event is not JSON");
   if (payload.event !== "call_analyzed") return;
   const call = FinishedCall.safeParse(payload.call);
   if (!call.success) {

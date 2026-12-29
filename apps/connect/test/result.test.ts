@@ -69,6 +69,10 @@ describe("queueCallResult", () => {
     expect(event.body).toMatchObject({ call_id: "call_1", metadata });
   });
 
+  test("a body that is not JSON fails without quoting it", async () => {
+    await expect(queueCallResult("Mei said no")).rejects.toThrow(/^the event is not JSON$/);
+  });
+
   test("ignores other events and calls without a request, like the admin's test call", async () => {
     await queueCallResult(JSON.stringify({ event: "call_ended", call: finished() }));
     await queueCallResult(
